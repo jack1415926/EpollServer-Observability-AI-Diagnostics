@@ -45,8 +45,9 @@ def sha(path):
     return hashlib.sha256(path.read_bytes()).hexdigest()
 
 
-def configure(source, port, mode, redis_enabled=True):
-    overrides = {'WorkerProcesses': 4, 'ProcMsgRecvWorkThreadCount': 120,
+def configure(source, port, mode, redis_enabled=True, worker_threads=120):
+    require(worker_threads > 0, 'worker threads must be positive')
+    overrides = {'WorkerProcesses': 4, 'ProcMsgRecvWorkThreadCount': worker_threads,
                  'MysqlPoolSize': 16, 'worker_connections': 10000, 'RedisRateLimitEnable': int(redis_enabled)}
     lines = []
     for line in configuration(source, port, mode != 'off').splitlines():
@@ -77,12 +78,12 @@ def summarize(runs):
     return groups
 
 
-def summarize_redis(runs):
+def summarize_redis(runs, expected_rounds=3, expected_requests=2000000):
     groups = {}
     for enabled in (False, True):
         group = [r for r in runs if r['redis_rate_limit_enabled'] == enabled]
-        require(len(group) == 3, 'Redis comparison requires three rounds per condition')
-        require(all(r['successful'] == 2000000 and r['failed'] == r['not_attempted'] == 0
+        require(len(group) == expected_rounds, 'Redis comparison round count mismatch')
+        require(all(r['successful'] == expected_requests and r['failed'] == r['not_attempted'] == 0
                     and r['qps'] > 0 and r['latency_ms']['p95'] > 0 for r in group), 'incomplete Redis comparison')
         groups['redis_on' if enabled else 'redis_off'] = {
             'median_qps': statistics.median(r['qps'] for r in group),
@@ -95,15 +96,28 @@ def summarize_redis(runs):
     return groups
 
 
-def summarize_optimization(runs, labels=('O0','O2')):
-    groups = {name: summarize_redis([r for r in runs if r['optimization'] == name]) for name in labels}
-    comparisons = {}
-    for condition in ('redis_off','redis_on'):
-        before, after = groups[labels[0]][condition], groups[labels[1]][condition]
-        comparisons[condition] = {
-            'qps_change_percent': (after['median_qps'] / before['median_qps'] - 1) * 100,
-            'sampled_p95_change_percent': (after['median_sampled_p95_ms'] / before['median_sampled_p95_ms'] - 1) * 100}
-    return {'builds': groups, labels[1]+'_vs_'+labels[0]: comparisons}
+def summarize_optimization(runs, labels=('O0','O2'), expected_rounds=3, expected_requests=2000000):
+    groups = {name: summarize_redis([r for r in runs if r['optimization'] == name],
+                                    expected_rounds, expected_requests) for name in labels}
+    result = {'builds': groups}
+    for label in labels[1:]:
+        comparisons = {}
+        for condition in ('redis_off','redis_on'):
+            before, after = groups[labels[0]][condition], groups[label][condition]
+            comparisons[condition] = {
+                'qps_change_percent': (after['median_qps'] / before['median_qps'] - 1) * 100,
+                'sampled_p95_change_percent': (after['median_sampled_p95_ms'] / before['median_sampled_p95_ms'] - 1) * 100}
+        result[label+'_vs_'+labels[0]] = comparisons
+    return result
+
+
+def thread_comparison_order(counts, screen=False):
+    require(len(counts) >= 2 and len(set(counts)) == len(counts) and all(n > 0 for n in counts),
+            'thread counts must be distinct positive values, at least two')
+    if screen:
+        return [(n, False) for n in counts] + [(n, True) for n in reversed(counts)]
+    require(len(counts) == 2, 'formal thread comparison requires baseline and one candidate')
+    return [(counts[1 if level == 2 else 0], flag) for level, flag in OPTIMIZATION_ORDER]
 
 
 def free_tcp_port():
@@ -220,7 +234,8 @@ def run_round(args, root, index, mode, environment, database, redis_enabled=True
     while http_port == port:
         http_port = free_port()
     config = directory / 'nginx.conf'
-    config.write_text(configure(args.binary.with_name('nginx.conf').read_text(), port, mode, redis_enabled))
+    worker_threads = getattr(args, 'worker_threads', 120)
+    config.write_text(configure(args.binary.with_name('nginx.conf').read_text(), port, mode, redis_enabled, worker_threads))
     config.chmod(0o600)
     write(directory/'startup.json', {'tcp_port':port, 'http_port':http_port, 'binary_sha256':sha(args.binary)})
     records, errors, results, state = [], [], {}, {'phase': 'startup'}
@@ -238,7 +253,7 @@ def run_round(args, root, index, mode, environment, database, redis_enabled=True
         wait_for(ready, timeout=30)
         workers = children(tcp.pid)
         require(len(workers) == 4, 'expected four owned Workers')
-        metadata = {'mode': mode, 'optimization': getattr(args, 'optimization', None), 'binary_sha256': sha(args.binary), 'redis_rate_limit_enabled': redis_enabled, 'tcp_port': port, 'master_pid': tcp.pid, 'master_start_ticks': identity(tcp.pid),
+        metadata = {'worker_threads': worker_threads, 'mode': mode, 'optimization': getattr(args, 'optimization', None), 'binary_sha256': sha(args.binary), 'redis_rate_limit_enabled': redis_enabled, 'tcp_port': port, 'master_pid': tcp.pid, 'master_start_ticks': identity(tcp.pid),
                     'workers': [{'pid': pid, 'start_ticks': identity(pid)} for pid in workers],
                     'server_cpus': '0-3', 'client_cpus': '4-11', 'monitor_cpus': '0-3' if has_monitor else None,
                     'monitor_db_enabled': mode in ('events', 'full'), 'http_polling': mode == 'full',
@@ -248,6 +263,11 @@ def run_round(args, root, index, mode, environment, database, redis_enabled=True
                 samples = [json.loads(p.read_text()) for p in (directory / 'metrics').glob('worker-*.json')]
                 return len(samples) == 4 and all(s['sequence'] >= 2 for s in samples)
             wait_for(publishers_ready, timeout=10)
+        if getattr(args, 'thread_counts', None):
+            totals = {str(pid): int(next(line.split()[1] for line in Path(f'/proc/{pid}/status').read_text().splitlines()
+                                        if line.startswith('Threads:'))) for pid in workers}
+            require(all(total == worker_threads + 5 for total in totals.values()), 'actual Worker thread count mismatch')
+            metadata['observed_worker_total_threads'] = totals
         if has_monitor:
             manifest = next((directory / 'metrics').glob('master-*.json'))
             output = cleanup.enter_context((directory / 'http.log').open('wb'))
@@ -280,7 +300,7 @@ def run_round(args, root, index, mode, environment, database, redis_enabled=True
                       'measured_process_summary': process_summary([r for r in records if r['phase'] == 'measured'])})
             cleanup.callback(stop_polling)
             thread.start()
-        phases = [('measured', 100 if args.smoke else 10000)] if args.balanced else [
+        phases = [('measured', 100 if args.smoke else 5000 if getattr(args, 'thread_screen', False) else 10000)] if args.balanced else [
             ('warmup', 50 if args.smoke else 500), ('measured', 100 if args.smoke else 10000)]
         allocation = None
         for phase, count in phases:
@@ -290,7 +310,7 @@ def run_round(args, root, index, mode, environment, database, redis_enabled=True
                     '--requests-per-client', str(count), '--source-ip', '127.0.3.1', '--receive-mode', 'into',
                     '--validation-mode', 'strict', '--socket-mode', 'kernel-timeout', '--latency-mode', 'sampled',
                     '--latency-sample-every', '100', '--label', f'{index}-{mode}-{phase}', '--build-mode', 'debug',
-                    '--server-workers', '4', '--worker-threads', '120', '--rate-limit-mode', 'enabled' if redis_enabled else 'disabled',
+                    '--server-workers', '4', '--worker-threads', str(worker_threads), '--rate-limit-mode', 'enabled' if redis_enabled else 'disabled',
                     '--json-out', str(directory / f'{phase}.json')]
             if args.balanced:
                 load += ['--balance-context', str(directory / 'context.json'), '--warmup-per-client', '50' if args.smoke else '500']
@@ -347,7 +367,7 @@ def run_round(args, root, index, mode, environment, database, redis_enabled=True
     require(all(not Path(f'/proc/{pid}').exists() for pid in workers), 'owned Worker remains after cleanup')
     write(directory / 'cleanup.json', {'confirmed': True, 'tcp_port_closed': closed(port),
                                       'config_removed': not config.exists(), 'worker_pids': workers})
-    measured = {'mode': mode, 'optimization': getattr(args, 'optimization', None), 'redis_rate_limit_enabled': redis_enabled, 'directory': directory.name, **results['measured']}
+    measured = {'worker_threads': worker_threads, 'mode': mode, 'optimization': getattr(args, 'optimization', None), 'redis_rate_limit_enabled': redis_enabled, 'directory': directory.name, **results['measured']}
     if allocation is not None:
         measured['worker_load'] = allocation['workers']
     print(f"PASS {directory.name}: QPS={measured['qps']}, P95={measured['latency_ms']['p95']} ms; cleanup confirmed", flush=True)
@@ -371,15 +391,24 @@ def main():
     parser.add_argument('--o2-binary', type=Path, help='with --redis-limit-comparison, compare O0 --binary and isolated O2 binary in 12 frozen rounds')
     parser.add_argument('--resume', type=Path, help='resume a failed optimization comparison after checking frozen binaries and completed rounds')
     parser.add_argument('--candidate-binary', type=Path, help='same-O2 implementation comparison against --binary; labels baseline/candidate')
+    parser.add_argument('--worker-threads', type=int, default=120, help='business threads per Worker; default preserves historical runs')
+    parser.add_argument('--thread-counts', type=int, nargs='+', help='compare business thread counts using one frozen binary')
+    parser.add_argument('--thread-screen', action='store_true', help='one million requests per thread/Redis condition; exploration only')
     args = parser.parse_args()
+    require(args.worker_threads > 0, 'worker threads must be positive')
+    require(not args.thread_screen or args.thread_counts, '--thread-screen requires --thread-counts')
+    require(not args.thread_counts or (args.redis_limit_comparison and not args.candidate_binary and not args.o2_binary),
+            'thread comparison requires Redis comparison and cannot mix binary comparisons')
+    require(not args.thread_screen or not args.resume, 'cannot resume a thread screen')
+    thread_order = thread_comparison_order(args.thread_counts, args.thread_screen) if args.thread_counts else None
     require(not (args.candidate_binary and args.o2_binary), 'choose --candidate-binary or --o2-binary')
-    args.comparison_labels = ('baseline','candidate') if args.candidate_binary else ('O0','O2')
+    args.comparison_labels = tuple(f'threads_{n}' for n in args.thread_counts) if args.thread_counts else ('baseline','candidate') if args.candidate_binary else ('O0','O2')
     if args.candidate_binary: args.o2_binary = args.candidate_binary
     require(args.balanced or args.balance_tolerance_percent == 0, 'balance tolerance requires --balanced')
     if args.balanced:
         allocation_bounds(200, 4, args.balance_tolerance_percent)
     require(not args.redis_limit_comparison or (args.balanced and not args.explore), 'Redis comparison requires --balanced and no --explore')
-    require(not args.resume or args.o2_binary, '--resume requires --o2-binary')
+    require(not args.resume or args.o2_binary or args.thread_counts, '--resume requires binary or thread comparison')
     require(not args.o2_binary or args.redis_limit_comparison, '--o2-binary requires --redis-limit-comparison')
     order = ('full',) * (2 if args.smoke else 6) if args.redis_limit_comparison else (args.explore or (ORDER[:3] if args.smoke else ORDER))
     scope = ('exploratory_smoke' if args.smoke else 'exploratory_decomposition') if args.explore else ('smoke' if args.smoke else 'formal')
@@ -391,6 +420,10 @@ def main():
         scope = ('implementation_comparison_smoke' if args.smoke else 'implementation_comparison_formal') if args.candidate_binary else ('optimization_comparison_smoke' if args.smoke else 'optimization_comparison_formal')
         order = ('full',) * (4 if args.smoke else 12)
         args.o2_binary = args.o2_binary.resolve(strict=True)
+    if thread_order:
+        if args.smoke: thread_order = thread_comparison_order(args.thread_counts, True)
+        scope = 'thread_comparison_smoke' if args.smoke else 'thread_screen' if args.thread_screen else 'thread_comparison_formal'
+        order = ('full',) * len(thread_order)
     for key in ('binary', 'monitor', 'report'):
         setattr(args, key, getattr(args, key).resolve(strict=True))
     require(not args.o2_binary or args.o2_binary.parent == args.binary.parent, 'both builds must share the same local configuration directory')
@@ -405,7 +438,8 @@ def main():
         require(not args.smoke, 'cannot resume a smoke comparison')
         root = args.resume.resolve(strict=True)
         previous = json.loads((root/'manifest.json').read_text())
-        require(previous['scope'] == scope and previous['optimization_order'] == [list(x) for x in OPTIMIZATION_ORDER], 'resume order/scope mismatch')
+        require(previous['scope'] == scope and (previous.get('thread_order') == [list(x) for x in thread_order] if thread_order else
+                previous['optimization_order'] == [list(x) for x in OPTIMIZATION_ORDER]), 'resume order/scope mismatch')
         for name, expected in previous['hashes'].items():
             if name == str(Path(__file__).resolve().relative_to(ROOT)): continue
             require(sha(ROOT/name) == expected, 'resume frozen input changed: '+name)
@@ -413,14 +447,16 @@ def main():
         prior_runs = json.loads((root/'runs.json').read_text())
         require(0 < len(prior_runs) < 12, 'no partial optimization comparison to resume')
         for index, run in enumerate(prior_runs):
-            level, flag = OPTIMIZATION_ORDER[index]
-            require(run['optimization'] == args.comparison_labels[1 if level==2 else 0] and run['redis_rate_limit_enabled'] == flag and
+            level, flag = thread_order[index] if thread_order else OPTIMIZATION_ORDER[index]
+            label = f'threads_{level}' if thread_order else args.comparison_labels[1 if level==2 else 0]
+            require(run['optimization'] == label and run['redis_rate_limit_enabled'] == flag and
                     run['successful'] == 2000000 and run['failed'] == run['not_attempted'] == 0,
                     'invalid completed resume round')
             require(json.loads((root/run['directory']/'cleanup.json').read_text())['confirmed'], 'completed round cleanup unconfirmed')
         args.resume_start_index = len(prior_runs) + 1
-        level, flag = OPTIMIZATION_ORDER[len(prior_runs)]
-        failed = root/f'{args.resume_start_index:02d}-{args.comparison_labels[1 if level==2 else 0]}-redis_{"on" if flag else "off"}'
+        level, flag = thread_order[len(prior_runs)] if thread_order else OPTIMIZATION_ORDER[len(prior_runs)]
+        label = f'threads_{level}' if thread_order else args.comparison_labels[1 if level==2 else 0]
+        failed = root/f'{args.resume_start_index:02d}-{label}-redis_{"on" if flag else "off"}'
         if failed.exists():
             require(not (failed/'measured.json').exists(), 'failed round has workload output; inspect before resuming')
             failed.rename(failed.with_name(failed.name+'-startup-failed'))
@@ -441,12 +477,15 @@ def main():
           'system': platform.platform(), 'python': platform.python_version(),
           'hashes': {str(p.relative_to(ROOT)) if p.is_relative_to(ROOT) else str(p): sha(p) for p in files},
           'local_config_sha256': local_config_hash, 'affinity': sorted(os.sched_getaffinity(0)),
+          'worker_threads': args.worker_threads, 'thread_counts': args.thread_counts,
+          'thread_order': thread_order, 'screen_only': args.thread_screen,
+          'measured_requests_per_round': 20000 if args.smoke else 1000000 if args.thread_screen else 2000000,
           'balanced': args.balanced,
           'allocation_bounds': allocation_bounds(200, 4, args.balance_tolerance_percent) if args.balanced else None,
           'meminfo_before': Path('/proc/meminfo').read_text(), 'order': list(order),
-          'redis_rate_limit_order': [flag for _,flag in OPTIMIZATION_ORDER[:len(order)]] if args.o2_binary else list(REDIS_ORDER[:len(order)]) if args.redis_limit_comparison else None,
+          'redis_rate_limit_order': [flag for _,flag in thread_order] if thread_order else [flag for _,flag in OPTIMIZATION_ORDER[:len(order)]] if args.o2_binary else list(REDIS_ORDER[:len(order)]) if args.redis_limit_comparison else None,
           'optimization_order': list(OPTIMIZATION_ORDER[:len(order)]) if args.o2_binary else None,
-          'comparison_labels': args.comparison_labels if args.o2_binary else None,
+          'comparison_labels': args.comparison_labels if args.o2_binary or thread_order else None,
           'targets': None if args.explore or args.redis_limit_comparison else {'qps_drop_percent_max': 5, 'sampled_p95_increase_percent_max': 10, 'request_failures': 0},
           'mode_features': {mode: {'monitor': mode in ('collector', 'events', 'full'),
                                   'monitor_db_enabled': mode in ('events', 'full'),
@@ -483,7 +522,11 @@ def main():
             if index <= completed: continue
             require(redis.poll() is None and database.process.poll() is None, 'owned dependency exited')
             round_args = argparse.Namespace(**vars(args))
-            if args.o2_binary:
+            if thread_order:
+                count, redis_enabled = thread_order[index - 1]
+                round_args.worker_threads = count
+                round_args.optimization = f'threads_{count}'
+            elif args.o2_binary:
                 level, redis_enabled = OPTIMIZATION_ORDER[index - 1]
                 round_args.binary = args.o2_binary if level == 2 else args.binary
                 round_args.optimization = args.comparison_labels[1 if level==2 else 0]
@@ -496,7 +539,8 @@ def main():
             'private database port/directory cleanup incomplete')
     summary = {'scope': scope, 'runs': runs, 'cleanup_confirmed': True,
                'local_config_unchanged': True,
-               'groups': None if args.smoke else (summarize_optimization(runs,args.comparison_labels) if args.o2_binary else summarize_redis(runs) if args.redis_limit_comparison else
+               'groups': None if args.smoke else (summarize_optimization(runs,args.comparison_labels, 1 if args.thread_screen else 3,
+                   1000000 if args.thread_screen else 2000000) if thread_order else summarize_optimization(runs,args.comparison_labels) if args.o2_binary else summarize_redis(runs) if args.redis_limit_comparison else
                    exploration_summary(runs) if args.explore else summarize(runs))}
     write(root / 'summary.json', summary)
     print(json.dumps({k: v for k, v in summary.items() if k != 'runs'}, indent=2), flush=True)
