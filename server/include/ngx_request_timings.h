@@ -14,6 +14,14 @@ struct STimingHistogram {
     uint64_t invalid = 0;
 };
 struct SRequestTimings { STimingHistogram queueWait, processing; };
+struct SRedisRateLimitTiming { bool enabled = false; STimingHistogram histogram; };
+
+inline uint64_t RequestTimingNow()
+{
+    timespec now{};
+    if (clock_gettime(CLOCK_MONOTONIC, &now)) return 0;
+    return uint64_t(now.tv_sec) * 1000000000 + now.tv_nsec;
+}
 
 class CTimingHistogram {
     std::array<std::atomic<uint64_t>, RequestTimingBuckets> buckets_;
@@ -34,6 +42,18 @@ public:
     }
 };
 
+// Observe on normal return and exception unwinding; disabled scopes do not read the clock.
+class CScopedTiming {
+    CTimingHistogram *histogram_;
+    uint64_t started_;
+public:
+    CScopedTiming(CTimingHistogram &histogram, bool enabled)
+        : histogram_(enabled ? &histogram : nullptr), started_(enabled ? RequestTimingNow() : 0) {}
+    ~CScopedTiming() { if (histogram_) histogram_->Observe(started_, RequestTimingNow()); }
+    CScopedTiming(const CScopedTiming &) = delete;
+    CScopedTiming &operator=(const CScopedTiming &) = delete;
+};
+
 class CRequestTimings {
     bool enabled_ = false;
     CTimingHistogram queue_, processing_;
@@ -41,9 +61,7 @@ public:
     void Enable(bool enabled) { enabled_ = enabled; } // before starting pool threads
     uint64_t Now() const {
         if (!enabled_) return 0;
-        timespec now{};
-        if (clock_gettime(CLOCK_MONOTONIC, &now)) return 0;
-        return uint64_t(now.tv_sec) * 1000000000 + now.tv_nsec;
+        return RequestTimingNow();
     }
     void QueueWait(uint64_t begin, uint64_t end) { if (enabled_) queue_.Observe(begin, end); }
     void Processing(uint64_t begin, uint64_t end) { if (enabled_) processing_.Observe(begin, end); }

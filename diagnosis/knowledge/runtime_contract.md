@@ -29,3 +29,7 @@ T7的resources.cpu_percent已提供同一身份相邻采样窗口的CPU百分比
 ## 排队与线程处理耗时
 
 workers[].timings提供queue_wait和processing两段固定桶直方图。前者从成功入队前计到业务分发开始，后者覆盖threadRecvProcFunc进入到返回，含校验、限流及处理函数。sample_count_total为有效计时累计数，window_samples及interval_ms表示当前窗口；p50/p95_upper_bound_us是窗口分位数所在桶的上界，不是精确分位数。p95_overflow=true表示P95超过1秒。首次、过期、失效恢复和基线重建时分位数为null，空窗口window_samples=0且分位数为null；invalid_total/window_invalid单独表示计时缺失。线程处理样本含提前丢弃任务，因此不要求等于completed_total；两段也不是客户端RTT或单独数据库耗时。完整契约见docs/T7_REQUEST_TIMINGS.md。
+
+## Redis限流客户端调用耗时
+
+workers[].timings.redis_rate_limit为eval()客户端调用从开始到正常返回或异常抛出的固定桶耗时，包含连接池等待、通信及Redis执行；不等同Redis服务端执行耗时，不区分调用成功和异常。它包含在processing内；各阶段P95不能相加或相减。沿用WorkerSnapshotEnable，且RedisRateLimitEnable开启才记录；关闭限流为disabled、旧版无此字段为unsupported、字段非法为invalid_timings，统计数值均为null。新阶段的缺失/恢复或回退仅重建自身基线，不破坏原两段统计；过期/身份变化仍清除基线。页面及原get_worker_metrics工具读取同一窗口统计。该增量完成后不默认扩展其他环节。

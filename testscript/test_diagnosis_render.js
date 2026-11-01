@@ -101,6 +101,16 @@ console.log("PASS: support provenance, exclusions and failed-run record renderin
   context.renderLiveTest(overview, {data:{workers:[worker]}});
   assert(texts(elements.get("worker-rows")).includes("窗口无有效样本"));
   assert(!texts(elements.get("worker-rows")).includes("> 1,000 ms"));
+  worker.timings.redis_rate_limit = {p95_upper_bound_us:10000,window_samples:50,interval_ms:1000};
+  context.renderLiveTest(overview, {data:{workers:[worker]}});
+  assert(texts(elements.get("worker-rows")).includes("≤ 10 ms"));
+  assert(texts(elements.get("worker-rows")).includes("n=50 · 1,000 ms"));
+  for (const [reason,label] of [["disabled","未启用"],["unsupported","旧版本未提供"],["invalid_timings","数据无效"]]) {
+    worker.timings.redis_rate_limit = {reason,p95_upper_bound_us:null};
+    context.renderLiveTest(overview, {data:{workers:[worker]}});
+    assert(texts(elements.get("worker-rows")).includes(label));
+    assert(!texts(elements.get("worker-rows")).includes("≤ 10 ms"));
+  }
   overview.data.tcp_health = "reachable";
   overview.data.tcp_probe = {rtt_ms: 1.25, reason: "ping_ok", checked_at_unix_ms: 1793000000000};
   context.renderLiveTest(overview, {data:{workers:[worker]}});

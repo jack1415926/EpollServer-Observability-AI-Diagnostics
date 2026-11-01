@@ -131,12 +131,12 @@ function renderLive(overview, workers) {
       const value = timings[stage] || {}, limit = value.p95_upper_bound_us;
       const cell = text("span", value.p95_overflow ? "> 1,000 ms" : limit == null ? "—" : `≤ ${fmt(limit / 1000, 3)} ms`);
       if (value.window_samples != null) cell.append(text("small", `n=${fmt(value.window_samples)} · ${fmt(value.interval_ms)} ms`));
-      else cell.append(text("small", timings.status === "available" ? "等待新窗口" : "未提供有效样本"));
+      else cell.append(text("small", value.reason === "disabled" ? "未启用" : value.reason === "unsupported" ? "旧版本未提供" : value.reason === "invalid_timings" ? "数据无效" : timings.status === "available" ? "等待新窗口" : "未提供有效样本"));
       if (value.window_samples === 0) cell.append(text("small", "窗口无有效样本"));
       if (value.window_invalid) cell.append(text("small", `计时缺失 ${fmt(value.window_invalid)}`));
       return cell;
     };
-    cells(row, [name, badge(worker.status), fmt(worker.metrics?.connections_current), fmt(worker.metrics?.receive_queue_messages), fmt(worker.metrics?.send_queue_messages), worker.age_ms == null ? "—" : `${fmt(worker.age_ms)} ms`, cpu, resource.rss_bytes == null ? "—" : `${fmt(resource.rss_bytes / 1048576, 1)} MiB`, resourceState, process.leader_state || "—", fmt(process.threads), fmt(requests.received_total), fmt(requests.completed_total), fmt(requests.protocol_errors_total), fmt(requests.completed_per_second, 1), requestState, timingCell("queue_wait"), timingCell("processing")]);
+    cells(row, [name, badge(worker.status), fmt(worker.metrics?.connections_current), fmt(worker.metrics?.receive_queue_messages), fmt(worker.metrics?.send_queue_messages), worker.age_ms == null ? "—" : `${fmt(worker.age_ms)} ms`, cpu, resource.rss_bytes == null ? "—" : `${fmt(resource.rss_bytes / 1048576, 1)} MiB`, resourceState, process.leader_state || "—", fmt(process.threads), fmt(requests.received_total), fmt(requests.completed_total), fmt(requests.protocol_errors_total), fmt(requests.completed_per_second, 1), requestState, timingCell("queue_wait"), timingCell("processing"), timingCell("redis_rate_limit")]);
     return row;
   }));
   if (overview.validity !== "complete") $("partial-note").textContent = `完整总量不可用。有效部分：连接 ${fmt(data.partial_sums?.connections_current)}，接收队列 ${fmt(data.partial_sums?.receive_queue_messages)}，发送队列 ${fmt(data.partial_sums?.send_queue_messages)}；仅代表已采集 Worker。`;

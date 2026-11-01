@@ -136,6 +136,7 @@ bool CLogicSocket::InitializeRedis()
 {
     CConfig *p_config = CConfig::GetInstance();
     m_redisRateLimitEnabled = p_config->GetIntDefault("RedisRateLimitEnable", 1) != 0;
+    m_redisRateLimitTimingEnabled = m_redisRateLimitEnabled && p_config->GetIntDefault("WorkerSnapshotEnable", 0) == 1;
     m_redisRateLimitWindowSec = p_config->GetIntDefault("RedisRateLimitWindowSec", 60);
     m_redisRateLimitMaxRequests = p_config->GetIntDefault("RedisRateLimitMaxRequests", 20);
     if (m_redisRateLimitWindowSec <= 0)
@@ -251,11 +252,15 @@ void CLogicSocket::threadRecvProcFunc(char *pMsgBuf)
     std::string redis_key = "RateLimit:" + client_ip;
 
     //执行Luae脚本，（传一个Key：IP,传一个Arg：60秒过期时间）
-    long long current_count = m_pRedis->eval<long long>(
+    long long current_count;
+    {
+    CScopedTiming timing(m_redisRateLimitTiming, m_redisRateLimitTimingEnabled);
+    current_count = m_pRedis->eval<long long>(
         lua_script,
         {redis_key},//KEYS数组
         {std::to_string(m_redisRateLimitWindowSec)}//ARGV数组
     );
+    }
     //核心判断：同一IP在配置窗口内发包超过阈值，就认为是恶意攻击。
     //在测试QPS时放开限制，正式环境根据实际情况调整这个阈值
     if(current_count > m_redisRateLimitMaxRequests){

@@ -1,5 +1,5 @@
 {
-  "version": "development-closure-20261101",
+  "version": "redis-rate-limit-timing-20261101",
   "reviewed_on": "2026-11-01",
   "sources": {
     "README.md": {
@@ -10,7 +10,7 @@
         "project"
       ],
       "source_quality": "project_maintained_contract",
-      "reviewed_sha256": "fde5fb82f1882dc2179ef9b0870df30b7db3c9b6bc765b264242bbc7f50b284e",
+      "reviewed_sha256": "02a653f32b60cab1040f3520674e3db47e9733de0fdc36d5c69dfbcbcb3e4452",
       "sections": {
         "从哪里开始": {
           "layer": "planning_progress",
@@ -30,7 +30,7 @@
         "project"
       ],
       "source_quality": "project_progress_or_proposal",
-      "reviewed_sha256": "7ee1885a66560cd271c37399c7f19712ba3eb3a5e957a6ea10e4ebbe0c43f9e2",
+      "reviewed_sha256": "d576f36c482654b774cbd4f58da77dbb48d8c22fc46f66dc7b86b13fd9561560",
       "sections": {
         "阶段 5 确认范围（2026-10-25）": {
           "layer": "current_contract",
@@ -138,7 +138,7 @@
         "project"
       ],
       "source_quality": "project_case_record",
-      "reviewed_sha256": "ea1dc5127d421cf44aa00364cd4eef66ca8facd53d8c334235472d38dee7770a",
+      "reviewed_sha256": "319dfaeea2ebdb588637a2d5da953bbe9b159d331983a6426bacfe801f3e6dd4",
       "sections": {
         "2026-10-26：诊断格式契约与Recall审计": {
           "layer": "historical_case",
@@ -207,6 +207,11 @@
           "published_on": "2026-11-01"
         },
         "2026-11-01：请求计数位置、速率窗口与验收入口": {
+          "layer": "planning_progress",
+          "source_quality": "project_progress_or_proposal",
+          "published_on": "2026-11-01"
+        },
+        "2026-11-01：Redis限流调用计时与可选阶段兼容": {
           "layer": "planning_progress",
           "source_quality": "project_progress_or_proposal",
           "published_on": "2026-11-01"
@@ -968,13 +973,17 @@
         "diagnosis"
       ],
       "source_quality": "project_maintained_contract",
-      "reviewed_sha256": "c8170be8e7e20cdf3ed9c3086a11c223f9030c3710c8003edb76a1efbcb48c8e",
+      "reviewed_sha256": "6d6508753f85e1cc4cec7fcc711b1415d06e0e6b74096a9f6959472e13f1d924",
       "sections": {
         "验证入口": {
           "layer": "planning_progress",
           "source_quality": "project_progress_or_proposal"
         },
         "本批验证记录": {
+          "layer": "planning_progress",
+          "source_quality": "project_progress_or_proposal"
+        },
+        "Redis计时增量验收": {
           "layer": "planning_progress",
           "source_quality": "project_progress_or_proposal"
         }

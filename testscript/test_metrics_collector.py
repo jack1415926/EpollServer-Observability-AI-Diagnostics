@@ -130,6 +130,50 @@ class MetricsCollectorTests(unittest.TestCase):
         self.assertEqual(empty['window_samples'],0)
         self.assertEqual(empty['reason'],'no_samples');self.assertIsNone(empty['p95_upper_bound_us'])
 
+    def test_redis_timing_optional_independent_baseline_and_validation(self):
+        take=self.resource_probe();stamp=self.now()-2400
+        def publish(offset, seq, redis):
+            sample=self.timing_sample(stamp=stamp+offset,sequence=seq)
+            if redis is not None: sample['request_timings']['redis_rate_limit']=redis
+            self.write(self.worker_files[0],sample)
+            return take()['timings']
+        hist={'enabled':True,'buckets':[0]*16,'invalid_total':0}
+        legacy=publish(0,1,None)
+        self.assertEqual(legacy['redis_rate_limit']['reason'],'unsupported')
+        self.assertEqual(publish(100,2,hist)['redis_rate_limit']['reason'],'warming_up')
+        hist['buckets'][11]=10
+        second=publish(300,3,hist)
+        self.assertEqual(second['redis_rate_limit']['window_samples'],10)
+        self.assertEqual(second['redis_rate_limit']['p95_upper_bound_us'],10000)
+        self.assertEqual(take()['timings'],second)
+        hist['buckets'][11]=0
+        reset=publish(500,4,hist)
+        self.assertEqual(reset['redis_rate_limit']['reason'],'baseline_reset')
+        self.assertEqual(reset['processing']['reason'],'no_samples')
+        for seq,redis,reason in [(5,{'enabled':False},'disabled'),(6,None,'unsupported'),
+                (7,{'enabled':1},'invalid_timings'),
+                (8,{'enabled':True,'buckets':[True]*16,'invalid_total':0},'invalid_timings'),
+                (9,{'enabled':True,'buckets':[2**64-1,1]+[0]*14,'invalid_total':0},'invalid_timings')]:
+            value=publish(500+seq*100,seq,redis)
+            self.assertEqual(value['status'],'available')
+            self.assertEqual(value['redis_rate_limit']['reason'],reason)
+            self.assertIsNone(value['redis_rate_limit']['p95_upper_bound_us'])
+            self.assertIsNone(value['redis_rate_limit']['sample_count_total'])
+        self.assertEqual(publish(1600,10,hist)['redis_rate_limit']['reason'],'warming_up')
+        hist['invalid_total']=1
+        empty=publish(1800,11,hist)['redis_rate_limit']
+        self.assertEqual(empty['reason'],'clock_unavailable')
+        self.assertEqual(empty['window_samples'],0)
+        self.assertEqual(empty['window_invalid'],1)
+        publish(2000,12,{'enabled':False})
+        self.assertEqual(publish(2200,13,hist)['redis_rate_limit']['reason'],'warming_up')
+        stale=self.timing_sample(stamp=self.now()-10000,sequence=14)
+        stale['request_timings']['redis_rate_limit']=hist;self.write(self.worker_files[0],stale)
+        self.assertIsNone(take()['timings']['redis_rate_limit']['sample_count_total'])
+        restored=self.timing_sample(stamp=self.now()-5,sequence=15)
+        restored['request_timings']['redis_rate_limit']=hist;self.write(self.worker_files[0],restored)
+        self.assertEqual(take()['timings']['redis_rate_limit']['reason'],'warming_up')
+
     def test_timing_overflow_invalid_clock_and_histogram_validation(self):
         self.assertEqual(self.collect()['workers'][0]['timings']['reason'],'unsupported')
         take=self.resource_probe();stamp=self.now()-2200;self.timing_sample(stamp=stamp);take()

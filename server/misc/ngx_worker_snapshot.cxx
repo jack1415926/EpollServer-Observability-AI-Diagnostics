@@ -197,16 +197,18 @@ bool CWorkerSnapshot::Publish()
          << ",\"request_timings\":{\"bucket_upper_bounds_us\":[";
     for (const auto upper : RequestTimingUpperUs) json << upper << ',';
     json << "null]";
-    const auto histogram = [&](const char *name, const STimingHistogram &value) {
+    const auto histogram = [&](const char *name, const STimingHistogram &value, const char *extra = "") {
         json << ",\"" << name << "\":{\"buckets\":[";
         for (size_t i = 0; i < value.buckets.size(); ++i) {
             if (i) json << ',';
             json << value.buckets[i];
         }
-        json << "],\"invalid_total\":" << value.invalid << '}';
+        json << "],\"invalid_total\":" << value.invalid << extra << '}';
     };
     histogram("queue_wait", metrics.timings.queueWait);
     histogram("processing", metrics.timings.processing);
+    histogram("redis_rate_limit", metrics.redisRateLimit.histogram,
+              metrics.redisRateLimit.enabled ? ",\"enabled\":true" : ",\"enabled\":false");
     json << "}}\n";
     return WriteSnapshot(m_directoryFd, m_filename, json.str());
 }

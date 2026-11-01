@@ -42,6 +42,18 @@ int main(int argc, char **)
     bounds.Observe(1, 1000000002); bounds.Observe(0, 1); bounds.Observe(2, 1);
     const auto b = bounds.Read();
     assert(b.buckets[0] == 1 && b.buckets[1] == 2 && b.buckets[2] == 1 && b.buckets.back() == 1 && b.invalid == 2);
+    CTimingHistogram calls;
+    { CScopedTiming timing(calls, false); }
+    assert(count(calls.Read()) == 0 && calls.Read().invalid == 0);
+    { CScopedTiming timing(calls, true); }
+    try {
+        CScopedTiming timing(calls, true);
+        std::this_thread::sleep_for(std::chrono::milliseconds(2));
+        throw 1;
+    } catch (int) {}
+    assert(count(calls.Read()) == 2 && calls.Read().invalid == 0);
+    const auto callSamples = calls.Read();
+    assert(std::accumulate(callSamples.buckets.begin() + 9, callSamples.buckets.end(), uint64_t(0)) > 0);
     CMemory::GetInstance();
     CThreadPool pool; pool.EnableTimings(true);
     assert(pool.Create(1));

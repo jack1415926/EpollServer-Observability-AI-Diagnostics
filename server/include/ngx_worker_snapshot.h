@@ -20,6 +20,7 @@ struct SWorkerMetrics
     int send_queue;
     SRequestCounts requests{};
     SRequestTimings timings{};
+    SRedisRateLimitTiming redisRateLimit{};
 };
 
 // One publisher per Worker, created only after fork and stopped before teardown.

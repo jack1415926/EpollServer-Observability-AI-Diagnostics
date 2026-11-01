@@ -340,7 +340,7 @@ void RequestSampler::Enrich(Json &sample)
 }
 
 namespace {
-const char *timingStages[] = {"queue_wait", "processing"};
+const char *timingStages[] = {"queue_wait", "processing", "redis_rate_limit"};
 Json EmptyTimings(const std::string &reason)
 {
     Json bounds = RequestTimingUpperUs;
@@ -363,7 +363,7 @@ Json ReadTimings(const Json &snapshot)
         if (!bounds.is_array() || bounds.size() != RequestTimingBuckets || !bounds.back().is_null()) throw Error("invalid_timings");
         for (size_t i = 0; i < RequestTimingUpperUs.size(); ++i)
             if (!bounds[i].is_number_unsigned() || bounds[i].get<uint64_t>() != RequestTimingUpperUs[i]) throw Error("invalid_timings");
-        for (const auto stage : timingStages) {
+        const auto readHistogram = [&](const char *stage) {
             const auto &hist = raw.at(stage), &buckets = hist.at("buckets");
             if (!buckets.is_array() || buckets.size() != RequestTimingBuckets) throw Error("invalid_timings");
             uint64_t count = 0;
@@ -375,6 +375,17 @@ Json ReadTimings(const Json &snapshot)
             value[stage]["sample_count_total"] = count;
             value[stage]["invalid_total"] = Number(hist, "invalid_total");
             value[stage]["reason"] = "warming_up";
+        };
+        readHistogram("queue_wait"); readHistogram("processing");
+        if (raw.contains("redis_rate_limit")) {
+            try {
+                const auto &enabled = raw.at("redis_rate_limit").at("enabled");
+                if (!enabled.is_boolean()) throw Error("invalid_timings");
+                if (enabled.get<bool>()) readHistogram("redis_rate_limit");
+                else value["redis_rate_limit"]["reason"] = "disabled";
+            } catch (const std::exception &) {
+                value["redis_rate_limit"] = EmptyTimings("invalid_timings")["redis_rate_limit"];
+            }
         }
         value["status"] = "available"; value["reason"] = "warming_up";
     } catch (const std::exception &) { return EmptyTimings("invalid_timings"); }
@@ -406,22 +417,30 @@ void TimingSampler::Enrich(Json &sample)
         const uint64_t start = worker["process_start_ticks"].get<uint64_t>();
         const uint64_t sampled = worker["sampled_at_boottime_ms"].get<uint64_t>(), sequence = worker["sequence"].get<uint64_t>();
         Json raw;
-        for (const auto stage : timingStages) raw[stage] = {{"buckets", value[stage]["buckets"]}, {"invalid_total", value[stage]["invalid_total"]}};
+        for (const auto stage : timingStages) {
+            raw[stage] = {{"buckets", value[stage]["buckets"]}, {"invalid_total", value[stage]["invalid_total"]}};
+            if (value[stage]["buckets"].is_null()) raw[stage]["reason"] = value[stage]["reason"];
+        }
         const auto found = previous_.find(pid);
         if (found != previous_.end() && found->second.start == start) {
             const auto &old = found->second;
             if (sampled == old.sampled && sequence == old.sequence && raw == old.raw) value = old.value;
             else {
-                bool monotonic = sampled > old.sampled && sequence > old.sequence;
+                const bool advanced = sampled > old.sampled && sequence > old.sequence;
+                value["reason"] = advanced ? "ok" : "baseline_reset";
                 for (const auto stage : timingStages) {
-                    if (raw[stage]["invalid_total"].get<uint64_t>() < old.raw[stage]["invalid_total"].get<uint64_t>()) monotonic = false;
+                    auto &hist = value[stage];
+                    if (!raw[stage]["buckets"].is_array()) continue;
+                    // An optional stage has its own baseline; absence cannot reset the existing stages.
+                    if (!old.raw[stage]["buckets"].is_array()) continue;
+                    bool monotonic = advanced && raw[stage]["invalid_total"].get<uint64_t>() >= old.raw[stage]["invalid_total"].get<uint64_t>();
                     for (size_t i = 0; i < RequestTimingBuckets; ++i)
                         if (raw[stage]["buckets"][i].get<uint64_t>() < old.raw[stage]["buckets"][i].get<uint64_t>()) monotonic = false;
-                }
-                value["reason"] = monotonic ? "ok" : "baseline_reset";
-                for (const auto stage : timingStages) {
-                    auto &hist = value[stage]; hist["reason"] = value["reason"];
-                    if (!monotonic) continue;
+                    hist["reason"] = monotonic ? "ok" : "baseline_reset";
+                    if (!monotonic) {
+                        if (std::string(stage) != "redis_rate_limit") value["reason"] = "baseline_reset";
+                        continue;
+                    }
                     Json delta = Json::array(); uint64_t count = 0;
                     for (size_t i = 0; i < RequestTimingBuckets; ++i) {
                         const auto n = raw[stage]["buckets"][i].get<uint64_t>() - old.raw[stage]["buckets"][i].get<uint64_t>();

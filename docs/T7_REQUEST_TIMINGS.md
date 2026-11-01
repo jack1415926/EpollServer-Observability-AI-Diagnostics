@@ -71,3 +71,32 @@ node testscript/test_diagnosis_render.js
 页面独立回放该真实HTTP窗口，验证P95上界及n=1200、390px窄屏、键盘横滚与断开清空；页面宽度和文档宽度均为390px。axe扫描0违规、1项对比度待人工核对，沿用既有表格样式并结合截图检查。临时TCP/HTTP、页面夹具和浏览器已退出，相关端口释放、临时配置删除；原MySQL及本机nginx.conf保持。脱敏结果及来源哈希见[验收摘要](../evaluation/request_timings_20261101/acceptance.json)。
 
 本批完成分阶段计时功能验证；新增插桩开销按后续同口径对照量化，既有性能结果保留原版本。
+
+## Redis限流客户端调用耗时（2026-11-01增量）
+
+按用户新增要求，只补充原线程分发内Redis限流eval()调用的耗时，不展开其他环节。Worker快照的request_timings新增可选redis_rate_limit，包含enabled、16个互斥buckets及invalid_total；HTTP和原get_worker_metrics工具在workers[].timings.redis_rate_limit返回累计/窗口样本数、计时缺失数及P50/P95桶上界，复用原统计字段。
+
+计时从调用eval()前到正常返回或异常抛出，包含redis-plus-plus连接池等待、通信、Redis执行和客户端结果处理；不等同Redis服务端执行耗时，也不是独立的池等待指标。Lua脚本文本和key字符串构造、阈值判断、异常日志及其他业务Redis缓存操作不在此区间；调用表达式内的参数转换计入。作用域析构保证异常调用同样入桶，保留既有限流、阈值及异常降级放行行为；不区分成功与异常耗时样本。它是processing的一部分，不能将两者相加；不同阶段的P95不能相加或相减推算剩余耗时。
+
+计时沿用WorkerSnapshotEnable，且只在RedisRateLimitEnable开启时记录；快照关闭时不读取本区间时钟，限流关闭时不执行eval()且不产生样本。HTTP对enabled=false返回reason=disabled、统计数值为null；旧快照缺少该阶段为unsupported，非法新阶段为invalid_timings，仅该阶段不可用，原排队/处理统计继续有效。
+
+新阶段独立建立窗口基线。首次启用、缺失/非法后恢复及身份变化重新预热，回退时当前窗口为空；样本过期时全部阶段失效。重复读取复用同一窗口，空窗口有效样本数为0、分位数为null。页面新增“Redis限流调用P95”，与排队、线程处理并排显示桶上界、n及窗口，区分未启用、旧版未提供和无有效样本。
+
+## Redis计时增量验收
+
+复现入口：
+
+```bash
+make -C server
+make -C monitor
+make -C monitor http
+PYTHONPATH=testscript python3 -m unittest test_request_timings test_metrics_collector test_worker_snapshot test_http_monitor -v
+PYTHONPATH=.:testscript .venv/bin/python testscript/test_redis_timing_live.py --output /absolute/path/to/new-directory
+node testscript/test_diagnosis_render.js
+```
+
+真实联调入口要求6379空闲，创建归属明确的私有Redis及TCP/HTTP，沿用现有业务MySQL连接配置；不写业务数据。正常10次Ping对应10份Redis样本，CLIENT PAUSE 150ms后的第11次产生超过100ms样本；停止私有Redis后第12次Ping沿用异常放行并产生第12份计时。另启关闭限流的Worker，10次Ping通过、Redis统计为空；HTTP及原诊断工具核对通过。TCP/HTTP/Redis均确认退出、端口释放后删除临时TCP配置，原始证据保留于artifacts/redis-timing-live-20261101/。
+
+本批不新增事件、自动诊断、数据库等待、发送计时或新工具，不重新量化QPS及插桩开销；10月31日成绩保留原版本。完成这个单区间增量后继续保持开发收尾边界。
+
+本增量实际验证：48项底层/采集/HTTP回归通过（36项本地、12项HTTP在沙箱外补验），50项诊断/语料回归通过；TCP、CLI、HTTP构建通过，JS语法及生产渲染用例通过。TERM、QUIT、INT和Worker异常退出四场景确认回收与端口释放。页面沿用既有横向滚动表格，本次以生产JS渲染回归核对新增列和空值状态，未重跑浏览器或付费模型。脱敏数据与来源哈希见[本批验收记录](../evaluation/redis_rate_limit_timing_20261101/acceptance.json)。

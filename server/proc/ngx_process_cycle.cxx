@@ -205,7 +205,8 @@ static void ngx_worker_process_cycle(int inum,const char *pprocname)
         snapshots.Start(directory ? directory : "worker-metrics", inum, [] {
             return SWorkerMetrics{g_socket.GetCurrentConnectionCount(),
                                   g_threadpool.getRecvMsgQueueCount(),
-                                  g_socket.GetSendQueueCount(), g_socket.GetRequestCounts(), g_threadpool.GetTimings()};
+                                  g_socket.GetSendQueueCount(), g_socket.GetRequestCounts(), g_threadpool.GetTimings(),
+                                  g_socket.GetRedisRateLimitTiming()};
         });
     }
 

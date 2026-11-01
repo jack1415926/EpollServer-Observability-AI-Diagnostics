@@ -45,8 +45,8 @@
     <section id="workers" class="page" hidden aria-labelledby="workers-heading">
       <article class="panel"><div class="panel-title"><div><h2 id="workers-heading">Worker 明细</h2><p>按 Master 名单展示；状态与数值均为最近一次采集结果。</p></div><span id="worker-count" class="badge">等待采集</span></div>
         <p class="subtle">CPU 为相邻采样窗口平均值，100% 表示一个逻辑 CPU，可超过 100%。RSS 为近似常驻内存；资源独立采样，业务快照过期时仍可能可用。首次 CPU 采样显示「—」。</p>
-        <p class="subtle">请求计数包含 Ping。处理完成表示处理函数已返回；处理速率取相邻 Worker 快照的差值。耗时显示服务端窗口 P95 所在桶的上界，n 为有效样本数；首次等待第二份快照。</p>
-        <div class="table-wrap" tabindex="0" role="region" aria-label="Worker 指标，可横向滚动"><table><thead><tr><th>Worker / PID</th><th>业务快照</th><th>连接数</th><th>接收队列</th><th>发送队列</th><th>样本年龄</th><th>CPU</th><th>RSS</th><th>资源采集</th><th>主线程状态</th><th>线程数</th><th>收包累计</th><th>处理完成累计</th><th>协议错误累计</th><th>处理 / 秒</th><th>请求采样</th><th>排队 P95</th><th>线程处理 P95</th></tr></thead><tbody id="worker-rows"></tbody></table></div><p id="worker-empty" class="empty">连接监控服务后查看 Worker。</p>
+        <p class="subtle">请求计数包含 Ping。处理完成表示处理函数已返回；处理速率取相邻 Worker 快照的差值。耗时显示服务端窗口 P95 所在桶的上界，n 为有效样本数；首次等待第二份快照。Redis 限流耗时包含连接池等待、通信及执行，是线程处理的一部分；各阶段 P95 不可相加或相减。</p>
+        <div class="table-wrap" tabindex="0" role="region" aria-label="Worker 指标，可横向滚动"><table><thead><tr><th>Worker / PID</th><th>业务快照</th><th>连接数</th><th>接收队列</th><th>发送队列</th><th>样本年龄</th><th>CPU</th><th>RSS</th><th>资源采集</th><th>主线程状态</th><th>线程数</th><th>收包累计</th><th>处理完成累计</th><th>协议错误累计</th><th>处理 / 秒</th><th>请求采样</th><th>排队 P95</th><th>线程处理 P95</th><th>Redis 限流调用 P95</th></tr></thead><tbody id="worker-rows"></tbody></table></div><p id="worker-empty" class="empty">连接监控服务后查看 Worker。</p>
       </article>
     </section>
     <section id="experiments" class="page" hidden aria-labelledby="experiments-heading">

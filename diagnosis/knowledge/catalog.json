@@ -1,6 +1,6 @@
 {
   "schema_version": 1,
-  "revision": "request-timings-20261101",
+  "revision": "redis-rate-limit-timing-20261101",
   "entries": [
     {
       "path": "diagnosis/knowledge/runtime_contract.md",
@@ -10,7 +10,7 @@
         "monitor/collector",
         "monitor/http"
       ],
-      "revision": "request-timings-20261101",
+      "revision": "redis-rate-limit-timing-20261101",
       "sources": [
         "monitor/collector/collector.cxx",
         "monitor/http/main.cxx",

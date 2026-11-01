@@ -6,6 +6,7 @@
 #include <stdint.h>
 #include <sys/socket.h>
 #include "ngx_c_socket.h"
+#include "ngx_request_timings.h"
 
 class CLogicSocket : public CSocekt   //继承自父类CScoekt
 {
@@ -18,6 +19,9 @@ public:
 
 	void Shutdown_subproc() override;
 	bool InitializeRedis(); // Worker fork 后、启动线程前创建独立连接池
+    SRedisRateLimitTiming GetRedisRateLimitTiming() const {
+        return {m_redisRateLimitTimingEnabled, m_redisRateLimitTiming.Read()};
+    }
 
 	//通用收发数据相关函数
 	void  SendNoBodyPkgToClient(LPSTRUC_MSG_HEADER pMsgHeader,unsigned short iMsgCode);
@@ -38,6 +42,8 @@ private:
 	//新增：redis-plus-plus连接池连接池对象指针;
 	sw::redis::Redis *m_pRedis = nullptr;
 	bool m_redisRateLimitEnabled = true;
+    bool m_redisRateLimitTimingEnabled = false;
+    CTimingHistogram m_redisRateLimitTiming;
 	int m_redisRateLimitWindowSec = 60;
 	int m_redisRateLimitMaxRequests = 20;
 };

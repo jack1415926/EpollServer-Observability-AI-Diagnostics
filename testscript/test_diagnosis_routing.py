@@ -30,6 +30,32 @@ class RoutingTests(unittest.IsolatedAsyncioTestCase):
         self.assertEqual(report['analysis']['possible_causes'],[])
         self.assertEqual([e['source'] for e in report['evidence']],['workers','technical_docs'])
 
+    async def test_redis_timing_observation_uses_client_call_contract(self):
+        outer=self
+        class Provider:
+            model='test'
+            async def structured(self,messages,schema):
+                if 'intent' in schema['properties']:
+                    return json.dumps({'intent':'runtime','runtime_sources':['workers'],'search_query':'','clarification':''})
+                payload=json.loads(messages[1]['content'])
+                outer.assertIn('timings',payload['evidence_plan']['contract_topics'])
+                outer.assertIn('不能相加或相减',json.dumps(payload,ensure_ascii=False))
+                return json.dumps({'summary':'Redis限流客户端调用P95桶上界250微秒，窗口样本1200份','facts':[{
+                    'text':'Redis限流客户端调用P95桶上界250微秒，窗口样本1200份','basis':'observation','evidence_ids':['E1'],
+                    'support':[{'evidence_id':'E1','pointer':'/response/data/workers/0/timings/redis_rate_limit/p95_upper_bound_us','value':250,'quote':''},
+                        {'evidence_id':'E1','pointer':'/response/data/workers/0/timings/redis_rate_limit/window_samples','value':1200,'quote':''}]}],
+                    'unknowns':[],'next_steps':[]})
+            async def chat(self,*args,**kwargs):raise AssertionError('timing observation must not select more tools')
+        def transport(request):
+            outer.assertEqual(request.url.path,'/api/v1/workers')
+            return httpx.Response(200,json={'data':{'workers':[{'status':'fresh','timings':{
+                'status':'available','redis_rate_limit':{'p95_upper_bound_us':250,'window_samples':1200,'interval_ms':1001}}}]}})
+        async with httpx.AsyncClient(transport=httpx.MockTransport(transport)) as client:
+            report=await diagnose('当前Redis限流调用耗时P95上界和样本数是多少？',Provider(),Tools(client,None))
+        self.assertEqual(report['answer_mode'],'observation')
+        self.assertEqual(report['analysis']['possible_causes'],[])
+        self.assertEqual([e['source'] for e in report['evidence']],['workers','technical_docs'])
+
     async def test_request_counter_observation_uses_worker_fields_and_contract(self):
         outer=self
         class Provider:

@@ -1,5 +1,5 @@
 {
-  "version": "request-timings-20261101",
+  "version": "redis-rate-limit-timing-20261101",
   "reviewed_on": "2026-11-01",
   "topics": {
     "sampling": {
@@ -22,13 +22,13 @@
           "path": "monitor/collector/collector.cxx",
           "start_line": 110,
           "end_line": 183,
-          "sha256": "8e290dec01daf4fae071eabb53ab2c69fb1c63061eeff24e00e8e7109d70552b"
+          "sha256": "6508cd95bbcfb6ed4a7debc23ff0ddab183bbc3ebdf86d0061f327f23be1644c"
         },
         {
           "path": "monitor/collector/collector.cxx",
-          "start_line": 497,
-          "end_line": 556,
-          "sha256": "8e290dec01daf4fae071eabb53ab2c69fb1c63061eeff24e00e8e7109d70552b"
+          "start_line": 516,
+          "end_line": 575,
+          "sha256": "6508cd95bbcfb6ed4a7debc23ff0ddab183bbc3ebdf86d0061f327f23be1644c"
         },
         {
           "path": "docs/knowledge/LINUX_PROC_STATE.md",
@@ -46,7 +46,7 @@
           "path": "server/proc/ngx_process_cycle.cxx",
           "start_line": 94,
           "end_line": 138,
-          "sha256": "cc06856e09e7136e370a03c2a26acd459da1dfa40d3434c21553bfb4d4d6920a"
+          "sha256": "fd63708d3f66c8c2ba9b62444011a296f3983d90901237e82a990db743f01a6a"
         },
         {
           "path": "docs/STAGE_1_MASTER_MEMBERSHIP.md",
@@ -82,7 +82,7 @@
     },
     "capabilities": {
       "title": "当前能力与日志范围",
-      "text": "当前Worker进程CPU与近似RSS已支持，须按resources实际可用状态判断；逐Worker收包/处理完成/协议错误累计数及区间处理速率已支持；服务端排队/线程处理耗时的固定桶窗口统计已支持；逐线程分析、业务成功计数及单独MySQL/Redis内部等待仍待扩展；历史实验资源摘要不代表当前资源。health的HTTP 200表示监控存活。配置本机TCP端口后，tcp_health=reachable表示最近一次Ping协议往返成功，unreachable表示失败，unknown表示身份不可用/变化或结果过期，not_probed表示未启用。tcp_probe包含原因、往返耗时、观测时间和被核验实例；它与基础采集状态分别解释，失败/过期耗时为null。一次Ping不覆盖每个Worker及MySQL/Redis业务操作。固定日志尾部未核验实例与故障时间窗，只是未核验线索；不能把日志中的数值或错误当作当前实例事实。业务库与监控库不同。用户陈述可以记录为未核验用户信息，不能借用health/workers的引用证明用户说过的话。 用户在另一台主机测量只说明客户端位置，不说明请求目标不同；目标主机/端口和网络路径未核实时不能判断与当前实例无关。",
+      "text": "当前Worker进程CPU与近似RSS已支持，须按resources实际可用状态判断；逐Worker收包/处理完成/协议错误累计数及区间处理速率已支持；服务端排队/线程处理耗时的固定桶窗口统计已支持；逐线程分析、业务成功计数及单独MySQL/Redis内部等待仍待扩展；历史实验资源摘要不代表当前资源。health的HTTP 200表示监控存活。配置本机TCP端口后，tcp_health=reachable表示最近一次Ping协议往返成功，unreachable表示失败，unknown表示身份不可用/变化或结果过期，not_probed表示未启用。tcp_probe包含原因、往返耗时、观测时间和被核验实例；它与基础采集状态分别解释，失败/过期耗时为null。一次Ping不覆盖每个Worker及MySQL/Redis业务操作。固定日志尾部未核验实例与故障时间窗，只是未核验线索；不能把日志中的数值或错误当作当前实例事实。业务库与监控库不同。用户陈述可以记录为未核验用户信息，不能借用health/workers的引用证明用户说过的话。 用户在另一台主机测量只说明客户端位置，不说明请求目标不同；目标主机/端口和网络路径未核实时不能判断与当前实例无关。 当前已提供Redis限流客户端调用耗时，仍不提供独立池等待、Redis服务端内部耗时或业务缓存操作耗时。",
       "references": [
         {
           "path": "docs/DIAGNOSIS_COVERAGE.md",
@@ -124,13 +124,19 @@
     },
     "timings": {
       "title": "排队与线程处理耗时直方图",
-      "text": "workers[].timings.queue_wait从成功入队前计到消费者开始业务分发，processing从调用threadRecvProcFunc到正常返回，包含CRC/身份校验、限流和具体处理函数；提前丢弃也可形成样本。有效计时使用CLOCK_MONOTONIC，invalid_total和window_invalid表示时钟失败/倒序样本。sample_count_total是累计桶之和；window_buckets/window_samples/interval_ms来自同一boot/Master/Worker身份相邻有效快照。P50/P95按nearest-rank取窗口直方图所在桶上界，p50_upper_bound_us/p95_upper_bound_us是微秒上界而非精确分位数；不得称为客户端RTT或单独DB/Redis耗时。p95_overflow=true表示P95超过最大有限桶1秒，不能把null当0。首次、回退、失效/身份变化恢复及空窗口时分位数为null，空窗口window_samples=0。同一快照复用原窗口，旧格式缺失和非法/过期样本不可用。两段在分发返回后记录，未返回任务暂不入桶；独立采样或计时缺失可能使两段窗口样本数不同，processing样本也不等于具体handler返回计数completed_total。",
+      "text": "workers[].timings.queue_wait从成功入队前计到消费者开始业务分发，processing从调用threadRecvProcFunc到正常返回，包含CRC/身份校验、限流和具体处理函数；提前丢弃也可形成样本。有效计时使用CLOCK_MONOTONIC，invalid_total和window_invalid表示时钟失败/倒序样本。sample_count_total是累计桶之和；window_buckets/window_samples/interval_ms来自同一boot/Master/Worker身份相邻有效快照。P50/P95按nearest-rank取窗口直方图所在桶上界，p50_upper_bound_us/p95_upper_bound_us是微秒上界而非精确分位数；不得称为客户端RTT或单独DB/Redis耗时。p95_overflow=true表示P95超过最大有限桶1秒，不能把null当0。首次、回退、失效/身份变化恢复及空窗口时分位数为null，空窗口window_samples=0。同一快照复用原窗口，旧格式缺失和非法/过期样本不可用。两段在分发返回后记录，未返回任务暂不入桶；独立采样或计时缺失可能使两段窗口样本数不同，processing样本也不等于具体handler返回计数completed_total。 Redis限流客户端调用耗时位于redis_rate_limit，为eval()调用开始到正常返回或异常抛出，包含连接池等待、通信和执行，不等同Redis服务端执行耗时，不区分成功或异常样本。它是processing的一部分，各阶段P95不能相加或相减。关闭限流为disabled、旧版未提供为unsupported、非法阶段为invalid_timings，该阶段数值为null且不破坏原两段。新阶段单独预热和重建基线。",
       "references": [
         {
           "path": "docs/T7_REQUEST_TIMINGS.md",
           "start_line": 3,
           "end_line": 37,
-          "sha256": "c8170be8e7e20cdf3ed9c3086a11c223f9030c3710c8003edb76a1efbcb48c8e"
+          "sha256": "6d6508753f85e1cc4cec7fcc711b1415d06e0e6b74096a9f6959472e13f1d924"
+        },
+        {
+          "path": "docs/T7_REQUEST_TIMINGS.md",
+          "start_line": 75,
+          "end_line": 84,
+          "sha256": "6d6508753f85e1cc4cec7fcc711b1415d06e0e6b74096a9f6959472e13f1d924"
         }
       ]
     }

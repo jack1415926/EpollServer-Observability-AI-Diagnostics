@@ -1,0 +1,101 @@
+{
+  "scope": "Redis rate-limit eval client-call timing only",
+  "git_base": "c5d0ce7145c6bca707f1776d638eb6e5b5d03e62",
+  "source_sha256": {
+    "README.md": "02a653f32b60cab1040f3520674e3db47e9733de0fdc36d5c69dfbcbcb3e4452",
+    "diagnosis/corpus_policy.json": "c1cbff982838aed62ddabdd1fa13b77473ff643049007f96deec2f0b0faf3cfe",
+    "diagnosis/knowledge/catalog.json": "42f839903cf23c4bd356238c06d429ebcc9c892d957d807b8939721a61407440",
+    "diagnosis/knowledge/runtime_contract.md": "f91a0625b2d37b838620dfcc78a60e590d91603b021850a43624dbdcd6bd59f4",
+    "diagnosis/observation_contracts.json": "160860bf60b9052e05c81f4b656fed5855ef3ec970d2601a7190aaae7400e93c",
+    "diagnosis/routing.py": "ce53d1b653318b75eda3bb216d88ea3331f01030da59eb28bead1f62ce528dbe",
+    "diagnosis/selection.py": "fdd7bea643ab78eded0a0215a2d0e1b58aa6d8908cc36418cb7b6b47a51f6e2f",
+    "docs/CURRENT_STATUS.md": "2e4671fd1858f3c0d23a4f173c81e0ac7f60ba0424827c441f1c5caa3a657b3a",
+    "docs/DECISIONS.md": "d576f36c482654b774cbd4f58da77dbb48d8c22fc46f66dc7b86b13fd9561560",
+    "docs/DEVELOPMENT_ISSUES.md": "319dfaeea2ebdb588637a2d5da953bbe9b159d331983a6426bacfe801f3e6dd4",
+    "docs/T7_REQUEST_TIMINGS.md": "6d6508753f85e1cc4cec7fcc711b1415d06e0e6b74096a9f6959472e13f1d924",
+    "monitor/collector/collector.cxx": "6508cd95bbcfb6ed4a7debc23ff0ddab183bbc3ebdf86d0061f327f23be1644c",
+    "monitor/web/app.js": "e9bda9ed149eb745e985175f42c01aceb8021fbf954c3a1d3cb6f2c905e94f60",
+    "monitor/web/index.html": "1b84be358194794da3068ffbf11a3e98e403602b1237091bd4b4a8f3f2c4dd00",
+    "server/include/ngx_c_slogic.h": "03057870e3f20e8e4b265ea7d5c2c8538c775d56f8aeb01d4eb6d061a4a10d8a",
+    "server/include/ngx_request_timings.h": "16a94d84beee9743e0dde39b277403f5f21f043a1ab816f3eab50a00cd20a41c",
+    "server/include/ngx_worker_snapshot.h": "4f060207937caf87992e122b4105b174831967b627098066de2db8f41881ade1",
+    "server/logic/ngx_c_slogic.cxx": "f9f2efc1a348b4441c6cf75d67bd6f57bc41930cf5cffc281cd60fc87d2c5ade",
+    "server/misc/ngx_worker_snapshot.cxx": "9ea4748cfac32593c68138ecf7998188d43905dd5998d27c356edbfa2dca6d76",
+    "server/proc/ngx_process_cycle.cxx": "fd63708d3f66c8c2ba9b62444011a296f3983d90901237e82a990db743f01a6a",
+    "testscript/test_diagnosis_render.js": "60a9bcecc028d9a2aa698354268045e8223e97bf511a6c10fa2e3b8404b33637",
+    "testscript/test_diagnosis_routing.py": "34da145ca7253b882ac70b80c4ec4276025fa6815a4385cdbdd39556fe134356",
+    "testscript/test_metrics_collector.py": "7961adc34850bc7cc4e53a814fdef4ad201eefca72cd9a1451f176aea7a4ec86",
+    "testscript/test_request_timings.cxx": "0d8aa31ac5b25b3e110403cd50b3a35350ef14e207acacbef0af8d8dd66a4bac",
+    "testscript/test_redis_timing_live.py": "2d1a2b3481a946a5994ee202a31e3616ec1e1b08b2c72b985f9c0d89eba1accc"
+  },
+  "binary_sha256": {
+    "server/nginx": "57b85303b8a6835edb8ec90510be9a1c7eb60341780e693f1fc5ed7f4c837faf",
+    "monitor/build/epoll-metrics": "cd75850ceced20f4712463adc10504d41e2be038219f35a3074af51ad25630cd",
+    "monitor/build/epoll-monitor": "22d8aadfb282416723f437b888b2cd30bd578a6cc31559754bd4b7160c2443ce"
+  },
+  "artifact_sha256": {
+    "artifacts/redis-timing-live-20261101/summary.json": "d1e2029d0bd1936e7a96b26ce52069377f0cc489618677653f8eb196df709fdf",
+    "artifacts/redis-timing-live-20261101/enabled/redis-unavailable.json": "234d572c8f80124b5fe94e10c588a5aac9222c622d2757e984a3d4c10b783b7e",
+    "artifacts/redis-timing-live-20261101/enabled/delayed.json": "e3b67a57d7d606037a87415fd282ede4861680bc785089487e3b971e1c22c705",
+    "artifacts/redis-timing-live-20261101/enabled/normal.json": "eea941b3af3d25adf4442a99b66b054ec4ecabf5256844b387bd96a0e8adb971",
+    "artifacts/redis-timing-live-20261101/enabled/tool.json": "e5cc38b4363761a16ead94723006e4d502034f4c241197f5d21dc356e086a7b7",
+    "artifacts/redis-timing-live-20261101/enabled/cleanup.json": "84ae40aeac389026a6e9823826c0725cabd4ea594db41b308283509f141d5e82",
+    "artifacts/redis-timing-live-20261101/disabled/tool.json": "6a2bdf9428639c3ca753241b4d9261492d438e2dcf40d25a1718c0b828d28900",
+    "artifacts/redis-timing-live-20261101/disabled/disabled.json": "e36ce24ee07c15bb4f41c81fcaa93e3ff6cf875bd8a5031f11c5ca3d2bfb6728",
+    "artifacts/redis-timing-live-20261101/disabled/cleanup.json": "90590dc54b45536cc1b52754e752c1e56a4ded915e20da3605462f62439c2780"
+  },
+  "live_results": {
+    "results": {
+      "enabled": {
+        "normal_samples": 10,
+        "after_delay_samples": 11,
+        "after_error_samples": 12,
+        "delayed_p95_upper_bound_us": 1000000,
+        "invalid_total": 0
+      },
+      "disabled": {
+        "buckets": null,
+        "interval_ms": null,
+        "invalid_total": null,
+        "overflow_samples": null,
+        "p50_upper_bound_us": null,
+        "p95_overflow": null,
+        "p95_upper_bound_us": null,
+        "reason": "disabled",
+        "sample_count_total": null,
+        "window_buckets": null,
+        "window_invalid": null,
+        "window_samples": null
+      }
+    },
+    "cleanup_confirmed": true,
+    "local_config_sha256": "47824137d3869b5bd495d8cf8df4d0864e86c03c993731a95dbfb23186e39b2f"
+  },
+  "checks": {
+    "core_collector_http_tests": 48,
+    "diagnosis_corpus_tests": 50,
+    "final_document_contract_retests": 8,
+    "make_server_cli_http": true,
+    "js_syntax_and_render": true,
+    "shutdown_cases": [
+      "term",
+      "quit",
+      "int",
+      "worker-crash"
+    ],
+    "owned_resources_exited": true,
+    "ports_released": true,
+    "original_mysql_3306_listening": true,
+    "original_config_unchanged": true
+  },
+  "limits": [
+    "Measures eval client-call duration including pool wait, communication, execution and client result handling; not server-only Redis latency.",
+    "Includes normal and exceptional calls; no outcome split.",
+    "Redis timing is nested in processing; stage percentiles cannot be added or subtracted.",
+    "No throughput or overhead benchmark, browser session, paid model evaluation or knowledge index rebuild."
+  ],
+  "verification_notes": [
+    "Initial 12 HTTP tests could not open sockets in sandbox; only that group rerun outside and passed.",
+    "An initial test bucket assertion excluded the 2.5ms bucket for a 2ms sleep; assertion corrected and affected tests passed."
+  ]
+}
