@@ -27,7 +27,9 @@ ROOT = Path(__file__).resolve().parents[1]
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument('--output', type=Path, required=True)
+    parser.add_argument('--binary', type=Path, default=ROOT/'server/nginx')
     args = parser.parse_args()
+    args.binary = args.binary.resolve(strict=True)
     root = args.output.resolve(); root.mkdir(mode=0o700, parents=True, exist_ok=False)
     source = (ROOT/'server/nginx.conf').read_text()
     config_hash = hashlib.sha256(source.encode()).hexdigest()
@@ -58,7 +60,7 @@ def main():
             workers=[]
             with ExitStack() as owned:
                 console=owned.enter_context((directory/'console.log').open('wb'))
-                tcp=start_process_group([str(ROOT/'server/nginx')],cwd=directory,stdout=console,stderr=subprocess.STDOUT)
+                tcp=start_process_group([str(args.binary)],cwd=directory,stdout=console,stderr=subprocess.STDOUT)
                 def stop_tcp():
                     stop_process_group(tcp)
                     require(all(not Path(f'/proc/{pid}').exists() for pid in workers),'Worker alive; preserve config')

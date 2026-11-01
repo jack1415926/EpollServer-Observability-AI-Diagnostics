@@ -10,6 +10,14 @@ CC = g++ -std=c++17
 VERSION = release
 endif
 
+ifneq ($(OPTIMIZE),0)
+ifneq ($(OPTIMIZE),2)
+$(error OPTIMIZE must be 0 or 2)
+endif
+endif
+CC += -O$(OPTIMIZE)
+BUILD_SUFFIX = $(if $(filter 2,$(OPTIMIZE)),-o2,)
+
 #CC = gcc
 
 # $(wildcard *.c)表示扫描当前目录下所有.c文件
@@ -25,12 +33,12 @@ DEPS = $(SRCS:.cxx=.d)
 
 #可以指定BIN文件的位置,addprefix是增加前缀函数
 #BIN = /mnt/hgfs/linux/nginx
-BIN := $(addprefix $(BUILD_ROOT)/,$(BIN))
+BIN := $(if $(strip $(BIN)),$(addprefix $(BUILD_ROOT)/,$(strip $(BIN))$(BUILD_SUFFIX)))
 
 #定义存放ojb文件的目录，目录统一到一个位置才方便后续链接，不然整到各个子目录去，不好链接
 #注意下边这个字符串，末尾不要有空格等否则会语法错误 
-LINK_OBJ_DIR = $(BUILD_ROOT)/app/link_obj
-DEP_DIR = $(BUILD_ROOT)/app/dep
+LINK_OBJ_DIR = $(BUILD_ROOT)/app/link_obj$(BUILD_SUFFIX)
+DEP_DIR = $(BUILD_ROOT)/app/dep$(BUILD_SUFFIX)
 
 #-p是递归创建目录，没有就创建，有就不需要创建了
 $(shell mkdir -p $(LINK_OBJ_DIR))
@@ -44,9 +52,9 @@ OBJS := $(addprefix $(LINK_OBJ_DIR)/,$(OBJS))
 DEPS := $(addprefix $(DEP_DIR)/,$(DEPS))
 
 #找到目录中的所有.o文件（编译出来的）
-LINK_OBJ = $(wildcard $(LINK_OBJ_DIR)/*.o)
+LINK_OBJ = $(sort $(wildcard $(LINK_OBJ_DIR)/*.o) $(OBJS))
 #因为构建依赖关系时app目录下这个.o文件还没构建出来，所以LINK_OBJ是缺少这个.o的，我们 要把这个.o文件加进来
-LINK_OBJ += $(OBJS)
+
 
 #-------------------------------------------------------------------------------------------------------
 #make找第一个目标开始执行[每个目标[就是我们要生成的东西]，其实都是定义一种依赖关系]，目标的格式为：
@@ -54,6 +62,8 @@ LINK_OBJ += $(OBJS)
 #	要执行的命令【可以省略】
 #如下这行会是开始执行的入口，执行就找到依赖项$(BIN)去执行了，同时，这里也依赖了$(DEPS)，这样就会生成很多.d文件了
 all:$(DEPS) $(OBJS) $(BIN)
+
+$(OBJS) $(DEPS): $(BUILD_ROOT)/common.mk $(BUILD_ROOT)/config.mk
 
 #这里是诸多.d文件被包含进来，每个.d文件里都记录着一个.o文件所依赖哪些.c和.h文件。内容诸如 nginx.o: nginx.c ngx_func.h
 #我们做这个的最终目的说白了是，即便.h被修改了，也要让make重新编译我们的工程，否则，你修改了.h，make不会重新编译，那不行的
@@ -65,7 +75,7 @@ endif
 #----------------------------------------------------------------1begin------------------
 #$(BIN):$(OBJS)
 $(BIN):$(LINK_OBJ)
-	@echo "------------------------build $(VERSION) mode--------------------------------!!!"
+	@echo "------------------------build $(VERSION) mode -O$(OPTIMIZE)--------------------------------!!!"
 
 # 【修改2】：增加库目录及运行时环境变量，防止程序启动时找不到 libredis++.so
 	$(CC) -o $@ $^ -L/usr/local/lib -lpthread -lredis++ -lhiredis -lmysqlclient -Wl,-rpath=/usr/local/lib
@@ -96,9 +106,9 @@ $(DEP_DIR)/%.d:%.cxx
 	echo -n $(LINK_OBJ_DIR)/ > $@
 #	gcc -MM $^ | sed 's/^/$(LINK_OBJ_DIR)&/g' > $@
 #  >>表示追加
-#	gcc -I$(INCLUDE_PATH) -MM $^ >> $@
+#	gcc -I$(INCLUDE_PATH) -MM $(filter %.cxx,$^) >> $@
 # 【修改4】：依赖文件生成同样需要引入 include 路径
-	$(CC) -I$(INCLUDE_PATH) -I/usr/local/include -MM $^ >> $@
+	$(CC) -I$(INCLUDE_PATH) -I/usr/local/include -MM $(filter %.cxx,$^) >> $@
 
 #上行处理后，.d文件中内容应该就如：/mnt/hgfs/linux/nginx/app/link_obj/nginx.o: nginx.c ngx_func.h ../signal/ngx_signal.h
 

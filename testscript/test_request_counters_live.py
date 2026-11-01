@@ -40,7 +40,9 @@ def main():
     parser.add_argument('--tcp-only', action='store_true', help='minimal publisher preflight')
     parser.add_argument('--timings', action='store_true', help='also verify queue/processing histograms and window sample counts')
     parser.add_argument('--hold', action='store_true', help='hold first instance for browser QA, at most 300s')
+    parser.add_argument('--binary', type=Path, default=ROOT/'server/nginx')
     args = parser.parse_args()
+    args.binary = args.binary.resolve(strict=True)
     root = args.output.resolve() if args.output else Path(tempfile.mkdtemp(prefix='epoll-request-live-'))
     if args.output: root.mkdir(mode=0o700, parents=True, exist_ok=False)
     source = (ROOT/'server/nginx.conf').read_bytes()
@@ -58,7 +60,7 @@ def main():
         process = monitor = None; workers = []; http_port = None
         with (directory/'console.log').open('wb') as log:
             try:
-                process = start_process_group([str(ROOT/'server/nginx')], cwd=directory, stdout=log, stderr=subprocess.STDOUT)
+                process = start_process_group([str(args.binary)], cwd=directory, stdout=log, stderr=subprocess.STDOUT)
                 def snapshot():
                     require(process.poll() is None, f'TCP startup/operation failed: {directory}')
                     files = list(metrics.glob('worker-*.json'))

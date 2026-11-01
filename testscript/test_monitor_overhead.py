@@ -1,6 +1,7 @@
 """Workload identity, acceptance arithmetic and failure retention; no performance load."""
 from pathlib import Path
 import copy
+import socket
 import tempfile
 import threading
 import unittest
@@ -60,6 +61,24 @@ class MonitorOverheadTests(unittest.TestCase):
         with self.assertRaises(ValueError):benchmark.summarize_redis(runs[:-1])
         runs[0]['failed']=1
         with self.assertRaises(ValueError):benchmark.summarize_redis(runs)
+
+    def test_optimization_comparison_keeps_both_redis_conditions_and_three_rounds(self):
+        runs=[{'optimization':f'O{level}','redis_rate_limit_enabled':flag,'successful':2000000,
+               'failed':0,'not_attempted':0,'qps':100+level*10,'latency_ms':{'p95':10-level}}
+              for level,flag in benchmark.OPTIMIZATION_ORDER]
+        result=benchmark.summarize_optimization(runs)
+        self.assertAlmostEqual(result['O2_vs_O0']['redis_off']['qps_change_percent'],20)
+        self.assertAlmostEqual(result['O2_vs_O0']['redis_on']['sampled_p95_change_percent'],-20)
+        with self.assertRaises(ValueError):benchmark.summarize_optimization(runs[:-1])
+
+    def test_tcp_port_selection_checks_all_local_addresses(self):
+        with socket.socket() as occupied:
+            occupied.bind(('127.0.3.1',0));port=occupied.getsockname()[1]
+            # The old loopback-only availability check wrongly accepts this same port.
+            with socket.socket() as narrow:narrow.bind(('127.0.0.1',port))
+            with patch.object(benchmark,'TCP_PORTS',[port]):
+                with self.assertRaisesRegex(ValueError,'no free isolated TCP'):
+                    benchmark.free_tcp_port()
 
     def runs(self):
         return [{'mode': mode, 'qps': qps, 'latency_ms': {'p95': p95},

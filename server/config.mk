@@ -18,3 +18,6 @@ BUILD_DIR = $(BUILD_ROOT)/signal/ \
 #很多调试工具，包括Valgrind工具集都会因为这个为true能够输出更多的调试信息；
 export DEBUG = true
 
+
+# Keep the original and optimized artifacts separate.
+export OPTIMIZE ?= 0

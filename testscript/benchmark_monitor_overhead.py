@@ -30,7 +30,11 @@ from test_stage3_live import TestDatabase
 ROOT = Path(__file__).resolve().parents[1]
 ORDER = ('off', 'snapshot', 'full', 'full', 'off', 'snapshot', 'snapshot', 'full', 'off')
 EXPLORATION_MODES = ('off', 'snapshot', 'collector', 'events', 'full')
+TCP_PORTS = range(18080, 18180)
 REDIS_ORDER = (False, True, True, False, False, True)
+OPTIMIZATION_ORDER = ((0,False),(2,False),(0,True),(2,True),
+                      (2,True),(0,True),(2,False),(0,False),
+                      (0,False),(2,False),(0,True),(2,True))
 
 
 def write(path, value):
@@ -89,6 +93,27 @@ def summarize_redis(runs):
     groups['redis_on']['qps_change_vs_off_percent'] = (on['median_qps'] / off['median_qps'] - 1) * 100
     groups['redis_on']['p95_change_vs_off_percent'] = (on['median_sampled_p95_ms'] / off['median_sampled_p95_ms'] - 1) * 100
     return groups
+
+
+def summarize_optimization(runs):
+    groups = {name: summarize_redis([r for r in runs if r['optimization'] == name]) for name in ('O0','O2')}
+    comparisons = {}
+    for condition in ('redis_off','redis_on'):
+        before, after = groups['O0'][condition], groups['O2'][condition]
+        comparisons[condition] = {
+            'qps_change_percent': (after['median_qps'] / before['median_qps'] - 1) * 100,
+            'sampled_p95_change_percent': (after['median_sampled_p95_ms'] / before['median_sampled_p95_ms'] - 1) * 100}
+    return {'builds': groups, 'O2_vs_O0': comparisons}
+
+
+def free_tcp_port():
+    # Match INADDR_ANY; stay below the normal ephemeral range used by outbound clients.
+    for port in TCP_PORTS:
+        with socket.socket() as sock:
+            try: sock.bind(('0.0.0.0', port))
+            except OSError: continue
+            return port
+    raise ValueError('no free isolated TCP test port')
 
 
 def closed(port):
@@ -188,14 +213,16 @@ def poll_monitor(port, process, database, client_cpus, stopped, records, errors,
 
 def run_round(args, root, index, mode, environment, database, redis_enabled=True):
     label = ('redis_on' if redis_enabled else 'redis_off') if getattr(args, 'redis_limit_comparison', False) else mode
+    if getattr(args, 'optimization', None): label = args.optimization + '-' + label
     directory = root / f'{index:02d}-{label}'
     directory.mkdir(mode=0o700)
-    port, http_port = free_port(), free_port()
+    port, http_port = free_tcp_port(), free_port()
     while http_port == port:
         http_port = free_port()
     config = directory / 'nginx.conf'
     config.write_text(configure(args.binary.with_name('nginx.conf').read_text(), port, mode, redis_enabled))
     config.chmod(0o600)
+    write(directory/'startup.json', {'tcp_port':port, 'http_port':http_port, 'binary_sha256':sha(args.binary)})
     records, errors, results, state = [], [], {}, {'phase': 'startup'}
     has_monitor = mode in ('collector', 'events', 'full')
     monitor = None
@@ -211,7 +238,7 @@ def run_round(args, root, index, mode, environment, database, redis_enabled=True
         wait_for(ready, timeout=30)
         workers = children(tcp.pid)
         require(len(workers) == 4, 'expected four owned Workers')
-        metadata = {'mode': mode, 'redis_rate_limit_enabled': redis_enabled, 'tcp_port': port, 'master_pid': tcp.pid, 'master_start_ticks': identity(tcp.pid),
+        metadata = {'mode': mode, 'optimization': getattr(args, 'optimization', None), 'binary_sha256': sha(args.binary), 'redis_rate_limit_enabled': redis_enabled, 'tcp_port': port, 'master_pid': tcp.pid, 'master_start_ticks': identity(tcp.pid),
                     'workers': [{'pid': pid, 'start_ticks': identity(pid)} for pid in workers],
                     'server_cpus': '0-3', 'client_cpus': '4-11', 'monitor_cpus': '0-3' if has_monitor else None,
                     'monitor_db_enabled': mode in ('events', 'full'), 'http_polling': mode == 'full',
@@ -237,7 +264,7 @@ def run_round(args, root, index, mode, environment, database, redis_enabled=True
                     return False
             wait_for(monitor_ready, timeout=20)
             write(directory / 'monitor-before.json', observe_monitor(http_port, mode))
-            if index <= 3 and mode in ('events', 'full'):
+            if (index <= 3 or index == getattr(args, 'resume_start_index', None)) and mode in ('events', 'full'):
                 key = upload(f'http://127.0.0.1:{http_port}', json.loads(args.report.read_text()), TOKEN)
                 code, stored, _ = request(http_port, f'experiments/{key}')
                 require(code == 200, 'real existing experiment write/read failed')
@@ -320,7 +347,7 @@ def run_round(args, root, index, mode, environment, database, redis_enabled=True
     require(all(not Path(f'/proc/{pid}').exists() for pid in workers), 'owned Worker remains after cleanup')
     write(directory / 'cleanup.json', {'confirmed': True, 'tcp_port_closed': closed(port),
                                       'config_removed': not config.exists(), 'worker_pids': workers})
-    measured = {'mode': mode, 'redis_rate_limit_enabled': redis_enabled, 'directory': directory.name, **results['measured']}
+    measured = {'mode': mode, 'optimization': getattr(args, 'optimization', None), 'redis_rate_limit_enabled': redis_enabled, 'directory': directory.name, **results['measured']}
     if allocation is not None:
         measured['worker_load'] = allocation['workers']
     print(f"PASS {directory.name}: QPS={measured['qps']}, P95={measured['latency_ms']['p95']} ms; cleanup confirmed", flush=True)
@@ -341,35 +368,71 @@ def main():
     parser.add_argument('--balance-tolerance-percent', type=float, default=0,
                         help='per-Worker tolerance in percent; 0 preserves the exact-quota baseline')
     parser.add_argument('--redis-limit-comparison', action='store_true', help='six frozen Redis off/on rounds; full monitoring in both conditions')
+    parser.add_argument('--o2-binary', type=Path, help='with --redis-limit-comparison, compare O0 --binary and isolated O2 binary in 12 frozen rounds')
+    parser.add_argument('--resume', type=Path, help='resume a failed optimization comparison after checking frozen binaries and completed rounds')
     args = parser.parse_args()
     require(args.balanced or args.balance_tolerance_percent == 0, 'balance tolerance requires --balanced')
     if args.balanced:
         allocation_bounds(200, 4, args.balance_tolerance_percent)
     require(not args.redis_limit_comparison or (args.balanced and not args.explore), 'Redis comparison requires --balanced and no --explore')
+    require(not args.resume or args.o2_binary, '--resume requires --o2-binary')
+    require(not args.o2_binary or args.redis_limit_comparison, '--o2-binary requires --redis-limit-comparison')
     order = ('full',) * (2 if args.smoke else 6) if args.redis_limit_comparison else (args.explore or (ORDER[:3] if args.smoke else ORDER))
     scope = ('exploratory_smoke' if args.smoke else 'exploratory_decomposition') if args.explore else ('smoke' if args.smoke else 'formal')
     if args.balanced:
         scope = 'balanced_smoke' if args.smoke else ('balanced_exploration' if args.explore else 'balanced_formal')
     if args.redis_limit_comparison:
         scope = 'redis_comparison_smoke' if args.smoke else 'redis_comparison_formal'
+    if args.o2_binary:
+        scope = 'optimization_comparison_smoke' if args.smoke else 'optimization_comparison_formal'
+        order = ('full',) * (4 if args.smoke else 12)
+        args.o2_binary = args.o2_binary.resolve(strict=True)
     for key in ('binary', 'monitor', 'report'):
         setattr(args, key, getattr(args, key).resolve(strict=True))
+    require(not args.o2_binary or args.o2_binary.parent == args.binary.parent, 'both builds must share the same local configuration directory')
     report = json.loads(args.report.read_text())
     require(isinstance(report.get('benchmark'), dict) and 'result' in report['benchmark'] and
             isinstance(report.get('context'), dict), 'invalid existing experiment report')
     require(set(range(12)).issubset(os.sched_getaffinity(0)), 'requires CPUs 0-11, matching baseline placement')
     require(closed(6379), '6379 already occupied; do not touch existing Redis')
     args.output.mkdir(parents=True, exist_ok=True)
-    root = Path(tempfile.mkdtemp(prefix=f'monitor-overhead-{scope}-', dir=args.output.resolve()))
+    prior_runs = []
+    if args.resume:
+        require(not args.smoke, 'cannot resume a smoke comparison')
+        root = args.resume.resolve(strict=True)
+        previous = json.loads((root/'manifest.json').read_text())
+        require(previous['scope'] == scope and previous['optimization_order'] == [list(x) for x in OPTIMIZATION_ORDER], 'resume order/scope mismatch')
+        for name, expected in previous['hashes'].items():
+            if name == str(Path(__file__).resolve().relative_to(ROOT)): continue
+            require(sha(ROOT/name) == expected, 'resume frozen input changed: '+name)
+        require(not (root/'resume-owned-services.json').exists(), 'a resume session already has evidence; inspect before another resume')
+        prior_runs = json.loads((root/'runs.json').read_text())
+        require(0 < len(prior_runs) < 12, 'no partial optimization comparison to resume')
+        for index, run in enumerate(prior_runs):
+            level, flag = OPTIMIZATION_ORDER[index]
+            require(run['optimization'] == f'O{level}' and run['redis_rate_limit_enabled'] == flag and
+                    run['successful'] == 2000000 and run['failed'] == run['not_attempted'] == 0,
+                    'invalid completed resume round')
+            require(json.loads((root/run['directory']/'cleanup.json').read_text())['confirmed'], 'completed round cleanup unconfirmed')
+        args.resume_start_index = len(prior_runs) + 1
+        level, flag = OPTIMIZATION_ORDER[len(prior_runs)]
+        failed = root/f'{args.resume_start_index:02d}-O{level}-redis_{"on" if flag else "off"}'
+        if failed.exists():
+            require(not (failed/'measured.json').exists(), 'failed round has workload output; inspect before resuming')
+            failed.rename(failed.with_name(failed.name+'-startup-failed'))
+    else:
+        root = Path(tempfile.mkdtemp(prefix=f'monitor-overhead-{scope}-', dir=args.output.resolve()))
     root.chmod(0o700)
     local_config_hash = sha(args.binary.with_name('nginx.conf'))
     files = [args.binary, args.monitor, args.report, Path(__file__).resolve(),
              ROOT / 'testscript/tcp_stress_test.py', ROOT / 'testscript/performance_sampler.py',
              ROOT / 'testscript/benchmark_worker_snapshot.py', ROOT / 'testscript/process_group.py',
              ROOT / 'testscript/test_stage3_live.py', ROOT / 'testscript/test_shutdown.py']
+    if args.o2_binary:
+        files += [args.o2_binary, ROOT/'server/common.mk', ROOT/'server/config.mk', ROOT/'server/makefile']
     if args.balanced:
         files += [ROOT / 'testscript/balanced_load.py']
-    write(root / 'manifest.json', {'scope': scope,
+    write(root / ('resume-manifest.json' if args.resume else 'manifest.json'), {'scope': scope,
           'git_commit': subprocess.check_output(['git', 'rev-parse', 'HEAD'], cwd=ROOT, text=True).strip(),
           'system': platform.platform(), 'python': platform.python_version(),
           'hashes': {str(p.relative_to(ROOT)) if p.is_relative_to(ROOT) else str(p): sha(p) for p in files},
@@ -377,7 +440,8 @@ def main():
           'balanced': args.balanced,
           'allocation_bounds': allocation_bounds(200, 4, args.balance_tolerance_percent) if args.balanced else None,
           'meminfo_before': Path('/proc/meminfo').read_text(), 'order': list(order),
-          'redis_rate_limit_order': list(REDIS_ORDER[:len(order)]) if args.redis_limit_comparison else None,
+          'redis_rate_limit_order': [flag for _,flag in OPTIMIZATION_ORDER[:len(order)]] if args.o2_binary else list(REDIS_ORDER[:len(order)]) if args.redis_limit_comparison else None,
+          'optimization_order': list(OPTIMIZATION_ORDER[:len(order)]) if args.o2_binary else None,
           'targets': None if args.explore or args.redis_limit_comparison else {'qps_drop_percent_max': 5, 'sampled_p95_increase_percent_max': 10, 'request_failures': 0},
           'mode_features': {mode: {'monitor': mode in ('collector', 'events', 'full'),
                                   'monitor_db_enabled': mode in ('events', 'full'),
@@ -387,9 +451,10 @@ def main():
                          'three polling endpoints every two seconds, no interactive browser',
                          'historical baseline is context only, not the comparison denominator']})
     print(f'Evidence: {root}', flush=True)
-    runs = []
+    runs = list(prior_runs)
+    completed = len(prior_runs)
     with ExitStack() as cleanup:
-        output = cleanup.enter_context((root / 'redis.log').open('wb'))
+        output = cleanup.enter_context((root / ('resume-redis.log' if args.resume else 'redis.log')).open('ab' if args.resume else 'wb'))
         redis = start_process_group(['redis-server', '--bind', '127.0.0.1', '--port', '6379', '--save', '',
                                     '--appendonly', 'no', '--daemonize', 'no', '--dir', str(root)],
                                    stdout=output, stderr=subprocess.STDOUT)
@@ -398,7 +463,7 @@ def main():
             require(redis.poll() is None, 'private Redis failed to start')
             return subprocess.run(['redis-cli', 'PING'], capture_output=True, timeout=3).stdout.strip() == b'PONG'
         wait_for(redis_ready)
-        database = TestDatabase(root / 'database')
+        database = TestDatabase(root / ('resume-database' if args.resume else 'database'))
         environment = database.__enter__()
         cleanup.callback(database.__exit__, None, None, None)
         # Ignore inherited endpoint/threshold overrides to make all rounds reproducible.
@@ -406,20 +471,27 @@ def main():
                        'EPOLL_MONITOR_RECEIVE_', 'EPOLL_MONITOR_SEND_'))}
         subprocess.run(database.admin, input="GRANT SELECT,INSERT,UPDATE ON epoll_monitor_test.monitor_event TO 'monitor_test'@'127.0.0.1';",
                        text=True, capture_output=True, check=True, timeout=10)
-        write(root / 'owned-services.json', {'redis_pid': redis.pid, 'redis_start_ticks': identity(redis.pid),
+        write(root / ('resume-owned-services.json' if args.resume else 'owned-services.json'), {'redis_pid': redis.pid, 'redis_start_ticks': identity(redis.pid),
               'redis_port': 6379, 'mysql_pid': database.process.pid, 'mysql_start_ticks': identity(database.process.pid),
               'mysql_port': environment['EPOLL_MONITOR_DB_PORT'], 'mysql_data_root': str(database.root)})
         for index, mode in enumerate(order, 1):
+            if index <= completed: continue
             require(redis.poll() is None and database.process.poll() is None, 'owned dependency exited')
-            runs.append(run_round(args, root, index, mode, environment, database,
-                                  REDIS_ORDER[index - 1] if args.redis_limit_comparison else True))
+            round_args = argparse.Namespace(**vars(args))
+            if args.o2_binary:
+                level, redis_enabled = OPTIMIZATION_ORDER[index - 1]
+                round_args.binary = args.o2_binary if level == 2 else args.binary
+                round_args.optimization = f'O{level}'
+            else:
+                redis_enabled = REDIS_ORDER[index - 1] if args.redis_limit_comparison else True
+            runs.append(run_round(round_args, root, index, mode, environment, database, redis_enabled))
             write(root / 'runs.json', runs)
     require(sha(args.binary.with_name('nginx.conf')) == local_config_hash, 'local config changed')
     require(closed(int(environment['EPOLL_MONITOR_DB_PORT'])) and not database.root.exists(),
             'private database port/directory cleanup incomplete')
     summary = {'scope': scope, 'runs': runs, 'cleanup_confirmed': True,
                'local_config_unchanged': True,
-               'groups': None if args.smoke else (summarize_redis(runs) if args.redis_limit_comparison else
+               'groups': None if args.smoke else (summarize_optimization(runs) if args.o2_binary else summarize_redis(runs) if args.redis_limit_comparison else
                    exploration_summary(runs) if args.explore else summarize(runs))}
     write(root / 'summary.json', summary)
     print(json.dumps({k: v for k, v in summary.items() if k != 'runs'}, indent=2), flush=True)

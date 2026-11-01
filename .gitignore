@@ -27,3 +27,7 @@ worker-metrics/
 .vscode/
 .idea/
 *.tmp
+
+/server/nginx-o2
+/server/app/link_obj-o2/
+/server/app/dep-o2/

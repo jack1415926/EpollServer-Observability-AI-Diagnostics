@@ -16,6 +16,6 @@ all:
 
 clean:
 #-rf：删除文件夹，强制删除
-	rm -rf app/link_obj app/dep nginx
+	rm -rf app/link_obj app/dep nginx app/link_obj-o2 app/dep-o2 nginx-o2
 	rm -rf signal/*.gch app/*.gch
 

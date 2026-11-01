@@ -1,0 +1,1278 @@
+{
+  "scope": "O0/O2 by Redis off/on; three rounds per condition, same source and fixed load",
+  "git_base": "47792d0859e131820489ee3b5b9bb4dbc355ac7d",
+  "source_directory": "artifacts/monitor-overhead-optimization_comparison_formal-8oup0iih",
+  "initial_manifest": {
+    "scope": "optimization_comparison_formal",
+    "git_commit": "47792d0859e131820489ee3b5b9bb4dbc355ac7d",
+    "system": "Linux-7.0.0-38-generic-x86_64-with-glibc2.43",
+    "python": "3.14.4",
+    "hashes": {
+      "server/nginx": "d9d87f025e69436be5d23325be9a97be26aaf318089e98521ba03bf1b72e168a",
+      "monitor/build/epoll-monitor": "22d8aadfb282416723f437b888b2cd30bd578a6cc31559754bd4b7160c2443ce",
+      "artifacts/stage3-live-dvpeok8b/experiments/round-1-experiment.json": "3b36b1a9514c6d4c0399561d0c31004707f95fda63718f0dc4ae68c6f1eab64c",
+      "testscript/benchmark_monitor_overhead.py": "308185c75abed5af09ff3cf90463a663eb2cd35c850acb646fdfed4d3b27a3df",
+      "testscript/tcp_stress_test.py": "9eaf63c64eaf0b64bed458b240fe5a36fa92a95d51861474941704cd37e12739",
+      "testscript/performance_sampler.py": "f3165e33f7c0c3342ea9d832b526cae5da6a19e1c60715c4f538004503ff25fb",
+      "testscript/benchmark_worker_snapshot.py": "c255efc02fcdd7ad530edab71773f4222227403266160a93be22380d6ac11f25",
+      "testscript/process_group.py": "3466b97e53c2f8bbc8551620871979224c59e9fd359874d599b561759287a21e",
+      "testscript/test_stage3_live.py": "fb05e1fdfe19f8b1784b7e33b7f3eddfd3219f5f62f0602b0704a2110dfd0f5c",
+      "testscript/test_shutdown.py": "c09adf4b45cd275fa5f7248f7a9d326900434d9070879bfd8f1bda5aa486da0e",
+      "server/nginx-o2": "b161bc2065eccf9d185cb05ab7b021d56a095bc9d9a2b023beb7ef5c107bd556",
+      "server/common.mk": "fb36ec32d00b64025501256b2cb024e942cc1ade65f3db353a71f8430444af6f",
+      "server/config.mk": "39d4c3ab4be7d0c2c080b061efaa7528aabbcc4b0574042917e5d23ddf77d70f",
+      "server/makefile": "f4dc5c5a72e1f9c127d4130e1fd0046d3602119ce0e43bf9e03ca2dc0aa223e7",
+      "testscript/balanced_load.py": "9be009c9ced203f94d5271cdfe8ca4a2844adad4f68b1cd8d1c3304885bc7b32"
+    },
+    "local_config_sha256": "47824137d3869b5bd495d8cf8df4d0864e86c03c993731a95dbfb23186e39b2f",
+    "affinity": [
+      0,
+      1,
+      2,
+      3,
+      4,
+      5,
+      6,
+      7,
+      8,
+      9,
+      10,
+      11
+    ],
+    "balanced": true,
+    "allocation_bounds": {
+      "target_connections_per_worker": 50.0,
+      "tolerance_percent": 2.0,
+      "min_connections_per_worker": 49,
+      "max_connections_per_worker": 51
+    },
+    "meminfo_before": "MemTotal:        3431028 kB\nMemFree:          726860 kB\nMemAvailable:    1771240 kB\nBuffers:           28412 kB\nCached:          1179792 kB\nSwapCached:       225728 kB\nActive:           895200 kB\nInactive:        1011692 kB\nActive(anon):     475504 kB\nInactive(anon):   229132 kB\nActive(file):     419696 kB\nInactive(file):   782560 kB\nUnevictable:          92 kB\nMlocked:              92 kB\nSwapTotal:       3814396 kB\nSwapFree:        2551216 kB\nZswap:                 0 kB\nZswapped:              0 kB\nDirty:               336 kB\nWriteback:             0 kB\nAnonPages:        672612 kB\nMapped:           394080 kB\nShmem:              6176 kB\nKReclaimable:      90088 kB\nSlab:             342828 kB\nSReclaimable:      90088 kB\nSUnreclaim:       252740 kB\nKernelStack:       18928 kB\nPageTables:        30888 kB\nSecPageTables:         0 kB\nNFS_Unstable:          0 kB\nBounce:                0 kB\nWritebackTmp:          0 kB\nCommitLimit:     5529908 kB\nCommitted_AS:    8121788 kB\nVmallocTotal:   34359738367 kB\nVmallocUsed:       44832 kB\nVmallocChunk:          0 kB\nPercpu:           111616 kB\nHardwareCorrupted:     0 kB\nAnonHugePages:         0 kB\nShmemHugePages:        0 kB\nShmemPmdMapped:        0 kB\nFileHugePages:     24576 kB\nFilePmdMapped:     22528 kB\nCmaTotal:              0 kB\nCmaFree:               0 kB\nUnaccepted:            0 kB\nBalloon:               0 kB\nGPUActive:        208516 kB\nGPUReclaim:            0 kB\nHugePages_Total:       0\nHugePages_Free:        0\nHugePages_Rsvd:        0\nHugePages_Surp:        0\nHugepagesize:       2048 kB\nHugetlb:               0 kB\nDirectMap4k:      214848 kB\nDirectMap2M:     3979264 kB\nDirectMap1G:     2097152 kB\n",
+    "order": [
+      "full",
+      "full",
+      "full",
+      "full",
+      "full",
+      "full",
+      "full",
+      "full",
+      "full",
+      "full",
+      "full",
+      "full"
+    ],
+    "redis_rate_limit_order": [
+      false,
+      false,
+      true,
+      true,
+      true,
+      true,
+      false,
+      false,
+      false,
+      false,
+      true,
+      true
+    ],
+    "optimization_order": [
+      [
+        0,
+        false
+      ],
+      [
+        2,
+        false
+      ],
+      [
+        0,
+        true
+      ],
+      [
+        2,
+        true
+      ],
+      [
+        2,
+        true
+      ],
+      [
+        0,
+        true
+      ],
+      [
+        2,
+        false
+      ],
+      [
+        0,
+        false
+      ],
+      [
+        0,
+        false
+      ],
+      [
+        2,
+        false
+      ],
+      [
+        0,
+        true
+      ],
+      [
+        2,
+        true
+      ]
+    ],
+    "targets": null,
+    "mode_features": {
+      "full": {
+        "monitor": true,
+        "monitor_db_enabled": true,
+        "http_polling": true
+      }
+    },
+    "limitations": [
+      "same-host Debug Ping, no production capacity claim",
+      "no AI requests or fault-injection load",
+      "Redis/monitoring MySQL inherit runner affinity; TCP/monitor share CPUs 0-3",
+      "three polling endpoints every two seconds, no interactive browser",
+      "historical baseline is context only, not the comparison denominator"
+    ]
+  },
+  "resume_manifest": {
+    "scope": "optimization_comparison_formal",
+    "git_commit": "47792d0859e131820489ee3b5b9bb4dbc355ac7d",
+    "system": "Linux-7.0.0-38-generic-x86_64-with-glibc2.43",
+    "python": "3.14.4",
+    "hashes": {
+      "server/nginx": "d9d87f025e69436be5d23325be9a97be26aaf318089e98521ba03bf1b72e168a",
+      "monitor/build/epoll-monitor": "22d8aadfb282416723f437b888b2cd30bd578a6cc31559754bd4b7160c2443ce",
+      "artifacts/stage3-live-dvpeok8b/experiments/round-1-experiment.json": "3b36b1a9514c6d4c0399561d0c31004707f95fda63718f0dc4ae68c6f1eab64c",
+      "testscript/benchmark_monitor_overhead.py": "e5db43d852ab8357091ad725fcc897c3ee42ca6cc468a052386ffca1664c8e9e",
+      "testscript/tcp_stress_test.py": "9eaf63c64eaf0b64bed458b240fe5a36fa92a95d51861474941704cd37e12739",
+      "testscript/performance_sampler.py": "f3165e33f7c0c3342ea9d832b526cae5da6a19e1c60715c4f538004503ff25fb",
+      "testscript/benchmark_worker_snapshot.py": "c255efc02fcdd7ad530edab71773f4222227403266160a93be22380d6ac11f25",
+      "testscript/process_group.py": "3466b97e53c2f8bbc8551620871979224c59e9fd359874d599b561759287a21e",
+      "testscript/test_stage3_live.py": "fb05e1fdfe19f8b1784b7e33b7f3eddfd3219f5f62f0602b0704a2110dfd0f5c",
+      "testscript/test_shutdown.py": "c09adf4b45cd275fa5f7248f7a9d326900434d9070879bfd8f1bda5aa486da0e",
+      "server/nginx-o2": "b161bc2065eccf9d185cb05ab7b021d56a095bc9d9a2b023beb7ef5c107bd556",
+      "server/common.mk": "fb36ec32d00b64025501256b2cb024e942cc1ade65f3db353a71f8430444af6f",
+      "server/config.mk": "39d4c3ab4be7d0c2c080b061efaa7528aabbcc4b0574042917e5d23ddf77d70f",
+      "server/makefile": "f4dc5c5a72e1f9c127d4130e1fd0046d3602119ce0e43bf9e03ca2dc0aa223e7",
+      "testscript/balanced_load.py": "9be009c9ced203f94d5271cdfe8ca4a2844adad4f68b1cd8d1c3304885bc7b32"
+    },
+    "local_config_sha256": "47824137d3869b5bd495d8cf8df4d0864e86c03c993731a95dbfb23186e39b2f",
+    "affinity": [
+      0,
+      1,
+      2,
+      3,
+      4,
+      5,
+      6,
+      7,
+      8,
+      9,
+      10,
+      11
+    ],
+    "balanced": true,
+    "allocation_bounds": {
+      "target_connections_per_worker": 50.0,
+      "tolerance_percent": 2.0,
+      "min_connections_per_worker": 49,
+      "max_connections_per_worker": 51
+    },
+    "meminfo_before": "MemTotal:        3431028 kB\nMemFree:          567848 kB\nMemAvailable:    1745508 kB\nBuffers:           36556 kB\nCached:          1304012 kB\nSwapCached:       230952 kB\nActive:          1016988 kB\nInactive:        1040648 kB\nActive(anon):     500344 kB\nInactive(anon):   222772 kB\nActive(file):     516644 kB\nInactive(file):   817876 kB\nUnevictable:          92 kB\nMlocked:              92 kB\nSwapTotal:       3814396 kB\nSwapFree:        2551360 kB\nZswap:                 0 kB\nZswapped:              0 kB\nDirty:               460 kB\nWriteback:             0 kB\nAnonPages:        690392 kB\nMapped:           402152 kB\nShmem:              6292 kB\nKReclaimable:      92120 kB\nSlab:             344716 kB\nSReclaimable:      92120 kB\nSUnreclaim:       252596 kB\nKernelStack:       18800 kB\nPageTables:        31096 kB\nSecPageTables:         0 kB\nNFS_Unstable:          0 kB\nBounce:                0 kB\nWritebackTmp:          0 kB\nCommitLimit:     5529908 kB\nCommitted_AS:    8127368 kB\nVmallocTotal:   34359738367 kB\nVmallocUsed:       44752 kB\nVmallocChunk:          0 kB\nPercpu:           111616 kB\nHardwareCorrupted:     0 kB\nAnonHugePages:         0 kB\nShmemHugePages:        0 kB\nShmemPmdMapped:        0 kB\nFileHugePages:     28672 kB\nFilePmdMapped:     22528 kB\nCmaTotal:              0 kB\nCmaFree:               0 kB\nUnaccepted:            0 kB\nBalloon:               0 kB\nGPUActive:        208532 kB\nGPUReclaim:            0 kB\nHugePages_Total:       0\nHugePages_Free:        0\nHugePages_Rsvd:        0\nHugePages_Surp:        0\nHugepagesize:       2048 kB\nHugetlb:               0 kB\nDirectMap4k:      214848 kB\nDirectMap2M:     3979264 kB\nDirectMap1G:     2097152 kB\n",
+    "order": [
+      "full",
+      "full",
+      "full",
+      "full",
+      "full",
+      "full",
+      "full",
+      "full",
+      "full",
+      "full",
+      "full",
+      "full"
+    ],
+    "redis_rate_limit_order": [
+      false,
+      false,
+      true,
+      true,
+      true,
+      true,
+      false,
+      false,
+      false,
+      false,
+      true,
+      true
+    ],
+    "optimization_order": [
+      [
+        0,
+        false
+      ],
+      [
+        2,
+        false
+      ],
+      [
+        0,
+        true
+      ],
+      [
+        2,
+        true
+      ],
+      [
+        2,
+        true
+      ],
+      [
+        0,
+        true
+      ],
+      [
+        2,
+        false
+      ],
+      [
+        0,
+        false
+      ],
+      [
+        0,
+        false
+      ],
+      [
+        2,
+        false
+      ],
+      [
+        0,
+        true
+      ],
+      [
+        2,
+        true
+      ]
+    ],
+    "targets": null,
+    "mode_features": {
+      "full": {
+        "monitor": true,
+        "monitor_db_enabled": true,
+        "http_polling": true
+      }
+    },
+    "limitations": [
+      "same-host Debug Ping, no production capacity claim",
+      "no AI requests or fault-injection load",
+      "Redis/monitoring MySQL inherit runner affinity; TCP/monitor share CPUs 0-3",
+      "three polling endpoints every two seconds, no interactive browser",
+      "historical baseline is context only, not the comparison denominator"
+    ]
+  },
+  "build_provenance": {
+    "compiler": "g++ (Ubuntu 15.2.0-16ubuntu1) 15.2.0",
+    "builds": {
+      "O0": {
+        "compile_units": 24,
+        "flags": [
+          "-std=c++17",
+          "-g",
+          "-O0"
+        ],
+        "log_sha256": "5172a14d2cc7966ec5fe0582e3d8bb52e66963ff30a50e4466abebd1b6971713",
+        "binary_sha256": "d9d87f025e69436be5d23325be9a97be26aaf318089e98521ba03bf1b72e168a"
+      },
+      "O2": {
+        "compile_units": 24,
+        "flags": [
+          "-std=c++17",
+          "-g",
+          "-O2"
+        ],
+        "log_sha256": "0f9d36213b0b730dca3deb671e68c284c630d1d791701304c3de5380ed1644c2",
+        "binary_sha256": "b161bc2065eccf9d185cb05ab7b021d56a095bc9d9a2b023beb7ef5c107bd556"
+      }
+    },
+    "source_sha256": {
+      "server/config.mk": "39d4c3ab4be7d0c2c080b061efaa7528aabbcc4b0574042917e5d23ddf77d70f",
+      "server/common.mk": "fb36ec32d00b64025501256b2cb024e942cc1ade65f3db353a71f8430444af6f",
+      "server/makefile": "f4dc5c5a72e1f9c127d4130e1fd0046d3602119ce0e43bf9e03ca2dc0aa223e7",
+      "server/logic/ngx_c_slogic.cxx": "f9f2efc1a348b4441c6cf75d67bd6f57bc41930cf5cffc281cd60fc87d2c5ade",
+      "server/logic/makefile": "e8c838a50df6d299491c211dae4dc761de2ad23ade632124681cb593a6b15d62",
+      "server/net/ngx_c_socket_inet.cxx": "249a5ac7fc8e984dd5ae6fa41825cdf582bf39aa8e3c3a1f0b11dc9bac335e77",
+      "server/net/ngx_c_socket_request.cxx": "a19d1ce07b4c443a343bcc6a65eed6ae175bbfc3639e86706914f5037220a354",
+      "server/net/ngx_c_socket.cxx": "159faded3d390a15b68f661e02c5646cc9985df65a38fb949dfb3a1d6b5274b0",
+      "server/net/ngx_c_socket_conn.cxx": "3ef12ec661c07f1ae92c6d0fd98977c89d8d9b4fbe2d6a00ab3434d8b4211b7d",
+      "server/net/ngx_c_socket_time.cxx": "3316b547b461bcf4fcf099ec7a0d4737e32034dfe51acd11c52f2e1324d84599",
+      "server/net/makefile": "e8c838a50df6d299491c211dae4dc761de2ad23ade632124681cb593a6b15d62",
+      "server/net/ngx_c_socket_accept.cxx": "acedc3b7ab798c9581863b631622a61d2074e27293cedd4df38272b70053553c",
+      "server/misc/ngx_c_mysql_connpool.cxx": "a6b2b402dbeb64fbc6d902514ad8eb411ceba5f674b0cb5daaa7fe11649f9dd5",
+      "server/misc/ngx_c_mysql_dao.cxx": "eca859433af2500a3518abc8dc99d7b8a6aaa2659f9731a30052783ab5bea475",
+      "server/misc/ngx_worker_snapshot.cxx": "9ea4748cfac32593c68138ecf7998188d43905dd5998d27c356edbfa2dca6d76",
+      "server/misc/ngx_c_memory.cxx": "25c855a81825eb402ad3a4696494075c13bf2696ff266227fa466d9e4a3df633",
+      "server/misc/ngx_c_threadpool.cxx": "ef28263293e29aef07386229cb316074d8fbdd2a573db995c544d428e7981009",
+      "server/misc/ngx_c_user_cache.cxx": "d4b5ae6d3aaaa330ca1e787e056354a88955d9ef6a2966cfb8e8ba2811b698f7",
+      "server/misc/makefile": "e8c838a50df6d299491c211dae4dc761de2ad23ade632124681cb593a6b15d62",
+      "server/misc/ngx_c_crc32.cxx": "d44e73bf37535b04f5b9dd6891a142e57d40931151b7f262f55c5eb8592890e2",
+      "server/include/ngx_worker_snapshot.h": "4f060207937caf87992e122b4105b174831967b627098066de2db8f41881ade1",
+      "server/include/ngx_c_lockmutex.h": "ef48191c6f545f332b6938092bc3be53b9ff8302352fb0cdc60a5ca0f9b005fc",
+      "server/include/ngx_comm.h": "097f1d5bd0f456d878ed8c23c4b682fb64f7622be4acdd34d17d36580049d868",
+      "server/include/ngx_snapshot_directory.h": "45dd499ca3c3b2f7aedc3f18b883319196e6532880f70b30744661d4b24029ba",
+      "server/include/ngx_logiccomm.h": "a0c5c04ba7b235d748e4e8db166aa24c9ef2dee965996b74de8d7754dabed1f4",
+      "server/include/ngx_global.h": "5fafe174c94db2bf69efc18714e77d31b4d6b46dfc0cd439c2783b1cb16ff65f",
+      "server/include/ngx_macro.h": "0185d3baa00f6994021ec7daf5c322b1768e5f66db3960dbfed48b597162d242",
+      "server/include/ngx_c_crc32.h": "bab49f92a9855af06dd1b379d2d3c3ab87f3fe278f46293d45d5611555b4221c",
+      "server/include/ngx_c_slogic.h": "03057870e3f20e8e4b265ea7d5c2c8538c775d56f8aeb01d4eb6d061a4a10d8a",
+      "server/include/ngx_c_socket.h": "c39582523b0acb097520f95a48b5c27ad688859d53e250bd1e93dc69a07687cc",
+      "server/include/ngx_c_user_cache.h": "5475ae142510b3862a1e31a83f387eb6b328bbc19c8ace934563898a04d0c2ef",
+      "server/include/ngx_c_mysql_connpool.h": "71950c6f82416039286f7666c37a04da7066a99059c32015c9806e51b91620f2",
+      "server/include/ngx_request_counters.h": "e60935a1bb9fa478af96134a4895d33a35903847086f4557370390769b11edc4",
+      "server/include/ngx_c_memory.h": "ab7564d54dc846183c59a5ce2a4bf1c79b2f90390294ed18d24696a274ce4f95",
+      "server/include/ngx_c_conf.h": "8cba53ab8313f370f9b45c52dd8b986b3a3cfe380a7687d1c06aeaaa5d9abf31",
+      "server/include/ngx_c_threadpool.h": "e50f59b999f4b6345ba12c1991f29b6d0acb178372e1c09df410a475bb2e7485",
+      "server/include/ngx_request_timings.h": "16a94d84beee9743e0dde39b277403f5f21f043a1ab816f3eab50a00cd20a41c",
+      "server/include/ngx_func.h": "bd6e494d2658625afbf35c251c80cb3ddaead065c000c0b3cd79afd0fcfe3430",
+      "server/include/ngx_c_mysql_dao.h": "88fd0fe333d014356c8f8a0fa1579c616d315ad3c7335967bc8c0c29a87eb367",
+      "server/app/ngx_setproctitle.cxx": "5fd75482a83a615e7091bdf0f54ea6e0aef09643ca5d00f78e87c7ed3e7ded87",
+      "server/app/ngx_string.cxx": "d836f96eb079fe56253b9c0cddf6ca02ae3481cac1d292c9faa1a3c664702491",
+      "server/app/nginx.cxx": "71ea2329ba18d06156bf635f6d424cbe20d875c839af34592bb9d3bfa0712db2",
+      "server/app/ngx_c_conf.cxx": "a1586bc2490f380e9b3eaad7b852364ecafe5917d1b535aa5d26efd19e0fff7f",
+      "server/app/ngx_log.cxx": "bdd748817d6828031386b10f72f4269f6a8c63485d4831220db98531aa0bef04",
+      "server/app/ngx_printf.cxx": "dd337dcc55ed1447bad414f5321b52af0e4017b25c10173d72ea960d47f35f7a",
+      "server/app/makefile": "7a6f287763c87ad73f9f9d23aec858d8fc66fb0cf259cac4d8280cc0005caa2a",
+      "server/signal/ngx_signal.cxx": "812e234d051bdd6a51202909f8d20b31156dea9553c2038c004ce05e3aa0b03f",
+      "server/signal/makefile": "e8c838a50df6d299491c211dae4dc761de2ad23ade632124681cb593a6b15d62",
+      "server/proc/ngx_process_cycle.cxx": "fd63708d3f66c8c2ba9b62444011a296f3983d90901237e82a990db743f01a6a",
+      "server/proc/ngx_event.cxx": "29101c2953ec9c32c68c21a18972b08fedef8f15561955ebc0d091d0c38044a7",
+      "server/proc/ngx_daemon.cxx": "5de123f22f08df2ee989b44db34bd184a38c2c7ddbafad099599693e2dba5f25",
+      "server/proc/makefile": "e8c838a50df6d299491c211dae4dc761de2ad23ade632124681cb593a6b15d62"
+    },
+    "note": "Both binaries use the same sources; only optimization level differs. Debug symbols and existing assertions retained."
+  },
+  "source_sha256": {
+    ".gitignore": "14d816be2b069a3a876870010c4b226aebce2dbf8567849c9f23ae88ffe8c362",
+    "README.md": "c0979333da3e1c885897aa30b2d67698ff86d889c66219e8c0ac209d1e83e3c4",
+    "diagnosis/corpus_policy.json": "2284ace00dbf90a7c8dd1818b103185581064ae496a7461cc23f45c9a0cf6f8e",
+    "docs/CURRENT_STATUS.md": "ddf6ff776c616fc7a0f31a50a41f3a82991b83dbda8e35cb8769a987f37a88d8",
+    "docs/DECISIONS.md": "b59d38d0e1f2245b0dd6cc9ff87fd033fd7ea5369aa4ca4148d6e2ac300b05c5",
+    "docs/DEVELOPMENT_ISSUES.md": "b24e9bf7be459bc7c369e5a95348048008abaca777bdbffc6fdc9469e2d3546c",
+    "server/common.mk": "fb36ec32d00b64025501256b2cb024e942cc1ade65f3db353a71f8430444af6f",
+    "server/config.mk": "39d4c3ab4be7d0c2c080b061efaa7528aabbcc4b0574042917e5d23ddf77d70f",
+    "server/makefile": "f4dc5c5a72e1f9c127d4130e1fd0046d3602119ce0e43bf9e03ca2dc0aa223e7",
+    "testscript/benchmark_monitor_overhead.py": "b16fc49e509c64c7f47f43d9cbab66963e3c71a93739bf6d43599ca28e936d6a",
+    "testscript/summarize_redis_comparison.py": "a205588ff3a22339434f5f59bb2a289f0eef082ccbcf7107ae845d50a43ad4a7",
+    "testscript/test_monitor_overhead.py": "8224552b12ce64f67f10ec1fe8d1fb5be9eddad21ccc3c2f2bd7b8eee0e6cdfa",
+    "testscript/test_redis_timing_live.py": "3d33fb24c977c1d8f4e4452ecf78c1f3efa294a49a1780a0ff54ac9b444532ed",
+    "testscript/test_request_counters_live.py": "f4368252405bae4d2fd95eae18391293ddb9930e6bbfbfc71de779e08cded174",
+    "docs/OPTIMIZATION_BUILD_COMPARISON.md": "9fbd5a4afaf2ab69786106f0dae457c611c7221473cbd2c457956ebc014b40d9",
+    "testscript/test_optimization_build.py": "5fd3d392a9b5ff40603e6a153aaa03e5e1a4fb9f99a0140b572a79b6c6354852"
+  },
+  "evidence_sha256": {
+    "artifacts/monitor-overhead-optimization_comparison_formal-8oup0iih/01-O0-redis_off/cleanup.json": "70349944947432509a9d9fd57d525e1f69fe82105d27ac0a1236f3dbbf297187",
+    "artifacts/monitor-overhead-optimization_comparison_formal-8oup0iih/01-O0-redis_off/context.json": "e64b82e21525ae5a1d036004c3cf441b074b02ef9dd69684e60eadb6d88ac809",
+    "artifacts/monitor-overhead-optimization_comparison_formal-8oup0iih/01-O0-redis_off/http-samples.json": "78154f7f8a8e697a56903c806ea69e06fec5a48515999c22228cee391fa0d778",
+    "artifacts/monitor-overhead-optimization_comparison_formal-8oup0iih/01-O0-redis_off/import-readback.json": "5ff043ed1fce1db7de2136391bc01e32e2150d1cf41672091c93418673c3343b",
+    "artifacts/monitor-overhead-optimization_comparison_formal-8oup0iih/01-O0-redis_off/measured-resources.json": "eb8d39e12af0b1c62d0ea6646a93043eb13cb26d107144b555a2906c6cfe41b1",
+    "artifacts/monitor-overhead-optimization_comparison_formal-8oup0iih/01-O0-redis_off/measured.json": "d688e619acc7209cbb21dbc691f719a089a83a19419979759d48734c7d02cb22",
+    "artifacts/monitor-overhead-optimization_comparison_formal-8oup0iih/01-O0-redis_off/monitor-after.json": "963e67d070c032425aed321f6fd833b687e4fc9a0b7d2b2354e942a751efc751",
+    "artifacts/monitor-overhead-optimization_comparison_formal-8oup0iih/01-O0-redis_off/monitor-before.json": "41739b5b35e1d71b510d79bd28d0c817b65203b4c1b9b2d353e42a8e7e1f8dd6",
+    "artifacts/monitor-overhead-optimization_comparison_formal-8oup0iih/02-O2-redis_off/cleanup.json": "ad6ba9539f490bef12ddc1c36699950bfd0fd2454805fdcb2e5993d886fbeb93",
+    "artifacts/monitor-overhead-optimization_comparison_formal-8oup0iih/02-O2-redis_off/context.json": "cdd520315c72480cb8fb37f609d8fd91dba8703ec701dfd486ae9cdb8b2580b3",
+    "artifacts/monitor-overhead-optimization_comparison_formal-8oup0iih/02-O2-redis_off/http-samples.json": "0ff98d460065f3f7f36ba42dfb26cb8348d2fd5059ef45fec2de12345c245df4",
+    "artifacts/monitor-overhead-optimization_comparison_formal-8oup0iih/02-O2-redis_off/import-readback.json": "3a473203f5b839dc0d6948882e68b5e592ce085d95944f5ea80fd140eab704a4",
+    "artifacts/monitor-overhead-optimization_comparison_formal-8oup0iih/02-O2-redis_off/measured-resources.json": "1bd8ab7fcb0f8b49f46d9dbb9b0ca37295a9fcb930432665ffeb47155b56df88",
+    "artifacts/monitor-overhead-optimization_comparison_formal-8oup0iih/02-O2-redis_off/measured.json": "ae68e86e5720357c0b358fc1234d77b5712b0dfb4c7b2408b52b2278b7e3a087",
+    "artifacts/monitor-overhead-optimization_comparison_formal-8oup0iih/02-O2-redis_off/monitor-after.json": "5f9efeddbe5bd9086895156ca50d5193d188fd2f10ad21a893c5cf35dc7eb699",
+    "artifacts/monitor-overhead-optimization_comparison_formal-8oup0iih/02-O2-redis_off/monitor-before.json": "4afb617f0e73df81548c1c90110ff2a4000ff63641efc9faf0497c051d7beace",
+    "artifacts/monitor-overhead-optimization_comparison_formal-8oup0iih/03-O0-redis_on/cleanup.json": "56f93e3c991a5ca75c6587f1ee410b8105877acc944461593a42aec039ab389c",
+    "artifacts/monitor-overhead-optimization_comparison_formal-8oup0iih/03-O0-redis_on/context.json": "f094b9a3c18dd1be966cf0181882386bafdb58fe8def4d269f36437d24cf52d0",
+    "artifacts/monitor-overhead-optimization_comparison_formal-8oup0iih/03-O0-redis_on/http-samples.json": "c1f39fd572e4d75acf117cfd37d3f86f58b7e7912899952fcebe207a9ca3838a",
+    "artifacts/monitor-overhead-optimization_comparison_formal-8oup0iih/03-O0-redis_on/import-readback.json": "bbca547205ec826d5b3dafb2f088fd51a0f4fd326ab6ad3f7c8e1116ebe61775",
+    "artifacts/monitor-overhead-optimization_comparison_formal-8oup0iih/03-O0-redis_on/measured-resources.json": "e0928c380957dd31239c887f40d6e98babef9b0b2f7a66138465f52dfc481c35",
+    "artifacts/monitor-overhead-optimization_comparison_formal-8oup0iih/03-O0-redis_on/measured.json": "ab4c606193356d1f92c0f1b9f6d75fe5c0e221d2e6a830d47bb60dbfb13c9757",
+    "artifacts/monitor-overhead-optimization_comparison_formal-8oup0iih/03-O0-redis_on/monitor-after.json": "af0628a768480a66880d189ade1fae93b618ed1e2fc5bf7d648ecf642c8eda60",
+    "artifacts/monitor-overhead-optimization_comparison_formal-8oup0iih/03-O0-redis_on/monitor-before.json": "cee35f26d085758e2e387d24813e9014807f00537a0d8d32fe40f565e25ced65",
+    "artifacts/monitor-overhead-optimization_comparison_formal-8oup0iih/04-O2-redis_on/cleanup.json": "31a2504c0ef2d477e43a7a342a8589338615951cd894abb5c3d495a553d3f048",
+    "artifacts/monitor-overhead-optimization_comparison_formal-8oup0iih/04-O2-redis_on/context.json": "f602530f00754f09a58c75dce871707c23a322adc141127971e2ad652b097d87",
+    "artifacts/monitor-overhead-optimization_comparison_formal-8oup0iih/04-O2-redis_on/http-samples.json": "884fb80de32a19a927c3a5dd4d45a42f10304f2a8a4c05e7859c10af93e6a8ee",
+    "artifacts/monitor-overhead-optimization_comparison_formal-8oup0iih/04-O2-redis_on/measured-resources.json": "d50838943cda52be22251fd2cd986566dbf0d256d21d4a2f712c6909d38209ba",
+    "artifacts/monitor-overhead-optimization_comparison_formal-8oup0iih/04-O2-redis_on/measured.json": "dd5012b960345d13ee80c755468f534b618a3b45239ce04e9b8ac615a5647254",
+    "artifacts/monitor-overhead-optimization_comparison_formal-8oup0iih/04-O2-redis_on/monitor-after.json": "dead386487f7947b2aab6ec59c9d8625bb90dd5f2aab194141651125f3d89c83",
+    "artifacts/monitor-overhead-optimization_comparison_formal-8oup0iih/04-O2-redis_on/monitor-before.json": "96c81dcaa532b8e6d94641f9a5243bd403c320c74ec133ba4643250158ff9def",
+    "artifacts/monitor-overhead-optimization_comparison_formal-8oup0iih/05-O2-redis_on/cleanup.json": "85a13a78a48d557653d52b7a3502a72d966ee1f6f983a084707ade7d717d2918",
+    "artifacts/monitor-overhead-optimization_comparison_formal-8oup0iih/05-O2-redis_on/context.json": "58fabdbfa7ff973c55eefc4f2955a1d82ff1a92510806e5753d619fc9f94c732",
+    "artifacts/monitor-overhead-optimization_comparison_formal-8oup0iih/05-O2-redis_on/http-samples.json": "d87439eb6207c4bfdc1e111aac480b67983f97801529432f2eb2e29bf8980225",
+    "artifacts/monitor-overhead-optimization_comparison_formal-8oup0iih/05-O2-redis_on/measured-resources.json": "79d81a6c919cea7573892ad755d697fb2668e5d7c62ad3b2a903af370ea0f45b",
+    "artifacts/monitor-overhead-optimization_comparison_formal-8oup0iih/05-O2-redis_on/measured.json": "c361c5997f087980f1e362e4e7db063f267ba34a0b7812eefab3b8c4ada3403c",
+    "artifacts/monitor-overhead-optimization_comparison_formal-8oup0iih/05-O2-redis_on/monitor-after.json": "b910647ed7d6e3c065eb19a5d4dee545938ca7034eecbc506401378ed3db206a",
+    "artifacts/monitor-overhead-optimization_comparison_formal-8oup0iih/05-O2-redis_on/monitor-before.json": "f544d9fb5d0c5e8f174cf7050c356ae6659f43602b6d290b73e10098a6281353",
+    "artifacts/monitor-overhead-optimization_comparison_formal-8oup0iih/06-O0-redis_on/cleanup.json": "daf43c254ba4a1b80ec0f1bc16a26ba537fdf2cd6d02ef28c1583b5f16f221ff",
+    "artifacts/monitor-overhead-optimization_comparison_formal-8oup0iih/06-O0-redis_on/context.json": "84fcae9a568679256a60fb932d54d44410721f6765f8808b63390da2d74f7a05",
+    "artifacts/monitor-overhead-optimization_comparison_formal-8oup0iih/06-O0-redis_on/http-samples.json": "316e59b143c2947842ceebe35b5008d1fa754c0ec4c8ff28e59f1049396c1dd6",
+    "artifacts/monitor-overhead-optimization_comparison_formal-8oup0iih/06-O0-redis_on/measured-resources.json": "184a2a114e90d330de7ba3c0f5827500230dbea2e900dbc61e6283e0abb0c4a1",
+    "artifacts/monitor-overhead-optimization_comparison_formal-8oup0iih/06-O0-redis_on/measured.json": "87b94215c4a0519261a99f37c8a4a587c26c75a686c990261ab6cb3055914809",
+    "artifacts/monitor-overhead-optimization_comparison_formal-8oup0iih/06-O0-redis_on/monitor-after.json": "160e24800a83098b3f640bac27818a3766ebfcdc8741cf45b9978feada0ee46f",
+    "artifacts/monitor-overhead-optimization_comparison_formal-8oup0iih/06-O0-redis_on/monitor-before.json": "7da0b50b3540096ea8d5dd09244b268b1d98c527ef20762536d5500547ee3c54",
+    "artifacts/monitor-overhead-optimization_comparison_formal-8oup0iih/07-O2-redis_off/cleanup.json": "2076db69867f8413d7b2d7dd0a6711d37be0039135bf977454e068734a00033a",
+    "artifacts/monitor-overhead-optimization_comparison_formal-8oup0iih/07-O2-redis_off/context.json": "a183f5eca3a99a37f27d53d17c4ca3591d31876c5e0e74d8ee88bc45d78fa753",
+    "artifacts/monitor-overhead-optimization_comparison_formal-8oup0iih/07-O2-redis_off/http-samples.json": "cad77bf070e0cbea0e04e659e150bb35ddec9d4d1e654ab10ba53f8b3fc66af4",
+    "artifacts/monitor-overhead-optimization_comparison_formal-8oup0iih/07-O2-redis_off/import-readback.json": "d536306a3335c74fedd664bbeb3abeb6a18b805b32011fb67d305dd9a0bdadc6",
+    "artifacts/monitor-overhead-optimization_comparison_formal-8oup0iih/07-O2-redis_off/measured-resources.json": "dc8a89dbbacc4b1a10d1c6cac456c0da53293ab58c76a5917648b7533f7d80fb",
+    "artifacts/monitor-overhead-optimization_comparison_formal-8oup0iih/07-O2-redis_off/measured.json": "525eb98a428ca3ff1e29c90b2eebd6d8936bfe661b016990c33e7df15881e3c4",
+    "artifacts/monitor-overhead-optimization_comparison_formal-8oup0iih/07-O2-redis_off/monitor-after.json": "e4ee93b4ef16c2bf1afea1c109cc904134472f880d6650338234342a1e7e783d",
+    "artifacts/monitor-overhead-optimization_comparison_formal-8oup0iih/07-O2-redis_off/monitor-before.json": "2339aef8dda2b01587b38821cc4270299b8307201b83dccbe2023a146744fba8",
+    "artifacts/monitor-overhead-optimization_comparison_formal-8oup0iih/07-O2-redis_off/startup.json": "eedf1e155d788f760919f8cf87cfb3e8a62313c0c9f2ad62528a7b9f0fca2176",
+    "artifacts/monitor-overhead-optimization_comparison_formal-8oup0iih/08-O0-redis_off/cleanup.json": "4620d9b44087f43357edd47d648d39b0930f72575a5ae5fceb815c0dd4bce0cf",
+    "artifacts/monitor-overhead-optimization_comparison_formal-8oup0iih/08-O0-redis_off/context.json": "1980953a457adf3b1760b4e51fe4084f22463132306bb3ecb6f9e26b8ef71026",
+    "artifacts/monitor-overhead-optimization_comparison_formal-8oup0iih/08-O0-redis_off/http-samples.json": "27cb5296c220a503b70a569481e763c8e251355ba3ec8937a5fafd1b530a61b8",
+    "artifacts/monitor-overhead-optimization_comparison_formal-8oup0iih/08-O0-redis_off/measured-resources.json": "659e5b35b364a747cdf6b4dac554d7bb3df48d6f212ff38837877a6d910af944",
+    "artifacts/monitor-overhead-optimization_comparison_formal-8oup0iih/08-O0-redis_off/measured.json": "8cc5e30940cb72064472802f708d8a72c4c58815ebc752b0b67c593d1969bf49",
+    "artifacts/monitor-overhead-optimization_comparison_formal-8oup0iih/08-O0-redis_off/monitor-after.json": "b116175c7998cd7378ab173a00fb46d385fa15dc5563eb4b151f41da0bd66710",
+    "artifacts/monitor-overhead-optimization_comparison_formal-8oup0iih/08-O0-redis_off/monitor-before.json": "9136c427df37c32b234abe146bdbf2934a971e48f04751e3467ddec8ea25998b",
+    "artifacts/monitor-overhead-optimization_comparison_formal-8oup0iih/08-O0-redis_off/startup.json": "32e3b5f6e48ed335db40cfdd52a64b3ac5f132ccbf91be30e437ba1904d1210b",
+    "artifacts/monitor-overhead-optimization_comparison_formal-8oup0iih/09-O0-redis_off/cleanup.json": "100fc7633c45e69e4df3f12418bc0c73aab81a3b950bcd487d049010fd0d04c8",
+    "artifacts/monitor-overhead-optimization_comparison_formal-8oup0iih/09-O0-redis_off/context.json": "9b548e4a8cedc283c1f54c3338d090005cf75085c8b9c9afe4c6253c536f8404",
+    "artifacts/monitor-overhead-optimization_comparison_formal-8oup0iih/09-O0-redis_off/http-samples.json": "9aca9bdc5e1e70ea109cf655a61c59248fa51ce4b89c37dd03736ee000df5ed8",
+    "artifacts/monitor-overhead-optimization_comparison_formal-8oup0iih/09-O0-redis_off/measured-resources.json": "30f9c0a9bd216d00f9813d067b130c9e4e39b723b77dbaff0fa6d69202ca019d",
+    "artifacts/monitor-overhead-optimization_comparison_formal-8oup0iih/09-O0-redis_off/measured.json": "77ff1b685f6fa7f0878a507b0382b001c7756e576615c7c24a3ac5a155158add",
+    "artifacts/monitor-overhead-optimization_comparison_formal-8oup0iih/09-O0-redis_off/monitor-after.json": "d830393023f810aeecba15fa2bd215f968f50bba03dc843b7694ed7186577608",
+    "artifacts/monitor-overhead-optimization_comparison_formal-8oup0iih/09-O0-redis_off/monitor-before.json": "bb15d143a26453e90df45042359c282856545f37be9ce93fbe5fe3de2c0cb831",
+    "artifacts/monitor-overhead-optimization_comparison_formal-8oup0iih/09-O0-redis_off/startup.json": "27990207d3e885aa182c8ea3704fad1fde67240bbcbba62567a76e5f14e85434",
+    "artifacts/monitor-overhead-optimization_comparison_formal-8oup0iih/10-O2-redis_off/cleanup.json": "c853b135faf108f0feeb24f924973b070675e2b7f86c0fdc9393cefe34244a3a",
+    "artifacts/monitor-overhead-optimization_comparison_formal-8oup0iih/10-O2-redis_off/context.json": "8d5ee4a20487492e90fab8b987291d05281aeb6ba7b3150d5ce823e69103ac55",
+    "artifacts/monitor-overhead-optimization_comparison_formal-8oup0iih/10-O2-redis_off/http-samples.json": "e22f8424cec4f45f4adecb2209ddb4a57916c618f9365c81c743f37e73693e74",
+    "artifacts/monitor-overhead-optimization_comparison_formal-8oup0iih/10-O2-redis_off/measured-resources.json": "2980b5206f8cd8e7d2de793995805fb643f8a361c8630300134637bdd4a3c843",
+    "artifacts/monitor-overhead-optimization_comparison_formal-8oup0iih/10-O2-redis_off/measured.json": "7302d041f2c5eea8714552e32ebb7b04f11f24e6847cee6c331eee1ceff70cef",
+    "artifacts/monitor-overhead-optimization_comparison_formal-8oup0iih/10-O2-redis_off/monitor-after.json": "51b7cf9a5f22e6bfbe87287583e4dc1ec503f26ebd1b285c17ce891c03c69bb8",
+    "artifacts/monitor-overhead-optimization_comparison_formal-8oup0iih/10-O2-redis_off/monitor-before.json": "75811baa18a5ef6954cbe83129fb13462c7599e4101a8580212885daa3c89e2a",
+    "artifacts/monitor-overhead-optimization_comparison_formal-8oup0iih/10-O2-redis_off/startup.json": "919d11647ecbed1995c5ae92bb89284e3160c1a0de194d084337fb55e05964f8",
+    "artifacts/monitor-overhead-optimization_comparison_formal-8oup0iih/11-O0-redis_on/cleanup.json": "d56047e0cf91267a005ffdd52fcb124dec87146b51d6a135c98e57865a56c3f7",
+    "artifacts/monitor-overhead-optimization_comparison_formal-8oup0iih/11-O0-redis_on/context.json": "dceefdb074cb87784cc505da706d27ce01f01130d7dae2213f5a2e3d7721b29a",
+    "artifacts/monitor-overhead-optimization_comparison_formal-8oup0iih/11-O0-redis_on/http-samples.json": "1dd3dfbc746f7081a47f3f9dae5e3891337c0cbce3ed206984748d8c857ddae1",
+    "artifacts/monitor-overhead-optimization_comparison_formal-8oup0iih/11-O0-redis_on/measured-resources.json": "b12bb67c7a2cd63390db2f803a2cea4f07024317f5951f012933d7a99ed0f42c",
+    "artifacts/monitor-overhead-optimization_comparison_formal-8oup0iih/11-O0-redis_on/measured.json": "202ae7b2c26edec937bcd4049291fac6e05e4c87a4bed479e143566074d94c52",
+    "artifacts/monitor-overhead-optimization_comparison_formal-8oup0iih/11-O0-redis_on/monitor-after.json": "d0d580ab5855d7e3c7f166f52c70c5584f15b897e2fecc2d08bc3e9075dc3f02",
+    "artifacts/monitor-overhead-optimization_comparison_formal-8oup0iih/11-O0-redis_on/monitor-before.json": "fd93a4a362de141ecf4a198d19ac1f5212cbd9042ce3cc6a7266bad4a593fd80",
+    "artifacts/monitor-overhead-optimization_comparison_formal-8oup0iih/11-O0-redis_on/startup.json": "b1efc855ebc5eaa216ad348ba4a4bfdaabf24c4090ed21a558f7582277ffc382",
+    "artifacts/monitor-overhead-optimization_comparison_formal-8oup0iih/12-O2-redis_on/cleanup.json": "ce0f25f5da57f860bf0a349ecf5b09abc7dcf882746c7348fc96305a2eb7b42c",
+    "artifacts/monitor-overhead-optimization_comparison_formal-8oup0iih/12-O2-redis_on/context.json": "5808ee3754899b1af53f6250bf5b56a135c87b10ae6ad3d0d05d4c2da9e198c0",
+    "artifacts/monitor-overhead-optimization_comparison_formal-8oup0iih/12-O2-redis_on/http-samples.json": "61494a0ce4d4e9befef13547f7ce5bfbd934842188414a973e3026999b2c92d3",
+    "artifacts/monitor-overhead-optimization_comparison_formal-8oup0iih/12-O2-redis_on/measured-resources.json": "5dae16e50b50b939f2f1bb7e1d8e25d25c01310c1692761a2cf5f2b859392068",
+    "artifacts/monitor-overhead-optimization_comparison_formal-8oup0iih/12-O2-redis_on/measured.json": "b9b6c0722d4104ccf85f5f276a80690987a3917ff25fe8574a75d3057f3ab1c0",
+    "artifacts/monitor-overhead-optimization_comparison_formal-8oup0iih/12-O2-redis_on/monitor-after.json": "2fd08cf91447843ef9044759bfd434d24fd3816b622568f1e8c1e9268c105970",
+    "artifacts/monitor-overhead-optimization_comparison_formal-8oup0iih/12-O2-redis_on/monitor-before.json": "0d57b13b22395e103bde12c3edcf6eaad87085f03fb28d4557436a515e091005",
+    "artifacts/monitor-overhead-optimization_comparison_formal-8oup0iih/12-O2-redis_on/startup.json": "475e256997a79e85fb95d4adb721580981cae961017d091b7f88fe598f5659fe",
+    "artifacts/monitor-overhead-optimization_comparison_formal-8oup0iih/analysis.json": "3142f46449b41f2fd9ec38715b2b3c047facf143d7387d89caad506e88742bac",
+    "artifacts/monitor-overhead-optimization_comparison_formal-8oup0iih/build-provenance.json": "76e1bd03376154149dc764fac48b88395dfe807ba4ae23fb98c793c6b9d98cdc",
+    "artifacts/monitor-overhead-optimization_comparison_formal-8oup0iih/cleanup-audit.json": "390507b1950d923efd61c9c4f5f6b55e4289048ae1c3bba48de4e5ffefb56111",
+    "artifacts/monitor-overhead-optimization_comparison_formal-8oup0iih/manifest.json": "5f271cd5f61f5b995775ad5a539a884ab9a72a9b855741134cb4347448c3d44a",
+    "artifacts/monitor-overhead-optimization_comparison_formal-8oup0iih/owned-services.json": "2cf090104d7591d78e7cf00b882979838c3a3ad4eabe1cff32e3a725d61ab0fc",
+    "artifacts/monitor-overhead-optimization_comparison_formal-8oup0iih/resume-manifest.json": "46d887ca436ab0748839bd22adf78a8c568d7d567aafa3243c7e7e6088e1ddd6",
+    "artifacts/monitor-overhead-optimization_comparison_formal-8oup0iih/resume-owned-services.json": "f252f3a7c2a28a8fb8685141cc3aefc227ac382951b7cd3c1856691949f404f5",
+    "artifacts/monitor-overhead-optimization_comparison_formal-8oup0iih/resume-startup-failed-manifest.json": "5449a062fa7d3259fbab20e0b59538b208d86e8ce786f709ee1b63b07dbd1ea3",
+    "artifacts/monitor-overhead-optimization_comparison_formal-8oup0iih/runs.json": "49ffff3efd3621ab2eaecb45b3d74ef624c777f527d21ccae6de568be9a6be76",
+    "artifacts/monitor-overhead-optimization_comparison_formal-8oup0iih/summary.json": "bde4181614578961615cd284cb88f444558f32c13560599b37f7d2e94676e1f8"
+  },
+  "measured_successful": 24000000,
+  "measured_failed": 0,
+  "embedded_warmup_successful": 1200000,
+  "groups": {
+    "builds": {
+      "O0": {
+        "redis_off": {
+          "median_qps": 53112.566,
+          "qps_range": [
+            52302.883,
+            54040.086
+          ],
+          "median_sampled_p95_ms": 6.877,
+          "sampled_p95_range_ms": [
+            6.711,
+            6.957
+          ]
+        },
+        "redis_on": {
+          "median_qps": 34227.526,
+          "qps_range": [
+            33500.234,
+            34467.69
+          ],
+          "median_sampled_p95_ms": 10.159,
+          "sampled_p95_range_ms": [
+            10.105,
+            10.441
+          ],
+          "qps_change_vs_off_percent": -35.556632680861256,
+          "p95_change_vs_off_percent": 47.724298385924115
+        }
+      },
+      "O2": {
+        "redis_off": {
+          "median_qps": 57661.722,
+          "qps_range": [
+            57526.162,
+            57713.761
+          ],
+          "median_sampled_p95_ms": 6.312,
+          "sampled_p95_range_ms": [
+            6.298,
+            6.375
+          ]
+        },
+        "redis_on": {
+          "median_qps": 36909.057,
+          "qps_range": [
+            36826.281,
+            37588.454
+          ],
+          "median_sampled_p95_ms": 9.345,
+          "sampled_p95_range_ms": [
+            9.315,
+            9.407
+          ],
+          "qps_change_vs_off_percent": -35.99036636470898,
+          "p95_change_vs_off_percent": 48.0513307984791
+        }
+      }
+    },
+    "O2_vs_O0": {
+      "redis_off": {
+        "qps_change_percent": 8.565121858356473,
+        "sampled_p95_change_percent": -8.215791769667003
+      },
+      "redis_on": {
+        "qps_change_percent": 7.834428348692235,
+        "sampled_p95_change_percent": -8.012599665321385
+      }
+    }
+  },
+  "rounds": [
+    {
+      "run": "01-O0-redis_off",
+      "optimization": "O0",
+      "redis_rate_limit_enabled": false,
+      "qps": 54040.086,
+      "latency_ms": {
+        "sample_count": 20000,
+        "mean": 3.577,
+        "p50": 3.398,
+        "p95": 6.711,
+        "p99": 8.744,
+        "max": 15.438
+      },
+      "successful": 2000000,
+      "failed": 0,
+      "client_start_skew_ms": 22.797284000262152,
+      "worker_connections": {
+        "31353": 51,
+        "31355": 50,
+        "31354": 49,
+        "31356": 50
+      },
+      "observed_timing_windows": {
+        "queue_wait": {
+          "samples": 998756,
+          "invalid": 0,
+          "worker_windows": 72,
+          "p50_upper_bound_us": 50,
+          "p95_upper_bound_us": 250
+        },
+        "processing": {
+          "samples": 998756,
+          "invalid": 0,
+          "worker_windows": 72,
+          "p50_upper_bound_us": 2500,
+          "p95_upper_bound_us": 5000
+        },
+        "redis_rate_limit": {
+          "samples": 0,
+          "invalid": 0,
+          "worker_windows": 0,
+          "p50_upper_bound_us": null,
+          "p95_upper_bound_us": null
+        }
+      },
+      "measurement_resource_intervals": 73,
+      "avg_cpu_percent_by_role": {
+        "worker": 268.3,
+        "redis": 0.19,
+        "client_worker": 176.99
+      }
+    },
+    {
+      "run": "02-O2-redis_off",
+      "optimization": "O2",
+      "redis_rate_limit_enabled": false,
+      "qps": 57661.722,
+      "latency_ms": {
+        "sample_count": 20000,
+        "mean": 3.353,
+        "p50": 3.177,
+        "p95": 6.312,
+        "p99": 8.451,
+        "max": 19.322
+      },
+      "successful": 2000000,
+      "failed": 0,
+      "client_start_skew_ms": 24.35149199936859,
+      "worker_connections": {
+        "32157": 51,
+        "32156": 49,
+        "32155": 51,
+        "32158": 49
+      },
+      "observed_timing_windows": {
+        "queue_wait": {
+          "samples": 998786,
+          "invalid": 0,
+          "worker_windows": 68,
+          "p50_upper_bound_us": 50,
+          "p95_upper_bound_us": 250
+        },
+        "processing": {
+          "samples": 998786,
+          "invalid": 0,
+          "worker_windows": 68,
+          "p50_upper_bound_us": 1000,
+          "p95_upper_bound_us": 5000
+        },
+        "redis_rate_limit": {
+          "samples": 0,
+          "invalid": 0,
+          "worker_windows": 0,
+          "p50_upper_bound_us": null,
+          "p95_upper_bound_us": null
+        }
+      },
+      "measurement_resource_intervals": 68,
+      "avg_cpu_percent_by_role": {
+        "worker": 267.11,
+        "redis": 0.15,
+        "client_worker": 185.58
+      }
+    },
+    {
+      "run": "03-O0-redis_on",
+      "optimization": "O0",
+      "redis_rate_limit_enabled": true,
+      "qps": 34467.69,
+      "latency_ms": {
+        "sample_count": 20000,
+        "mean": 5.673,
+        "p50": 5.477,
+        "p95": 10.105,
+        "p99": 12.803,
+        "max": 23.164
+      },
+      "successful": 2000000,
+      "failed": 0,
+      "client_start_skew_ms": 17.157756999949925,
+      "worker_connections": {
+        "32949": 51,
+        "32947": 51,
+        "32950": 49,
+        "32948": 49
+      },
+      "observed_timing_windows": {
+        "queue_wait": {
+          "samples": 978524,
+          "invalid": 0,
+          "worker_windows": 112,
+          "p50_upper_bound_us": 100,
+          "p95_upper_bound_us": 500
+        },
+        "processing": {
+          "samples": 978524,
+          "invalid": 0,
+          "worker_windows": 112,
+          "p50_upper_bound_us": 5000,
+          "p95_upper_bound_us": 10000
+        },
+        "redis_rate_limit": {
+          "samples": 978548,
+          "invalid": 0,
+          "worker_windows": 112,
+          "p50_upper_bound_us": 500,
+          "p95_upper_bound_us": 2500
+        }
+      },
+      "measurement_resource_intervals": 114,
+      "avg_cpu_percent_by_role": {
+        "worker": 307.08,
+        "redis": 66.81,
+        "client_worker": 120.26
+      }
+    },
+    {
+      "run": "04-O2-redis_on",
+      "optimization": "O2",
+      "redis_rate_limit_enabled": true,
+      "qps": 37588.454,
+      "latency_ms": {
+        "sample_count": 20000,
+        "mean": 5.231,
+        "p50": 5.031,
+        "p95": 9.315,
+        "p99": 11.792,
+        "max": 69.519
+      },
+      "successful": 2000000,
+      "failed": 0,
+      "client_start_skew_ms": 25.384487999872363,
+      "worker_connections": {
+        "33756": 51,
+        "33759": 49,
+        "33757": 51,
+        "33758": 49
+      },
+      "observed_timing_windows": {
+        "queue_wait": {
+          "samples": 969521,
+          "invalid": 0,
+          "worker_windows": 104,
+          "p50_upper_bound_us": 100,
+          "p95_upper_bound_us": 500
+        },
+        "processing": {
+          "samples": 969521,
+          "invalid": 0,
+          "worker_windows": 104,
+          "p50_upper_bound_us": 2500,
+          "p95_upper_bound_us": 10000
+        },
+        "redis_rate_limit": {
+          "samples": 969470,
+          "invalid": 0,
+          "worker_windows": 104,
+          "p50_upper_bound_us": 500,
+          "p95_upper_bound_us": 2500
+        }
+      },
+      "measurement_resource_intervals": 105,
+      "avg_cpu_percent_by_role": {
+        "worker": 300.74,
+        "redis": 69.81,
+        "client_worker": 130.02
+      }
+    },
+    {
+      "run": "05-O2-redis_on",
+      "optimization": "O2",
+      "redis_rate_limit_enabled": true,
+      "qps": 36909.057,
+      "latency_ms": {
+        "sample_count": 20000,
+        "mean": 5.293,
+        "p50": 5.095,
+        "p95": 9.407,
+        "p99": 11.94,
+        "max": 21.177
+      },
+      "successful": 2000000,
+      "failed": 0,
+      "client_start_skew_ms": 19.199273000594985,
+      "worker_connections": {
+        "34572": 51,
+        "34571": 49,
+        "34570": 51,
+        "34569": 49
+      },
+      "observed_timing_windows": {
+        "queue_wait": {
+          "samples": 971048,
+          "invalid": 0,
+          "worker_windows": 104,
+          "p50_upper_bound_us": 100,
+          "p95_upper_bound_us": 500
+        },
+        "processing": {
+          "samples": 971048,
+          "invalid": 0,
+          "worker_windows": 104,
+          "p50_upper_bound_us": 2500,
+          "p95_upper_bound_us": 10000
+        },
+        "redis_rate_limit": {
+          "samples": 970865,
+          "invalid": 0,
+          "worker_windows": 104,
+          "p50_upper_bound_us": 500,
+          "p95_upper_bound_us": 2500
+        }
+      },
+      "measurement_resource_intervals": 107,
+      "avg_cpu_percent_by_role": {
+        "worker": 302.74,
+        "redis": 71.12,
+        "client_worker": 128.46
+      }
+    },
+    {
+      "run": "06-O0-redis_on",
+      "optimization": "O0",
+      "redis_rate_limit_enabled": true,
+      "qps": 33500.234,
+      "latency_ms": {
+        "sample_count": 20000,
+        "mean": 5.864,
+        "p50": 5.601,
+        "p95": 10.441,
+        "p99": 13.254,
+        "max": 71.722
+      },
+      "successful": 2000000,
+      "failed": 0,
+      "client_start_skew_ms": 19.67198100010137,
+      "worker_connections": {
+        "35368": 51,
+        "35369": 49,
+        "35371": 51,
+        "35370": 49
+      },
+      "observed_timing_windows": {
+        "queue_wait": {
+          "samples": 981169,
+          "invalid": 0,
+          "worker_windows": 116,
+          "p50_upper_bound_us": 100,
+          "p95_upper_bound_us": 500
+        },
+        "processing": {
+          "samples": 981169,
+          "invalid": 0,
+          "worker_windows": 116,
+          "p50_upper_bound_us": 5000,
+          "p95_upper_bound_us": 10000
+        },
+        "redis_rate_limit": {
+          "samples": 980939,
+          "invalid": 0,
+          "worker_windows": 116,
+          "p50_upper_bound_us": 500,
+          "p95_upper_bound_us": 2500
+        }
+      },
+      "measurement_resource_intervals": 118,
+      "avg_cpu_percent_by_role": {
+        "worker": 305.01,
+        "redis": 65.89,
+        "client_worker": 118.72
+      }
+    },
+    {
+      "run": "07-O2-redis_off",
+      "optimization": "O2",
+      "redis_rate_limit_enabled": false,
+      "qps": 57526.162,
+      "latency_ms": {
+        "sample_count": 20000,
+        "mean": 3.361,
+        "p50": 3.173,
+        "p95": 6.375,
+        "p99": 8.299,
+        "max": 12.637
+      },
+      "successful": 2000000,
+      "failed": 0,
+      "client_start_skew_ms": 25.087863999942783,
+      "worker_connections": {
+        "36659": 51,
+        "36662": 49,
+        "36661": 50,
+        "36660": 50
+      },
+      "observed_timing_windows": {
+        "queue_wait": {
+          "samples": 1008059,
+          "invalid": 0,
+          "worker_windows": 68,
+          "p50_upper_bound_us": 50,
+          "p95_upper_bound_us": 250
+        },
+        "processing": {
+          "samples": 1008059,
+          "invalid": 0,
+          "worker_windows": 68,
+          "p50_upper_bound_us": 1000,
+          "p95_upper_bound_us": 5000
+        },
+        "redis_rate_limit": {
+          "samples": 0,
+          "invalid": 0,
+          "worker_windows": 0,
+          "p50_upper_bound_us": null,
+          "p95_upper_bound_us": null
+        }
+      },
+      "measurement_resource_intervals": 68,
+      "avg_cpu_percent_by_role": {
+        "worker": 266.72,
+        "redis": 0.2,
+        "client_worker": 187.78
+      }
+    },
+    {
+      "run": "08-O0-redis_off",
+      "optimization": "O0",
+      "redis_rate_limit_enabled": false,
+      "qps": 53112.566,
+      "latency_ms": {
+        "sample_count": 20000,
+        "mean": 3.66,
+        "p50": 3.479,
+        "p95": 6.877,
+        "p99": 9.147,
+        "max": 15.142
+      },
+      "successful": 2000000,
+      "failed": 0,
+      "client_start_skew_ms": 20.99254800032213,
+      "worker_connections": {
+        "37449": 51,
+        "37452": 51,
+        "37450": 49,
+        "37451": 49
+      },
+      "observed_timing_windows": {
+        "queue_wait": {
+          "samples": 1009094,
+          "invalid": 0,
+          "worker_windows": 76,
+          "p50_upper_bound_us": 50,
+          "p95_upper_bound_us": 250
+        },
+        "processing": {
+          "samples": 1009094,
+          "invalid": 0,
+          "worker_windows": 76,
+          "p50_upper_bound_us": 2500,
+          "p95_upper_bound_us": 5000
+        },
+        "redis_rate_limit": {
+          "samples": 0,
+          "invalid": 0,
+          "worker_windows": 0,
+          "p50_upper_bound_us": null,
+          "p95_upper_bound_us": null
+        }
+      },
+      "measurement_resource_intervals": 74,
+      "avg_cpu_percent_by_role": {
+        "worker": 269.4,
+        "redis": 0.19,
+        "client_worker": 175.24
+      }
+    },
+    {
+      "run": "09-O0-redis_off",
+      "optimization": "O0",
+      "redis_rate_limit_enabled": false,
+      "qps": 52302.883,
+      "latency_ms": {
+        "sample_count": 20000,
+        "mean": 3.713,
+        "p50": 3.516,
+        "p95": 6.957,
+        "p99": 9.223,
+        "max": 14.822
+      },
+      "successful": 2000000,
+      "failed": 0,
+      "client_start_skew_ms": 23.379343999295088,
+      "worker_connections": {
+        "38256": 51,
+        "38255": 49,
+        "38254": 51,
+        "38253": 49
+      },
+      "observed_timing_windows": {
+        "queue_wait": {
+          "samples": 1001400,
+          "invalid": 0,
+          "worker_windows": 76,
+          "p50_upper_bound_us": 100,
+          "p95_upper_bound_us": 250
+        },
+        "processing": {
+          "samples": 1001400,
+          "invalid": 0,
+          "worker_windows": 76,
+          "p50_upper_bound_us": 2500,
+          "p95_upper_bound_us": 5000
+        },
+        "redis_rate_limit": {
+          "samples": 0,
+          "invalid": 0,
+          "worker_windows": 0,
+          "p50_upper_bound_us": null,
+          "p95_upper_bound_us": null
+        }
+      },
+      "measurement_resource_intervals": 75,
+      "avg_cpu_percent_by_role": {
+        "worker": 271.66,
+        "redis": 0.19,
+        "client_worker": 174.86
+      }
+    },
+    {
+      "run": "10-O2-redis_off",
+      "optimization": "O2",
+      "redis_rate_limit_enabled": false,
+      "qps": 57713.761,
+      "latency_ms": {
+        "sample_count": 20000,
+        "mean": 3.34,
+        "p50": 3.181,
+        "p95": 6.298,
+        "p99": 8.161,
+        "max": 17.475
+      },
+      "successful": 2000000,
+      "failed": 0,
+      "client_start_skew_ms": 23.186557000371977,
+      "worker_connections": {
+        "39045": 51,
+        "39044": 49,
+        "39046": 51,
+        "39047": 49
+      },
+      "observed_timing_windows": {
+        "queue_wait": {
+          "samples": 989345,
+          "invalid": 0,
+          "worker_windows": 68,
+          "p50_upper_bound_us": 50,
+          "p95_upper_bound_us": 250
+        },
+        "processing": {
+          "samples": 989345,
+          "invalid": 0,
+          "worker_windows": 68,
+          "p50_upper_bound_us": 1000,
+          "p95_upper_bound_us": 5000
+        },
+        "redis_rate_limit": {
+          "samples": 0,
+          "invalid": 0,
+          "worker_windows": 0,
+          "p50_upper_bound_us": null,
+          "p95_upper_bound_us": null
+        }
+      },
+      "measurement_resource_intervals": 68,
+      "avg_cpu_percent_by_role": {
+        "worker": 268.19,
+        "redis": 0.18,
+        "client_worker": 187.02
+      }
+    },
+    {
+      "run": "11-O0-redis_on",
+      "optimization": "O0",
+      "redis_rate_limit_enabled": true,
+      "qps": 34227.526,
+      "latency_ms": {
+        "sample_count": 20000,
+        "mean": 5.714,
+        "p50": 5.527,
+        "p95": 10.159,
+        "p99": 12.53,
+        "max": 22.155
+      },
+      "successful": 2000000,
+      "failed": 0,
+      "client_start_skew_ms": 20.30603399998654,
+      "worker_connections": {
+        "39859": 51,
+        "39858": 51,
+        "39860": 49,
+        "39857": 49
+      },
+      "observed_timing_windows": {
+        "queue_wait": {
+          "samples": 974268,
+          "invalid": 0,
+          "worker_windows": 112,
+          "p50_upper_bound_us": 100,
+          "p95_upper_bound_us": 500
+        },
+        "processing": {
+          "samples": 974268,
+          "invalid": 0,
+          "worker_windows": 112,
+          "p50_upper_bound_us": 5000,
+          "p95_upper_bound_us": 10000
+        },
+        "redis_rate_limit": {
+          "samples": 974252,
+          "invalid": 0,
+          "worker_windows": 112,
+          "p50_upper_bound_us": 500,
+          "p95_upper_bound_us": 2500
+        }
+      },
+      "measurement_resource_intervals": 115,
+      "avg_cpu_percent_by_role": {
+        "worker": 306.0,
+        "redis": 66.63,
+        "client_worker": 120.26
+      }
+    },
+    {
+      "run": "12-O2-redis_on",
+      "optimization": "O2",
+      "redis_rate_limit_enabled": true,
+      "qps": 36826.281,
+      "latency_ms": {
+        "sample_count": 20000,
+        "mean": 5.291,
+        "p50": 5.11,
+        "p95": 9.345,
+        "p99": 11.761,
+        "max": 24.077
+      },
+      "successful": 2000000,
+      "failed": 0,
+      "client_start_skew_ms": 17.873477000648563,
+      "worker_connections": {
+        "40658": 51,
+        "40659": 49,
+        "40657": 51,
+        "40656": 49
+      },
+      "observed_timing_windows": {
+        "queue_wait": {
+          "samples": 971760,
+          "invalid": 0,
+          "worker_windows": 104,
+          "p50_upper_bound_us": 100,
+          "p95_upper_bound_us": 500
+        },
+        "processing": {
+          "samples": 971760,
+          "invalid": 0,
+          "worker_windows": 104,
+          "p50_upper_bound_us": 2500,
+          "p95_upper_bound_us": 10000
+        },
+        "redis_rate_limit": {
+          "samples": 971801,
+          "invalid": 0,
+          "worker_windows": 104,
+          "p50_upper_bound_us": 500,
+          "p95_upper_bound_us": 2500
+        }
+      },
+      "measurement_resource_intervals": 107,
+      "avg_cpu_percent_by_role": {
+        "worker": 303.97,
+        "redis": 71.41,
+        "client_worker": 128.98
+      }
+    }
+  ],
+  "cleanup_audit": {
+    "owned_identities_checked": 76,
+    "owned_ports_checked": [
+      6379,
+      48869,
+      6379,
+      59709,
+      34717,
+      47579,
+      18080,
+      39493,
+      18080,
+      50915,
+      43711,
+      41957,
+      33431,
+      53063,
+      18080,
+      45517,
+      45447,
+      35069,
+      40131,
+      45591,
+      18080,
+      55487,
+      18080,
+      53083,
+      46219,
+      54461,
+      18080,
+      59485
+    ],
+    "owned_processes_exited": true,
+    "ports_released": true,
+    "private_database_directory_removed": true,
+    "private_tcp_configs_removed": true,
+    "original_mysql_pid": 2310,
+    "original_mysql_start_ticks": 1082,
+    "original_mysql_3306_listening": true
+  },
+  "excluded_aborted_batch": {
+    "directory": "artifacts/monitor-overhead-optimization_comparison_formal-87jje_sw",
+    "completed_rounds_excluded": 4,
+    "incomplete_rounds_excluded": 1,
+    "reason": "Preflight binary hash assertion failed but shell continued; SIGINT and cleanup; no values included in formal statistics.",
+    "cleanup_audit": {
+      "owned_identities_checked": 32,
+      "owned_ports_checked": [
+        6379,
+        56889,
+        37493,
+        49919,
+        40903,
+        49747,
+        56567,
+        60711,
+        49055,
+        44033,
+        43001,
+        47719
+      ],
+      "owned_processes_exited": true,
+      "ports_released": true,
+      "private_database_directory_removed": true,
+      "private_tcp_configs_removed": true,
+      "original_mysql_pid": 2310,
+      "original_mysql_start_ticks": 1082,
+      "original_mysql_3306_listening": true
+    }
+  },
+  "checks": {
+    "final_focused_and_document_tests": 23,
+    "o2_protocol_error_and_restart": true,
+    "o2_redis_normal_delayed_exception_disabled": true,
+    "o2_shutdown_cases": [
+      "term",
+      "quit",
+      "int",
+      "worker-crash"
+    ],
+    "four_condition_smoke_measured_requests": 80000,
+    "four_condition_smoke_warmup_requests": 40000,
+    "default_build_remains_O0": true,
+    "binaries_unchanged_during_formal_and_resume": true
+  },
+  "limits": [
+    "Private dependencies restarted after round 6 following a round-7 bind failure; fixed sequence continued without repeating completed rounds.",
+    "Earlier Redis lifecycle log was overwritten by the initial resume implementation; per-round workload, HTTP, resources, contexts and service identities preserved. Current resume log archived separately; runner fixed.",
+    "Timing uses unique histogram windows wholly inside measurement, not full-request coverage; bucket quantiles cannot be added/subtracted.",
+    "Same-host Ping with 4 server CPUs, 200 retained connections; not capacity ceiling, production deployment or broad business validation.",
+    "Other performance work remains backlog; no thread, lock, allocation or Redis algorithm changes."
+  ]
+}

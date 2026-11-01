@@ -25,6 +25,8 @@
 
 2026-10-31已交付[主动TCP Ping探测](docs/TCP_ACTIVE_PROBE.md)。2026-11-01新增[请求计数](docs/T7_REQUEST_COUNTERS.md)和[排队/线程处理耗时](docs/T7_REQUEST_TIMINGS.md)：1200次并发Ping对应两段各1200份有效计时；受控线程池工况可分别呈现排队积压和处理变慢。**当前只做开发交付收尾**，见[收尾边界](docs/CURRENT_STATUS.md#开发收尾与停止条件)。2026-11-01当前构建完成[Redis限流开关对照](docs/REDIS_RATE_LIMIT_COMPARISON.md)：完整监控下，开启Redis限流的QPS中位数为38,886.890，关闭为60,077.624；1200万测量请求零失败。新增插桩本身的额外开销未隔离测量。
 
+已补充[O2构建与四条件对照](docs/OPTIMIZATION_BUILD_COMPARISON.md)：本批Redis关闭时O0/O2的QPS中位数为53,112.566/57,661.722（+8.57%），开启时为34,227.526/36,909.057（+7.83%）。默认O0与可选O2独立构建，2400万正式请求零失败；分段执行及证据限制见报告。两个性能方向已登记，本批仅完成O2，不自动扩展其他优化。
+
 ## 已确认的边界
 
 开发或 Code Review 中发现的问题，应简要记录现象、原因、修复方式及验证结果；未解决的注明状态。统一维护在 [开发问题与修复记录](docs/DEVELOPMENT_ISSUES.md)。
@@ -81,12 +83,13 @@ cd epoll-observability
 
 ```bash
 make -C server
+make -C server OPTIMIZE=2  # 可选：生成独立nginx-o2，保留调试符号
 # 配置完成且 MySQL、Redis 可用后，从配置文件所在目录启动：
 cd server
 ./nginx
 ```
 
-`nginx.conf` 按当前工作目录加载。现有用户认证仍有明文密码和注册响应回传密码的问题；本阶段仅用于隔离开发环境，公开部署前另行修复。
+优化构建从同一配置目录运行`./nginx-o2`。`nginx.conf` 按当前工作目录加载。现有用户认证仍有明文密码和注册响应回传密码的问题；本阶段仅用于隔离开发环境，公开部署前另行修复。
 
 项目远端为 [jack1415926/EpollServer-Observability-AI-Diagnostics](https://github.com/jack1415926/EpollServer-Observability-AI-Diagnostics)。原参考克隆的 `origin` 仍指向原仓库，后续成果在当前根仓库维护。克隆新项目即可取得当前阶段所需源码；参考仓库不是构建依赖；阶段 5 按固定 KBrag-V6 的检索和 Agent 方法建立独立诊断模块，未导入其产品问答业务。
 

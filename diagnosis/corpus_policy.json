@@ -1,5 +1,5 @@
 {
-  "version": "redis-rate-limit-comparison-20261101",
+  "version": "optimization-build-comparison-20261101",
   "reviewed_on": "2026-11-01",
   "sources": {
     "README.md": {
@@ -10,7 +10,7 @@
         "project"
       ],
       "source_quality": "project_maintained_contract",
-      "reviewed_sha256": "032da25754604a540c2a2207f3a003059225740d3de2d5969eaa2e2d48e87ff4",
+      "reviewed_sha256": "c0979333da3e1c885897aa30b2d67698ff86d889c66219e8c0ac209d1e83e3c4",
       "sections": {
         "从哪里开始": {
           "layer": "planning_progress",
@@ -30,7 +30,7 @@
         "project"
       ],
       "source_quality": "project_progress_or_proposal",
-      "reviewed_sha256": "1f9c86310aabe27b7ca43beafa53fb3eba6f5327184e7c939c86da81615775ef",
+      "reviewed_sha256": "b59d38d0e1f2245b0dd6cc9ff87fd033fd7ea5369aa4ca4148d6e2ac300b05c5",
       "sections": {
         "阶段 5 确认范围（2026-10-25）": {
           "layer": "current_contract",
@@ -138,7 +138,7 @@
         "project"
       ],
       "source_quality": "project_case_record",
-      "reviewed_sha256": "319dfaeea2ebdb588637a2d5da953bbe9b159d331983a6426bacfe801f3e6dd4",
+      "reviewed_sha256": "b24e9bf7be459bc7c369e5a95348048008abaca777bdbffc6fdc9469e2d3546c",
       "sections": {
         "2026-10-26：诊断格式契约与Recall审计": {
           "layer": "historical_case",
@@ -212,6 +212,16 @@
           "published_on": "2026-11-01"
         },
         "2026-11-01：Redis限流调用计时与可选阶段兼容": {
+          "layer": "planning_progress",
+          "source_quality": "project_progress_or_proposal",
+          "published_on": "2026-11-01"
+        },
+        "2026-11-01：O2构建隔离与对象目录兼容": {
+          "layer": "planning_progress",
+          "source_quality": "project_progress_or_proposal",
+          "published_on": "2026-11-01"
+        },
+        "2026-11-01：O2对照第7轮端口冲突与续跑证据": {
           "layer": "planning_progress",
           "source_quality": "project_progress_or_proposal",
           "published_on": "2026-11-01"
