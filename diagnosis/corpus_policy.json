@@ -1,5 +1,5 @@
 {
-  "version": "send-empty-queue-20261101",
+  "version": "send-conclusion-sync-20261101",
   "reviewed_on": "2026-11-01",
   "sources": {
     "README.md": {
@@ -10,7 +10,7 @@
         "project"
       ],
       "source_quality": "project_maintained_contract",
-      "reviewed_sha256": "d8e7f6ee4d052a0a898df5ceeab80f7754a942587fe46abc7c87089f60af8046",
+      "reviewed_sha256": "4e4570dd48ee72609b0dc8d7fa71f8336c8c07c0a40982924e5aa6e6040f74b5",
       "sections": {
         "从哪里开始": {
           "layer": "planning_progress",
@@ -30,7 +30,7 @@
         "project"
       ],
       "source_quality": "project_progress_or_proposal",
-      "reviewed_sha256": "4a0059463d962cf382f39dbaeb3119bca1e8a6e77ee30b86d69e4b43e61d0b3a",
+      "reviewed_sha256": "a0ba542dce1ad7ddd6e42eba19653ddee35b4a9f345f9f2ea88b5404c384665c",
       "sections": {
         "阶段 5 确认范围（2026-10-25）": {
           "layer": "current_contract",
@@ -138,7 +138,7 @@
         "project"
       ],
       "source_quality": "project_case_record",
-      "reviewed_sha256": "991b6a6a6d22fdf4fa9f132cfc10b4e589f1ba26f4cded76a3bf6fa7923eed14",
+      "reviewed_sha256": "1bbd2dd942ab9386c826cf1ff9d4cf7940384aa1a1c54c3f1e9f475ade4e0888",
       "sections": {
         "2026-10-26：诊断格式契约与Recall审计": {
           "layer": "historical_case",
