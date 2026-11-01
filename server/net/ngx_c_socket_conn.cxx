@@ -36,8 +36,10 @@ ngx_connection_s::~ngx_connection_s()//析构函数
 //分配出去一个连接的时候初始化一些内容,原来内容放在 ngx_get_connection()里，现在放在这里
 void ngx_connection_s::GetOneToUse()
 {
+    std::lock_guard<std::recursive_mutex> lock(ioMutex);
     ++iCurrsequence;
 
+    epollToken = 0;
     fd  = -1;                                         //开始先给-1
     curStat = _PKG_HD_INIT;                           //收包状态处于 初始状态，准备接收数据包头【状态机】
     precvbuf = dataHeadInfo;                          //收包我要先收到这里来，因为我要先收包头，所以收数据的buff直接就是dataHeadInfo
@@ -57,6 +59,7 @@ void ngx_connection_s::GetOneToUse()
 //回收回来一个连接的时候做一些事
 void ngx_connection_s::PutOneToFree()
 {
+    std::lock_guard<std::recursive_mutex> lock(ioMutex);
     ++iCurrsequence;   
     if(precvMemPointer != NULL)//我们曾经给这个连接分配过接收数据的内存，则要释放内存
     {        
@@ -111,35 +114,34 @@ void CSocekt::clearconnection()
 //从连接池中获取一个空闲连接【当一个客户端连接TCP进入，我希望把这个连接和我的 连接池中的 一个连接【对象】绑到一起，后续 我可以通过这个连接，把这个对象拿到，因为对象里边可以记录各种信息】
 lpngx_connection_t CSocekt::ngx_get_connection(int isock)
 {
-    //因为可能有其他线程要访问m_freeconnectionList，m_connectionList【比如可能有专门的释放线程要释放/或者主线程要释放】之类的，所以应该临界一下
-    CLock lock(&m_connectionMutex);  
-
-    if(!m_freeconnectionList.empty())
+    lpngx_connection_t conn;
     {
-        //有空闲的，自然是从空闲的中摘取
-        lpngx_connection_t p_Conn = m_freeconnectionList.front(); //返回第一个元素但不检查元素存在与否
-        m_freeconnectionList.pop_front();                         //移除第一个元素但不返回	
-        p_Conn->GetOneToUse();
-        --m_free_connection_n; 
-        p_Conn->fd = isock;
-        return p_Conn;
+        CLock poolLock(&m_connectionMutex);
+        if (!m_freeconnectionList.empty())
+        {
+            conn = m_freeconnectionList.front();
+            m_freeconnectionList.pop_front();
+            --m_free_connection_n;
+        }
+        else
+        {
+            CMemory *memory = CMemory::GetInstance();
+            conn = new(memory->AllocMemory(sizeof(ngx_connection_t), true)) ngx_connection_t();
+            m_connectionList.push_back(conn);
+            ++m_total_connection_n;
+        }
     }
-
-    //走到这里，表示没空闲的连接了，那就考虑重新创建一个连接
-    CMemory *p_memory = CMemory::GetInstance();
-    lpngx_connection_t p_Conn = (lpngx_connection_t)p_memory->AllocMemory(sizeof(ngx_connection_t),true);
-    p_Conn = new(p_Conn) ngx_connection_t();
-    p_Conn->GetOneToUse();
-    m_connectionList.push_back(p_Conn); //入到总表中来，但不能入到空闲表中来，因为凡是调这个函数的，肯定是要用这个连接的
-    ++m_total_connection_n;             
-    p_Conn->fd = isock;
-    return p_Conn;
-
+    // Remove from the pool before locking it: recycle publishes under connection -> pool.
+    std::lock_guard<std::recursive_mutex> ioLock(conn->ioMutex);
+    conn->GetOneToUse();
+    conn->fd = isock;
+    return conn;
 }
 
 //归还参数pConn所代表的连接到到连接池中，注意参数类型是lpngx_connection_t
 void CSocekt::ngx_free_connection(lpngx_connection_t pConn) 
 {
+    std::lock_guard<std::recursive_mutex> ioLock(pConn->ioMutex);
     //因为有线程可能要动连接池中连接，所以在合理互斥也是必要的
     CLock lock(&m_connectionMutex);  
 
@@ -205,28 +207,38 @@ void* CSocekt::ServerRecyConnectionThread(void* threadData)
             socket->PruneIpBlacklist(now);
             lastBlacklistCleanup = now;
         }
-        std::lock_guard<std::recursive_mutex> ioLock(socket->m_ioMutex);
-        CLock lock(&socket->m_recyconnqueueMutex);
-        auto pos = socket->m_recyconnectionList.begin();
-        while (pos != socket->m_recyconnectionList.end())
+        std::list<lpngx_connection_t> pending;
+        {
+            CLock queueLock(&socket->m_recyconnqueueMutex);
+            pending.splice(pending.end(), socket->m_recyconnectionList);
+        }
+        auto pos = pending.begin();
+        while (pos != pending.end())
         {
             auto conn = *pos;
+            std::lock_guard<std::recursive_mutex> ioLock(conn->ioMutex);
             if (conn->activeJobs != 0 ||
                 conn->inRecyTime + socket->m_RecyConnectionWaitTime > now)
             {
                 ++pos;
                 continue;
             }
-            pos = socket->m_recyconnectionList.erase(pos);
+            pos = pending.erase(pos);
             --socket->m_totol_recyconnection_n;
             socket->ngx_free_connection(conn);
+        }
+        {
+            CLock queueLock(&socket->m_recyconnqueueMutex);
+            socket->m_recyconnectionList.splice(socket->m_recyconnectionList.begin(), pending);
         }
     }
     return nullptr;
 }
 
 void CSocekt::ngx_close_connection(lpngx_connection_t pConn)
-{    
+{
+    std::lock_guard<std::recursive_mutex> ioLock(pConn->ioMutex);
+    ForgetEpollConnection(pConn);
     if (pConn->fd != -1) close(pConn->fd);
     pConn->fd = -1;
     ngx_free_connection(pConn);

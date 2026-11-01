@@ -46,6 +46,9 @@ struct ngx_connection_s
 
 
 	int                       fd;                            //套接字句柄socket
+	// Independent of logicPorcMutex: protects fd, buffers, events and close/reuse.
+	std::recursive_mutex      ioMutex;
+	uint64_t                  epollToken = 0; // unique registration, never derived from a reused pointer
 	lpngx_listening_t         listening;                     //如果这个链接被分配给了一个监听套接字，那么这个里边就指向监听套接字对应的那个lpngx_listening_t的内存首地址		
 
 	//------------------------------------	
@@ -162,6 +165,7 @@ private:
 	void ngx_read_request_handler(lpngx_connection_t pConn);              //设置数据来时的读处理函数
 	void ngx_write_request_handler(lpngx_connection_t pConn);             //设置数据发送时的写处理函数
 	void ngx_close_connection(lpngx_connection_t pConn);                  //通用连接关闭函数，资源用这个函数释放【因为这里涉及到好几个要释放的资源，所以写成函数】
+	void ForgetEpollConnection(lpngx_connection_t conn); // caller holds the connection I/O lock
 
 	ssize_t recvproc(lpngx_connection_t pConn,char *buff,ssize_t buflen); //接收从客户端来的数据专用函数
 	void ngx_wait_request_handler_proc_p1(lpngx_connection_t pConn,bool &isflood); 
@@ -200,10 +204,9 @@ private:
 	
 	
 protected:
-	// ponytail: serialize short network-state operations per Worker; shard only if measured.
-	// Lock order: m_ioMutex -> queue/pool/timer mutexes. Never hold it during DB/Redis calls.
-	std::recursive_mutex m_ioMutex;
-	bool m_draining = false;
+	// Connection I/O -> shared queue/pool/timer locks. Never acquire a connection
+	// while holding a shared lock, or hold its I/O lock during DB/Redis/business work.
+	std::atomic<bool> m_draining{false};
 	//一些和网络通讯有关的成员变量
 	size_t                         m_iLenPkgHeader;                       //sizeof(COMM_PKG_HEADER);		
 	size_t                         m_iLenMsgHeader;                       //sizeof(STRUC_MSG_HEADER);
@@ -249,6 +252,9 @@ private:
 	
 	std::vector<lpngx_listening_t> m_ListenSocketList;                    //监听套接字队列
 	struct epoll_event             m_events[NGX_MAX_EVENTS];              //用于在epoll_wait()中承载返回的所发生的事件
+	std::mutex                    m_epollMutex;
+	std::unordered_map<uint64_t, lpngx_connection_t> m_epollConnections;
+	uint64_t                      m_nextEpollToken = 0;
 
 	//消息队列
 	std::list<char *>              m_MsgSendQueue;                        //发送数据消息队列
@@ -274,7 +280,7 @@ private:
 
 	//统计用途
 	time_t                         m_lastprintTime;                       //上次打印统计信息的时间(10秒钟打印一次)
-	int                            m_iDiscardSendPkgCount;                //丢弃的发送数据包数量
+	std::atomic<int>               m_iDiscardSendPkgCount;                //丢弃的发送数据包数量
 	
 };
 

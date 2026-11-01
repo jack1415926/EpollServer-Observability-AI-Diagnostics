@@ -220,7 +220,7 @@ void CLogicSocket::threadRecvProcFunc(char *pMsgBuf)
 
     struct sockaddr peer;
     {
-        std::lock_guard<std::recursive_mutex> lock(m_ioMutex);
+        std::lock_guard<std::recursive_mutex> lock(p_Conn->ioMutex);
         if (p_Conn->fd == -1 || p_Conn->iCurrsequence != pMsgHeader->iCurrsequence)
             return;
         ++p_Conn->activeJobs;
@@ -301,7 +301,7 @@ void CLogicSocket::threadRecvProcFunc(char *pMsgBuf)
 //心跳包检测时间到，该去检测心跳包是否超时的事宜，本函数是子类函数，实现具体的判断动作
 void CLogicSocket::procPingTimeOutChecking(LPSTRUC_MSG_HEADER tmpmsg,time_t cur_time)
 {
-    std::lock_guard<std::recursive_mutex> lock(m_ioMutex);
+    std::lock_guard<std::recursive_mutex> lock(tmpmsg->pConn->ioMutex);
     if (m_draining) {
         CMemory::GetInstance()->FreeMemory(tmpmsg);
         return;

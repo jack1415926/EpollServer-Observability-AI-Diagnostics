@@ -98,10 +98,10 @@ void CSocekt::ngx_event_accept(lpngx_connection_t oldc)
             return ;
         }
         //如果某些恶意用户连上来发了1条数据就断，不断连接，会导致频繁调用ngx_get_connection()使用我们短时间内产生大量连接，危及本服务器安全
-        if(m_connectionList.size() > (m_worker_connections * 5))
+        if(m_total_connection_n > (m_worker_connections * 5))
         {
             //比如你允许同时最大2048个连接，但连接池却有了 2048*5这么大的容量，这肯定是表示短时间内 产生大量连接/断开，因为我们的延迟回收机制，这里连接还在垃圾池里没有被回收
-            if(m_freeconnectionList.size() < m_worker_connections)
+            if(m_free_connection_n < m_worker_connections)
             {
                 //整个连接池这么大了，而空闲连接却这么少了，所以我认为是  短时间内 产生大量连接，发一个包后就断开，我们不可能让这种情况持续发生，所以必须断开新入用户的连接
                 //一直到m_freeconnectionList变得足够大【连接池中连接被回收的足够多】
@@ -122,6 +122,8 @@ void CSocekt::ngx_event_accept(lpngx_connection_t oldc)
             return;
         }
         //...........将来这里会判断是否连接超过最大允许连接数，现在，这里可以不处理
+
+        std::lock_guard<std::recursive_mutex> connectionLock(newc->ioMutex);
 
         //成功的拿到了连接池中的一个连接
         memcpy(&newc->s_sockaddr,&mysockaddr,socklen);  //拷贝客户端地址到连接对象【要转成字符串ip地址参考函数ngx_sock_ntop()】

@@ -1,0 +1,1112 @@
+{
+  "scope": "Per-connection I/O locking, detached batch sender and stable epoll registration tokens",
+  "started_date": "2026-11-01",
+  "completed_date": "2026-11-02",
+  "git_base": "5fd86155d5e2acb9a5b36dc821a131619025e1af",
+  "source_directory": "artifacts/monitor-overhead-implementation_comparison_formal-02z5nqe1",
+  "groups": {
+    "builds": {
+      "baseline": {
+        "redis_off": {
+          "median_qps": 59544.622,
+          "qps_range": [
+            58993.947,
+            60291.168
+          ],
+          "median_sampled_p95_ms": 6.245,
+          "sampled_p95_range_ms": [
+            6.088,
+            6.263
+          ]
+        },
+        "redis_on": {
+          "median_qps": 39066.032,
+          "qps_range": [
+            37828.25,
+            39170.883
+          ],
+          "median_sampled_p95_ms": 8.951,
+          "sampled_p95_range_ms": [
+            8.748,
+            9.336
+          ],
+          "qps_change_vs_off_percent": -34.39200604884183,
+          "p95_change_vs_off_percent": 43.33066453162531
+        }
+      },
+      "candidate": {
+        "redis_off": {
+          "median_qps": 130887.942,
+          "qps_range": [
+            126534.753,
+            131903.054
+          ],
+          "median_sampled_p95_ms": 2.797,
+          "sampled_p95_range_ms": [
+            2.677,
+            2.858
+          ]
+        },
+        "redis_on": {
+          "median_qps": 65155.275,
+          "qps_range": [
+            64934.52,
+            65318.99
+          ],
+          "median_sampled_p95_ms": 5.176,
+          "sampled_p95_range_ms": [
+            5.118,
+            5.178
+          ],
+          "qps_change_vs_off_percent": -50.22056730023306,
+          "p95_change_vs_off_percent": 85.05541651769752
+        }
+      }
+    },
+    "candidate_vs_baseline": {
+      "redis_off": {
+        "qps_change_percent": 119.8148843736047,
+        "sampled_p95_change_percent": -55.21216973578863
+      },
+      "redis_on": {
+        "qps_change_percent": 66.78242366667801,
+        "sampled_p95_change_percent": -42.17405876438387
+      }
+    }
+  },
+  "runs": [
+    {
+      "mode": "full",
+      "optimization": "baseline",
+      "redis_rate_limit_enabled": false,
+      "directory": "01-baseline-redis_off",
+      "duration_sec": 33.172,
+      "attempted": 2000000,
+      "successful": 2000000,
+      "failed": 0,
+      "not_attempted": 0,
+      "success_rate_percent": 100.0,
+      "qps": 60291.168,
+      "latency_ms": {
+        "sample_count": 20000,
+        "mean": 3.198,
+        "p50": 3.012,
+        "p95": 6.088,
+        "p99": 7.935,
+        "max": 22.772
+      },
+      "errors": {},
+      "worker_load": {
+        "23781": {
+          "connections": 51,
+          "attempted": 510000,
+          "successful": 510000,
+          "failed": 0,
+          "warmup_successful": 25500
+        },
+        "23783": {
+          "connections": 51,
+          "attempted": 510000,
+          "successful": 510000,
+          "failed": 0,
+          "warmup_successful": 25500
+        },
+        "23782": {
+          "connections": 49,
+          "attempted": 490000,
+          "successful": 490000,
+          "failed": 0,
+          "warmup_successful": 24500
+        },
+        "23780": {
+          "connections": 49,
+          "attempted": 490000,
+          "successful": 490000,
+          "failed": 0,
+          "warmup_successful": 24500
+        }
+      }
+    },
+    {
+      "mode": "full",
+      "optimization": "candidate",
+      "redis_rate_limit_enabled": false,
+      "directory": "02-candidate-redis_off",
+      "duration_sec": 15.806,
+      "attempted": 2000000,
+      "successful": 2000000,
+      "failed": 0,
+      "not_attempted": 0,
+      "success_rate_percent": 100.0,
+      "qps": 126534.753,
+      "latency_ms": {
+        "sample_count": 20000,
+        "mean": 1.512,
+        "p50": 1.379,
+        "p95": 2.858,
+        "p99": 4.002,
+        "max": 18.459
+      },
+      "errors": {},
+      "worker_load": {
+        "24683": {
+          "connections": 51,
+          "attempted": 510000,
+          "successful": 510000,
+          "failed": 0,
+          "warmup_successful": 25500
+        },
+        "24682": {
+          "connections": 49,
+          "attempted": 490000,
+          "successful": 490000,
+          "failed": 0,
+          "warmup_successful": 24500
+        },
+        "24680": {
+          "connections": 50,
+          "attempted": 500000,
+          "successful": 500000,
+          "failed": 0,
+          "warmup_successful": 25000
+        },
+        "24681": {
+          "connections": 50,
+          "attempted": 500000,
+          "successful": 500000,
+          "failed": 0,
+          "warmup_successful": 25000
+        }
+      }
+    },
+    {
+      "mode": "full",
+      "optimization": "baseline",
+      "redis_rate_limit_enabled": true,
+      "directory": "03-baseline-redis_on",
+      "duration_sec": 52.871,
+      "attempted": 2000000,
+      "successful": 2000000,
+      "failed": 0,
+      "not_attempted": 0,
+      "success_rate_percent": 100.0,
+      "qps": 37828.25,
+      "latency_ms": {
+        "sample_count": 20000,
+        "mean": 5.179,
+        "p50": 4.963,
+        "p95": 9.336,
+        "p99": 11.624,
+        "max": 17.934
+      },
+      "errors": {},
+      "worker_load": {
+        "25468": {
+          "connections": 51,
+          "attempted": 510000,
+          "successful": 510000,
+          "failed": 0,
+          "warmup_successful": 25500
+        },
+        "25469": {
+          "connections": 49,
+          "attempted": 490000,
+          "successful": 490000,
+          "failed": 0,
+          "warmup_successful": 24500
+        },
+        "25470": {
+          "connections": 51,
+          "attempted": 510000,
+          "successful": 510000,
+          "failed": 0,
+          "warmup_successful": 25500
+        },
+        "25467": {
+          "connections": 49,
+          "attempted": 490000,
+          "successful": 490000,
+          "failed": 0,
+          "warmup_successful": 24500
+        }
+      }
+    },
+    {
+      "mode": "full",
+      "optimization": "candidate",
+      "redis_rate_limit_enabled": true,
+      "directory": "04-candidate-redis_on",
+      "duration_sec": 30.8,
+      "attempted": 2000000,
+      "successful": 2000000,
+      "failed": 0,
+      "not_attempted": 0,
+      "success_rate_percent": 100.0,
+      "qps": 64934.52,
+      "latency_ms": {
+        "sample_count": 20000,
+        "mean": 3.01,
+        "p50": 2.855,
+        "p95": 5.176,
+        "p99": 6.753,
+        "max": 54.365
+      },
+      "errors": {},
+      "worker_load": {
+        "26280": {
+          "connections": 51,
+          "attempted": 510000,
+          "successful": 510000,
+          "failed": 0,
+          "warmup_successful": 25500
+        },
+        "26281": {
+          "connections": 51,
+          "attempted": 510000,
+          "successful": 510000,
+          "failed": 0,
+          "warmup_successful": 25500
+        },
+        "26279": {
+          "connections": 49,
+          "attempted": 490000,
+          "successful": 490000,
+          "failed": 0,
+          "warmup_successful": 24500
+        },
+        "26282": {
+          "connections": 49,
+          "attempted": 490000,
+          "successful": 490000,
+          "failed": 0,
+          "warmup_successful": 24500
+        }
+      }
+    },
+    {
+      "mode": "full",
+      "optimization": "candidate",
+      "redis_rate_limit_enabled": true,
+      "directory": "05-candidate-redis_on",
+      "duration_sec": 30.619,
+      "attempted": 2000000,
+      "successful": 2000000,
+      "failed": 0,
+      "not_attempted": 0,
+      "success_rate_percent": 100.0,
+      "qps": 65318.99,
+      "latency_ms": {
+        "sample_count": 20000,
+        "mean": 3.039,
+        "p50": 2.902,
+        "p95": 5.178,
+        "p99": 6.778,
+        "max": 17.915
+      },
+      "errors": {},
+      "worker_load": {
+        "27073": {
+          "connections": 49,
+          "attempted": 490000,
+          "successful": 490000,
+          "failed": 0,
+          "warmup_successful": 24500
+        },
+        "27074": {
+          "connections": 51,
+          "attempted": 510000,
+          "successful": 510000,
+          "failed": 0,
+          "warmup_successful": 25500
+        },
+        "27071": {
+          "connections": 51,
+          "attempted": 510000,
+          "successful": 510000,
+          "failed": 0,
+          "warmup_successful": 25500
+        },
+        "27072": {
+          "connections": 49,
+          "attempted": 490000,
+          "successful": 490000,
+          "failed": 0,
+          "warmup_successful": 24500
+        }
+      }
+    },
+    {
+      "mode": "full",
+      "optimization": "baseline",
+      "redis_rate_limit_enabled": true,
+      "directory": "06-baseline-redis_on",
+      "duration_sec": 51.058,
+      "attempted": 2000000,
+      "successful": 2000000,
+      "failed": 0,
+      "not_attempted": 0,
+      "success_rate_percent": 100.0,
+      "qps": 39170.883,
+      "latency_ms": {
+        "sample_count": 20000,
+        "mean": 5.004,
+        "p50": 4.816,
+        "p95": 8.951,
+        "p99": 11.413,
+        "max": 17.384
+      },
+      "errors": {},
+      "worker_load": {
+        "27869": {
+          "connections": 49,
+          "attempted": 490000,
+          "successful": 490000,
+          "failed": 0,
+          "warmup_successful": 24500
+        },
+        "27867": {
+          "connections": 51,
+          "attempted": 510000,
+          "successful": 510000,
+          "failed": 0,
+          "warmup_successful": 25500
+        },
+        "27868": {
+          "connections": 49,
+          "attempted": 490000,
+          "successful": 490000,
+          "failed": 0,
+          "warmup_successful": 24500
+        },
+        "27866": {
+          "connections": 51,
+          "attempted": 510000,
+          "successful": 510000,
+          "failed": 0,
+          "warmup_successful": 25500
+        }
+      }
+    },
+    {
+      "mode": "full",
+      "optimization": "candidate",
+      "redis_rate_limit_enabled": false,
+      "directory": "07-candidate-redis_off",
+      "duration_sec": 15.28,
+      "attempted": 2000000,
+      "successful": 2000000,
+      "failed": 0,
+      "not_attempted": 0,
+      "success_rate_percent": 100.0,
+      "qps": 130887.942,
+      "latency_ms": {
+        "sample_count": 20000,
+        "mean": 1.494,
+        "p50": 1.368,
+        "p95": 2.797,
+        "p99": 3.821,
+        "max": 7.916
+      },
+      "errors": {},
+      "worker_load": {
+        "28686": {
+          "connections": 51,
+          "attempted": 510000,
+          "successful": 510000,
+          "failed": 0,
+          "warmup_successful": 25500
+        },
+        "28687": {
+          "connections": 51,
+          "attempted": 510000,
+          "successful": 510000,
+          "failed": 0,
+          "warmup_successful": 25500
+        },
+        "28688": {
+          "connections": 49,
+          "attempted": 490000,
+          "successful": 490000,
+          "failed": 0,
+          "warmup_successful": 24500
+        },
+        "28685": {
+          "connections": 49,
+          "attempted": 490000,
+          "successful": 490000,
+          "failed": 0,
+          "warmup_successful": 24500
+        }
+      }
+    },
+    {
+      "mode": "full",
+      "optimization": "baseline",
+      "redis_rate_limit_enabled": false,
+      "directory": "08-baseline-redis_off",
+      "duration_sec": 33.588,
+      "attempted": 2000000,
+      "successful": 2000000,
+      "failed": 0,
+      "not_attempted": 0,
+      "success_rate_percent": 100.0,
+      "qps": 59544.622,
+      "latency_ms": {
+        "sample_count": 20000,
+        "mean": 3.258,
+        "p50": 3.045,
+        "p95": 6.263,
+        "p99": 8.117,
+        "max": 13.333
+      },
+      "errors": {},
+      "worker_load": {
+        "29477": {
+          "connections": 51,
+          "attempted": 510000,
+          "successful": 510000,
+          "failed": 0,
+          "warmup_successful": 25500
+        },
+        "29475": {
+          "connections": 51,
+          "attempted": 510000,
+          "successful": 510000,
+          "failed": 0,
+          "warmup_successful": 25500
+        },
+        "29476": {
+          "connections": 49,
+          "attempted": 490000,
+          "successful": 490000,
+          "failed": 0,
+          "warmup_successful": 24500
+        },
+        "29474": {
+          "connections": 49,
+          "attempted": 490000,
+          "successful": 490000,
+          "failed": 0,
+          "warmup_successful": 24500
+        }
+      }
+    },
+    {
+      "mode": "full",
+      "optimization": "baseline",
+      "redis_rate_limit_enabled": false,
+      "directory": "09-baseline-redis_off",
+      "duration_sec": 33.902,
+      "attempted": 2000000,
+      "successful": 2000000,
+      "failed": 0,
+      "not_attempted": 0,
+      "success_rate_percent": 100.0,
+      "qps": 58993.947,
+      "latency_ms": {
+        "sample_count": 20000,
+        "mean": 3.269,
+        "p50": 3.074,
+        "p95": 6.245,
+        "p99": 8.238,
+        "max": 14.13
+      },
+      "errors": {},
+      "worker_load": {
+        "30274": {
+          "connections": 49,
+          "attempted": 490000,
+          "successful": 490000,
+          "failed": 0,
+          "warmup_successful": 24500
+        },
+        "30273": {
+          "connections": 49,
+          "attempted": 490000,
+          "successful": 490000,
+          "failed": 0,
+          "warmup_successful": 24500
+        },
+        "30275": {
+          "connections": 51,
+          "attempted": 510000,
+          "successful": 510000,
+          "failed": 0,
+          "warmup_successful": 25500
+        },
+        "30272": {
+          "connections": 51,
+          "attempted": 510000,
+          "successful": 510000,
+          "failed": 0,
+          "warmup_successful": 25500
+        }
+      }
+    },
+    {
+      "mode": "full",
+      "optimization": "candidate",
+      "redis_rate_limit_enabled": false,
+      "directory": "10-candidate-redis_off",
+      "duration_sec": 15.163,
+      "attempted": 2000000,
+      "successful": 2000000,
+      "failed": 0,
+      "not_attempted": 0,
+      "success_rate_percent": 100.0,
+      "qps": 131903.054,
+      "latency_ms": {
+        "sample_count": 20000,
+        "mean": 1.478,
+        "p50": 1.365,
+        "p95": 2.677,
+        "p99": 3.744,
+        "max": 10.6
+      },
+      "errors": {},
+      "worker_load": {
+        "31159": {
+          "connections": 51,
+          "attempted": 510000,
+          "successful": 510000,
+          "failed": 0,
+          "warmup_successful": 25500
+        },
+        "31157": {
+          "connections": 49,
+          "attempted": 490000,
+          "successful": 490000,
+          "failed": 0,
+          "warmup_successful": 24500
+        },
+        "31156": {
+          "connections": 49,
+          "attempted": 490000,
+          "successful": 490000,
+          "failed": 0,
+          "warmup_successful": 24500
+        },
+        "31158": {
+          "connections": 51,
+          "attempted": 510000,
+          "successful": 510000,
+          "failed": 0,
+          "warmup_successful": 25500
+        }
+      }
+    },
+    {
+      "mode": "full",
+      "optimization": "baseline",
+      "redis_rate_limit_enabled": true,
+      "directory": "11-baseline-redis_on",
+      "duration_sec": 51.195,
+      "attempted": 2000000,
+      "successful": 2000000,
+      "failed": 0,
+      "not_attempted": 0,
+      "success_rate_percent": 100.0,
+      "qps": 39066.032,
+      "latency_ms": {
+        "sample_count": 20000,
+        "mean": 4.947,
+        "p50": 4.776,
+        "p95": 8.748,
+        "p99": 10.872,
+        "max": 18.092
+      },
+      "errors": {},
+      "worker_load": {
+        "31950": {
+          "connections": 49,
+          "attempted": 490000,
+          "successful": 490000,
+          "failed": 0,
+          "warmup_successful": 24500
+        },
+        "31953": {
+          "connections": 51,
+          "attempted": 510000,
+          "successful": 510000,
+          "failed": 0,
+          "warmup_successful": 25500
+        },
+        "31951": {
+          "connections": 49,
+          "attempted": 490000,
+          "successful": 490000,
+          "failed": 0,
+          "warmup_successful": 24500
+        },
+        "31952": {
+          "connections": 51,
+          "attempted": 510000,
+          "successful": 510000,
+          "failed": 0,
+          "warmup_successful": 25500
+        }
+      }
+    },
+    {
+      "mode": "full",
+      "optimization": "candidate",
+      "redis_rate_limit_enabled": true,
+      "directory": "12-candidate-redis_on",
+      "duration_sec": 30.696,
+      "attempted": 2000000,
+      "successful": 2000000,
+      "failed": 0,
+      "not_attempted": 0,
+      "success_rate_percent": 100.0,
+      "qps": 65155.275,
+      "latency_ms": {
+        "sample_count": 20000,
+        "mean": 3.005,
+        "p50": 2.89,
+        "p95": 5.118,
+        "p99": 6.433,
+        "max": 11.537
+      },
+      "errors": {},
+      "worker_load": {
+        "32751": {
+          "connections": 51,
+          "attempted": 510000,
+          "successful": 510000,
+          "failed": 0,
+          "warmup_successful": 25500
+        },
+        "32753": {
+          "connections": 51,
+          "attempted": 510000,
+          "successful": 510000,
+          "failed": 0,
+          "warmup_successful": 25500
+        },
+        "32750": {
+          "connections": 49,
+          "attempted": 490000,
+          "successful": 490000,
+          "failed": 0,
+          "warmup_successful": 24500
+        },
+        "32752": {
+          "connections": 49,
+          "attempted": 490000,
+          "successful": 490000,
+          "failed": 0,
+          "warmup_successful": 24500
+        }
+      }
+    }
+  ],
+  "measured_requests": 24000000,
+  "warmup_requests": 1200000,
+  "failed": 0,
+  "retained": true,
+  "checks": {
+    "native_send_cases": 7,
+    "hotspot_analysis_cases": 3,
+    "independent_connection_real_logic_handler_and_send": true,
+    "same_connection_order_checked": true,
+    "partial_send_epoll_resume": true,
+    "active_job_blocks_recycle_then_real_pool_reuse": true,
+    "stale_epoll_error_after_reuse_rejected": true,
+    "shutdown_cases": [
+      "term",
+      "quit",
+      "int",
+      "worker-crash"
+    ],
+    "real_protocol_counts": {
+      "first": [
+        19,
+        15,
+        10
+      ],
+      "restart": [
+        11,
+        11,
+        0
+      ]
+    },
+    "request_timing_buckets_checked": true,
+    "o0_o2_builds_passed": true,
+    "final_o2_byte_identical_to_measured_candidate": true
+  },
+  "source_hashes": {
+    "server/include/ngx_c_socket.h": "9ce589b95f2dd9bcb29c5c4b0c116ce8005850fdf64e1cf9745fc605bdaa3ec9",
+    "server/net/ngx_c_socket.cxx": "8c94b382f0c318bd2f69bf5d77a7dd29fb9c807b7b8a87ae700c92f3ae84220c",
+    "server/net/ngx_c_socket_conn.cxx": "a9dc540801dc09d55ebe7bf902e86dbac4b84f82ead9f3a6d73c7227be2f84fe",
+    "server/net/ngx_c_socket_accept.cxx": "cdd30192c9f01f00ff9b533fb2a32e573dc775e1f2c46a05b2d6a5d569f0f57c",
+    "server/logic/ngx_c_slogic.cxx": "ce0957308e13177c11c6d43a156d4c105ccd09eb7d25890a1f8858cdba53d88c",
+    "testscript/test_send_queue.cxx": "d5e4f95c6d1d2ef84e57ea970b3d8f47638cd9e0f4a9f25340e509cdd2dc4b0f",
+    "testscript/test_send_queue.py": "ed4457b956d2a7136e81288e0217269ccd810727c8da22bf93adc55da36b4fad"
+  },
+  "binary_hashes": {
+    "baseline_o2": "266d3a84d93628ff5ae4430dc286ab4b191303075470b4d001fbe76be0d59344",
+    "candidate_o2": "7a8db570ccb05007f23aa5ed7cba873dc876b98932236e09e88bd516b4345679",
+    "default_o0": "29942d6e822c2dba70d482d67206f60e1576194daa2c17cb7c97af41911e17b5"
+  },
+  "source_finalization": "Removed accidentally introduced UTF-8 BOM in ngx_c_slogic.cxx after measurement; rebuilt O0/O2, final O2 is byte-for-byte identical to the measured candidate. Other frozen inputs unchanged.",
+  "resource_and_timing_evidence": [
+    {
+      "round": "01-baseline-redis_off",
+      "variant": "baseline",
+      "redis_enabled": false,
+      "worker_cpu_percent_sum": 269.3,
+      "estimated_worker_cpu_us_per_request": 44.666575376347,
+      "observed_timings": {
+        "queue_wait": {
+          "samples": 1002788,
+          "invalid": 0,
+          "p50_upper_bound_us": 50,
+          "p95_upper_bound_us": 250
+        },
+        "processing": {
+          "samples": 1002788,
+          "invalid": 0,
+          "p50_upper_bound_us": 1000,
+          "p95_upper_bound_us": 5000
+        },
+        "redis_rate_limit": {
+          "samples": 0,
+          "invalid": 0,
+          "p50_upper_bound_us": null,
+          "p95_upper_bound_us": null
+        }
+      }
+    },
+    {
+      "round": "02-candidate-redis_off",
+      "variant": "candidate",
+      "redis_enabled": false,
+      "worker_cpu_percent_sum": 377.52,
+      "estimated_worker_cpu_us_per_request": 29.835281695298367,
+      "observed_timings": {
+        "queue_wait": {
+          "samples": 932242,
+          "invalid": 0,
+          "p50_upper_bound_us": 5,
+          "p95_upper_bound_us": 50
+        },
+        "processing": {
+          "samples": 932243,
+          "invalid": 0,
+          "p50_upper_bound_us": 10,
+          "p95_upper_bound_us": 100
+        },
+        "redis_rate_limit": {
+          "samples": 0,
+          "invalid": 0,
+          "p50_upper_bound_us": null,
+          "p95_upper_bound_us": null
+        }
+      }
+    },
+    {
+      "round": "03-baseline-redis_on",
+      "variant": "baseline",
+      "redis_enabled": true,
+      "worker_cpu_percent_sum": 298.27,
+      "estimated_worker_cpu_us_per_request": 78.84847964153774,
+      "observed_timings": {
+        "queue_wait": {
+          "samples": 963363,
+          "invalid": 0,
+          "p50_upper_bound_us": 100,
+          "p95_upper_bound_us": 500
+        },
+        "processing": {
+          "samples": 963363,
+          "invalid": 0,
+          "p50_upper_bound_us": 2500,
+          "p95_upper_bound_us": 10000
+        },
+        "redis_rate_limit": {
+          "samples": 963341,
+          "invalid": 0,
+          "p50_upper_bound_us": 500,
+          "p95_upper_bound_us": 2500
+        }
+      }
+    },
+    {
+      "round": "04-candidate-redis_on",
+      "variant": "candidate",
+      "redis_enabled": true,
+      "worker_cpu_percent_sum": 384.28999999999996,
+      "estimated_worker_cpu_us_per_request": 59.18115664826659,
+      "observed_timings": {
+        "queue_wait": {
+          "samples": 992440,
+          "invalid": 0,
+          "p50_upper_bound_us": 50,
+          "p95_upper_bound_us": 250
+        },
+        "processing": {
+          "samples": 992440,
+          "invalid": 0,
+          "p50_upper_bound_us": 500,
+          "p95_upper_bound_us": 2500
+        },
+        "redis_rate_limit": {
+          "samples": 992441,
+          "invalid": 0,
+          "p50_upper_bound_us": 500,
+          "p95_upper_bound_us": 2500
+        }
+      }
+    },
+    {
+      "round": "05-candidate-redis_on",
+      "variant": "candidate",
+      "redis_enabled": true,
+      "worker_cpu_percent_sum": 386.23,
+      "estimated_worker_cpu_us_per_request": 59.12981814323828,
+      "observed_timings": {
+        "queue_wait": {
+          "samples": 988455,
+          "invalid": 0,
+          "p50_upper_bound_us": 50,
+          "p95_upper_bound_us": 250
+        },
+        "processing": {
+          "samples": 988455,
+          "invalid": 0,
+          "p50_upper_bound_us": 500,
+          "p95_upper_bound_us": 2500
+        },
+        "redis_rate_limit": {
+          "samples": 988454,
+          "invalid": 0,
+          "p50_upper_bound_us": 500,
+          "p95_upper_bound_us": 2500
+        }
+      }
+    },
+    {
+      "round": "06-baseline-redis_on",
+      "variant": "baseline",
+      "redis_enabled": true,
+      "worker_cpu_percent_sum": 300.87,
+      "estimated_worker_cpu_us_per_request": 76.80960370487435,
+      "observed_timings": {
+        "queue_wait": {
+          "samples": 981571,
+          "invalid": 0,
+          "p50_upper_bound_us": 100,
+          "p95_upper_bound_us": 500
+        },
+        "processing": {
+          "samples": 981572,
+          "invalid": 0,
+          "p50_upper_bound_us": 2500,
+          "p95_upper_bound_us": 10000
+        },
+        "redis_rate_limit": {
+          "samples": 981516,
+          "invalid": 0,
+          "p50_upper_bound_us": 500,
+          "p95_upper_bound_us": 2500
+        }
+      }
+    },
+    {
+      "round": "07-candidate-redis_off",
+      "variant": "candidate",
+      "redis_enabled": false,
+      "worker_cpu_percent_sum": 384.43,
+      "estimated_worker_cpu_us_per_request": 29.37092555095717,
+      "observed_timings": {
+        "queue_wait": {
+          "samples": 918386,
+          "invalid": 0,
+          "p50_upper_bound_us": 5,
+          "p95_upper_bound_us": 50
+        },
+        "processing": {
+          "samples": 918386,
+          "invalid": 0,
+          "p50_upper_bound_us": 10,
+          "p95_upper_bound_us": 100
+        },
+        "redis_rate_limit": {
+          "samples": 0,
+          "invalid": 0,
+          "p50_upper_bound_us": null,
+          "p95_upper_bound_us": null
+        }
+      }
+    },
+    {
+      "round": "08-baseline-redis_off",
+      "variant": "baseline",
+      "redis_enabled": false,
+      "worker_cpu_percent_sum": 267.97,
+      "estimated_worker_cpu_us_per_request": 45.00322464050574,
+      "observed_timings": {
+        "queue_wait": {
+          "samples": 987031,
+          "invalid": 0,
+          "p50_upper_bound_us": 50,
+          "p95_upper_bound_us": 250
+        },
+        "processing": {
+          "samples": 987031,
+          "invalid": 0,
+          "p50_upper_bound_us": 1000,
+          "p95_upper_bound_us": 5000
+        },
+        "redis_rate_limit": {
+          "samples": 0,
+          "invalid": 0,
+          "p50_upper_bound_us": null,
+          "p95_upper_bound_us": null
+        }
+      }
+    },
+    {
+      "round": "09-baseline-redis_off",
+      "variant": "baseline",
+      "redis_enabled": false,
+      "worker_cpu_percent_sum": 266.73,
+      "estimated_worker_cpu_us_per_request": 45.21311313514927,
+      "observed_timings": {
+        "queue_wait": {
+          "samples": 1006259,
+          "invalid": 0,
+          "p50_upper_bound_us": 50,
+          "p95_upper_bound_us": 250
+        },
+        "processing": {
+          "samples": 1006260,
+          "invalid": 0,
+          "p50_upper_bound_us": 1000,
+          "p95_upper_bound_us": 5000
+        },
+        "redis_rate_limit": {
+          "samples": 0,
+          "invalid": 0,
+          "p50_upper_bound_us": null,
+          "p95_upper_bound_us": null
+        }
+      }
+    },
+    {
+      "round": "10-candidate-redis_off",
+      "variant": "candidate",
+      "redis_enabled": false,
+      "worker_cpu_percent_sum": 385.99,
+      "estimated_worker_cpu_us_per_request": 29.263158683194703,
+      "observed_timings": {
+        "queue_wait": {
+          "samples": 958877,
+          "invalid": 0,
+          "p50_upper_bound_us": 5,
+          "p95_upper_bound_us": 50
+        },
+        "processing": {
+          "samples": 958877,
+          "invalid": 0,
+          "p50_upper_bound_us": 10,
+          "p95_upper_bound_us": 100
+        },
+        "redis_rate_limit": {
+          "samples": 0,
+          "invalid": 0,
+          "p50_upper_bound_us": null,
+          "p95_upper_bound_us": null
+        }
+      }
+    },
+    {
+      "round": "11-baseline-redis_on",
+      "variant": "baseline",
+      "redis_enabled": true,
+      "worker_cpu_percent_sum": 300.31,
+      "estimated_worker_cpu_us_per_request": 76.8724092582528,
+      "observed_timings": {
+        "queue_wait": {
+          "samples": 975786,
+          "invalid": 0,
+          "p50_upper_bound_us": 100,
+          "p95_upper_bound_us": 500
+        },
+        "processing": {
+          "samples": 975786,
+          "invalid": 0,
+          "p50_upper_bound_us": 2500,
+          "p95_upper_bound_us": 10000
+        },
+        "redis_rate_limit": {
+          "samples": 975855,
+          "invalid": 0,
+          "p50_upper_bound_us": 500,
+          "p95_upper_bound_us": 2500
+        }
+      }
+    },
+    {
+      "round": "12-candidate-redis_on",
+      "variant": "candidate",
+      "redis_enabled": true,
+      "worker_cpu_percent_sum": 386.8,
+      "estimated_worker_cpu_us_per_request": 59.365876362274584,
+      "observed_timings": {
+        "queue_wait": {
+          "samples": 991521,
+          "invalid": 0,
+          "p50_upper_bound_us": 50,
+          "p95_upper_bound_us": 250
+        },
+        "processing": {
+          "samples": 991521,
+          "invalid": 0,
+          "p50_upper_bound_us": 500,
+          "p95_upper_bound_us": 2500
+        },
+        "redis_rate_limit": {
+          "samples": 991536,
+          "invalid": 0,
+          "p50_upper_bound_us": 500,
+          "p95_upper_bound_us": 2500
+        }
+      }
+    }
+  ],
+  "cleanup": {
+    "owned_process_identities_checked": 74,
+    "owned_processes_exited": true,
+    "ports_to_check": [
+      6379,
+      18080,
+      33399,
+      34279,
+      36285,
+      42887,
+      45721,
+      46307,
+      48275,
+      51571,
+      52009,
+      52551,
+      53615,
+      56429,
+      58345
+    ],
+    "private_mysql_data_removed": true,
+    "private_tcp_configs_removed": true,
+    "private_source_config_copies_removed": true,
+    "local_config_unchanged": true,
+    "owned_ports_released": true,
+    "original_mysql_3306_listening": true,
+    "port_check_method": "ss -lntp after completion"
+  },
+  "limits": [
+    "Same 4 server CPUs, 4 Workers x 120 business threads, 200 sequential Ping connections with full monitoring; no general production capacity claim.",
+    "No additional GDB/lock-wait profile after this change; old 68-waiter sample is not rewritten as a new measurement.",
+    "No unrelated UI/AI regression or Redis fault injection; unchanged modules reuse prior evidence.",
+    "No thread count, Redis algorithm or protocol changes, no deployment, commit or push."
+  ]
+}

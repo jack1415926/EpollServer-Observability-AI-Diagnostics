@@ -20,7 +20,7 @@ def lock_kind(address,locks):
     if address is None:return None
     value=int(address,16)
     for name,pointer in locks.items():
-        if pointer and value==int(pointer,16):return 'idle_condition' if name.startswith('idle_condition') else name
+        if pointer and value==int(pointer,16):return 'idle_condition' if name.startswith('idle_condition') else 'connection_io' if name.startswith('connection_io@') else name
     return 'other_futex'
 
 
@@ -40,13 +40,13 @@ def summarize(root):
         for process in sample['inferiors']:
             pid=process['pid']
             if pid not in workers:continue
-            locks[pid]=process['locks']
+            locks.setdefault(pid,{}).update(process['locks'])
             for thread in process['threads']:
                 tid=thread['tid'];name=role(pid,tid,thread['frames'])
                 if name!='unknown' or (pid,tid) not in roles:roles[pid,tid]=name
                 kind=lock_kind(thread.get('futex_wait'),process['locks'])
                 if kind:stack_waits[kind]+=1
-                if kind=='io':
+                if kind in ('io','connection_io'):
                     text=' '.join(thread['frames'])
                     site=next((s for s in ('CSocekt::msgSend','CLogicSocket::threadRecvProcFunc',
                         'CSocekt::ngx_epoll_process_events','CSocekt::ServerSendQueueThread') if s in text),'other')
@@ -81,7 +81,7 @@ def summarize(root):
         'proc_samples_inside_measurement':observed,'sampled_futex_waits':dict(waits),'sampled_thread_states':dict(states),
         'stack_futex_waits':dict(stack_waits),'io_wait_stack_sites':dict(stack_sites),
         'top_threads':[{'pid':key[0],'tid':key[1],'role':roles.get(key,'unknown'),'cpu_ticks':ticks} for key,ticks in top.most_common(12)],
-        'mean_business_io_waiters':waits['business:io']/observed if observed else None,
+        'mean_business_io_waiters':(waits['business:io']+waits['business:connection_io'])/observed if observed else None,
         'roles_mapped':dict(collections.Counter(roles.values())),
         'limits':['External GDB all-stop pauses perturb scheduling; result QPS is diagnostic only.',
                   'CPU percentages are /proc thread counter deltas outside debugger pauses, not perf function-cycle percentages.',

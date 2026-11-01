@@ -22,6 +22,7 @@ class HotspotTests(unittest.TestCase):
         self.assertEqual(role(3,4,['pthread_cond_wait','CThreadPool::ThreadFunc']),'business')
         self.assertEqual(role(3,3,['pthread_mutex_lock']),'io_loop')
         self.assertEqual(lock_kind('0x00001000',{'io':'0x1000'}),'io')
+        self.assertEqual(lock_kind('0x4000',{'connection_io@0x4000':'0x4000'}),'connection_io')
         self.assertEqual(lock_kind('0x2000',{'idle_condition_1':'0x2000'}),'idle_condition')
         self.assertEqual(lock_kind('0x3000',{'io':'0x1000'}),'other_futex')
 

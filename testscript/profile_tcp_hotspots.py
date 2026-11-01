@@ -134,7 +134,7 @@ def main():
                     'threads':[thread_observation(w['pid'],w['pid']) for w in context['workers']]})
                 pauses.append(debugger.snapshot())
                 data=json.loads((root/'stacks.jsonl').read_text().splitlines()[0])
-                require(len(data['inferiors'])==5 and all(i['locks']['io'] for i in data['inferiors']),'debug symbols/locks unavailable')
+                require(len(data['inferiors'])==5 and all(i.get('locking_model')=='per_connection' or i['locks']['io'] for i in data['inferiors']),'debug symbols/locks unavailable')
             else:
                 thread=threading.Thread(target=sample);thread.start()
                 command=['taskset','-c','4-11',sys.executable,str(ROOT/'testscript/tcp_stress_test.py'),

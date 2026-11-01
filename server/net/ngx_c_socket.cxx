@@ -2,6 +2,7 @@
 
 #include <stdio.h>
 #include <chrono>
+#include <unordered_set>
 #include <stdlib.h>
 #include <string.h>
 #include <stdint.h>    //uintptr_t
@@ -188,6 +189,7 @@ void CSocekt::Shutdown_subproc()
     m_epollhandle = -1;
     clearMsgSendQueue();
     clearconnection();
+    m_epollConnections.clear();
     m_recyconnectionList.clear();
     m_totol_recyconnection_n = 0;
     clearAllFromTimerQueue();
@@ -211,7 +213,8 @@ void CSocekt::clearMsgSendQueue()
 		sTmpMempoint = m_MsgSendQueue.front();
 		m_MsgSendQueue.pop_front(); 
 		p_memory->FreeMemory(sTmpMempoint);
-	}	
+	}
+    m_iSendMsgQueueCount = 0;
 }
 
 //专门用于读各种配置项
@@ -346,7 +349,12 @@ void CSocekt::ngx_close_listening_sockets()
             epoll_ctl(m_epollhandle, EPOLL_CTL_DEL, listener->fd, nullptr);
         close(listener->fd);
         listener->fd = -1;
-        if (listener->connection) listener->connection->fd = -1;
+        if (listener->connection)
+        {
+            std::lock_guard<std::recursive_mutex> lock(listener->connection->ioMutex);
+            ForgetEpollConnection(listener->connection);
+            listener->connection->fd = -1;
+        }
     }
 }
 
@@ -357,12 +365,14 @@ void CSocekt::CloseListeningSockets()
 
 void CSocekt::StopReceiving()
 {
-    std::lock_guard<std::recursive_mutex> lock(m_ioMutex);
     m_draining = true;
     ngx_close_listening_sockets();
     for (auto conn : m_connectionList)
+    {
+        std::lock_guard<std::recursive_mutex> lock(conn->ioMutex);
         if (conn->fd != -1)
             ngx_epoll_oper_event(conn->fd, EPOLL_CTL_MOD, EPOLLIN | EPOLLRDHUP, 1, conn);
+    }
 }
 
 bool CSocekt::DrainSendQueue(int timeoutMs)
@@ -370,10 +380,12 @@ bool CSocekt::DrainSendQueue(int timeoutMs)
     const auto deadline = std::chrono::steady_clock::now() + std::chrono::milliseconds(timeoutMs);
     do {
         {
-            std::lock_guard<std::recursive_mutex> lock(m_ioMutex);
             bool pending = m_iSendMsgQueueCount != 0;
             for (auto conn : m_connectionList)
+            {
+                std::lock_guard<std::recursive_mutex> lock(conn->ioMutex);
                 pending = pending || (conn->fd != -1 && conn->iThrowsendCount > 0);
+            }
             if (!pending) return true;
         }
         ngx_epoll_process_events(20); // write-only dispatch while m_draining
@@ -381,59 +393,49 @@ bool CSocekt::DrainSendQueue(int timeoutMs)
     return false;
 }
 
-void CSocekt::msgSend(char *psendbuf) 
+void CSocekt::msgSend(char *psendbuf)
 {
-    std::lock_guard<std::recursive_mutex> ioLock(m_ioMutex);
-    CMemory *p_memory = CMemory::GetInstance();
-
-    CLock lock(&m_sendMessageQueueMutex);  //互斥量
-
-    //发送消息队列过大也可能给服务器带来风险
-    if(m_iSendMsgQueueCount > 50000)
+    auto message = reinterpret_cast<LPSTRUC_MSG_HEADER>(psendbuf);
+    auto conn = message->pConn;
+    auto memory = CMemory::GetInstance();
     {
-        //发送队列过大，比如客户端恶意不接受数据，就会导致这个队列越来越大
-        //那么可以考虑为了服务器安全，干掉一些数据的发送，虽然有可能导致客户端出现问题，但总比服务器不稳定要好很多
-        m_iDiscardSendPkgCount++;
-        p_memory->FreeMemory(psendbuf);
-		return;
+        std::lock_guard<std::recursive_mutex> ioLock(conn->ioMutex);
+        CLock queueLock(&m_sendMessageQueueMutex);
+        if (m_iSendMsgQueueCount > 50000)
+        {
+            ++m_iDiscardSendPkgCount;
+            memory->FreeMemory(psendbuf);
+            return;
+        }
+        if (conn->fd == -1 || conn->iCurrsequence != message->iCurrsequence)
+        {
+            memory->FreeMemory(psendbuf);
+            return;
+        }
+        if (conn->iSendCount > 400)
+        {
+            ngx_log_stderr(0,"CSocekt::msgSend()中发现某用户%d积压了大量待发送数据包，切断与他的连接！",conn->fd);
+            ++m_iDiscardSendPkgCount;
+            memory->FreeMemory(psendbuf);
+            zdClosesocketProc(conn);
+            return;
+        }
+        ++conn->iSendCount;
+        m_MsgSendQueue.push_back(psendbuf);
+        ++m_iSendMsgQueueCount; // includes messages detached by the sender
     }
-    
-    //总体数据并无风险，不会导致服务器崩溃，要看看个体数据，找一下恶意者了    
-    LPSTRUC_MSG_HEADER pMsgHeader = (LPSTRUC_MSG_HEADER)psendbuf;
-	lpngx_connection_t p_Conn = pMsgHeader->pConn;
-    if (p_Conn->fd == -1 || p_Conn->iCurrsequence != pMsgHeader->iCurrsequence)
-    {
-        p_memory->FreeMemory(psendbuf);
-        return;
-    }
-    if(p_Conn->iSendCount > 400)
-    {
-        //该用户收消息太慢【或者干脆不收消息】，累积的该用户的发送队列中有的数据条目数过大，认为是恶意用户，直接切断
-        ngx_log_stderr(0,"CSocekt::msgSend()中发现某用户%d积压了大量待发送数据包，切断与他的连接！",p_Conn->fd);      
-        m_iDiscardSendPkgCount++;
-        p_memory->FreeMemory(psendbuf);
-        zdClosesocketProc(p_Conn); //直接关闭
-		return;
-    }
-
-    ++p_Conn->iSendCount; //发送队列中有的数据条目数+1；
-    m_MsgSendQueue.push_back(psendbuf);     
-    ++m_iSendMsgQueueCount;   //原子操作
-
-    //将信号量的值+1,这样其他卡在sem_wait的就可以走下去
-    if(sem_post(&m_semEventSendQueue)==-1)  //让ServerSendQueueThread()流程走下来干活
-    {
-        ngx_log_stderr(0,"CSocekt::msgSend()中sem_post(&m_semEventSendQueue)失败.");      
-    }
-    return;
+    // Publish before waking, and release the connection before the sender tries it.
+    if (sem_post(&m_semEventSendQueue) == -1)
+        ngx_log_stderr(errno,"CSocekt::msgSend()中sem_post(&m_semEventSendQueue)失败.");
 }
 
 //主动关闭一个连接时的要做些善后的处理函数
 //这个函数是可能被多线程调用的，但是即便被多线程调用，也没关系，不影响本服务器程序的稳定性和正确运行性
 void CSocekt::zdClosesocketProc(lpngx_connection_t p_Conn)
 {
-    std::lock_guard<std::recursive_mutex> ioLock(m_ioMutex);
+    std::lock_guard<std::recursive_mutex> ioLock(p_Conn->ioMutex);
     if (p_Conn->fd == -1) return;
+    ForgetEpollConnection(p_Conn);
     if(m_ifkickTimeCount == 1)
     {
         DeleteFromTimerQueue(p_Conn); //从时间队列中把连接干掉
@@ -485,7 +487,7 @@ bool CSocekt::TestFlood(lpngx_connection_t pConn)
 //打印统计信息
 void CSocekt::printTDInfo()
 {
-    std::lock_guard<std::recursive_mutex> ioLock(m_ioMutex);
+    // Only the event thread calls this; list sizes are published atomically.
     //return;
     time_t currtime = time(NULL);
     if( (currtime - m_lastprintTime) > 10)
@@ -499,14 +501,14 @@ void CSocekt::printTDInfo()
         ngx_log_stderr(0,"------------------------------------begin--------------------------------------");
         ngx_log_stderr(0,"当前在线人数/总人数(%d/%d)。",tmpoLUC,m_worker_connections);        
         ngx_log_stderr(0,"连接池中空闲连接/总连接/要释放的连接(%ui/%ui/%ui)。",
-                       static_cast<uintptr_t>(m_freeconnectionList.size()),
-                       static_cast<uintptr_t>(m_connectionList.size()),
-                       static_cast<uintptr_t>(m_recyconnectionList.size()));
+                       static_cast<uintptr_t>(m_free_connection_n.load()),
+                       static_cast<uintptr_t>(m_total_connection_n.load()),
+                       static_cast<uintptr_t>(m_totol_recyconnection_n.load()));
         {
             CLock timerLock(&m_timequeueMutex);
             ngx_log_stderr(0,"当前时间队列大小(%d)。",static_cast<int>(m_timerQueuemap.size()));
         }
-        ngx_log_stderr(0,"当前收消息队列/发消息队列大小分别为(%d/%d)，丢弃的待发送数据包数量为%d。",tmprmqc,tmpsmqc,m_iDiscardSendPkgCount);        
+        ngx_log_stderr(0,"当前收消息队列/发消息队列大小分别为(%d/%d)，丢弃的待发送数据包数量为%d。",tmprmqc,tmpsmqc,m_iDiscardSendPkgCount.load());
         if( tmprmqc > 100000)
         {
             //接收队列过大，报一下，这个属于应该 引起警觉的，考虑限速等等手段
@@ -585,6 +587,11 @@ int CSocekt::ngx_epoll_oper_event(
     {
         //红黑树从无到有增加节点
         //ev.data.ptr = (void *)pConn;
+        {
+            std::lock_guard<std::mutex> indexLock(m_epollMutex);
+            pConn->epollToken = ++m_nextEpollToken;
+            m_epollConnections.emplace(pConn->epollToken, pConn);
+        }
         ev.events = flag;      //既然是增加节点，则不管原来是啥标记
         pConn->events = flag;  //这个连接本身也记录这个标记
     }
@@ -615,17 +622,22 @@ int CSocekt::ngx_epoll_oper_event(
         return  1;  //先直接返回1表示成功
     } 
 
-    //原来的理解中，绑定ptr这个事，只在EPOLL_CTL_ADD的时候做一次即可，但是发现EPOLL_CTL_MOD似乎会破坏掉.data.ptr，因此不管是EPOLL_CTL_ADD，还是EPOLL_CTL_MOD，都给进去
-    //找了下内核源码SYSCALL_DEFINE4(epoll_ctl, int, epfd, int, op, int, fd,		struct epoll_event __user *, event)，感觉真的会覆盖掉：
-       //copy_from_user(&epds, event, sizeof(struct epoll_event)))，感觉这个内核处理这个事情太粗暴了
-    ev.data.ptr = (void *)pConn;
+    ev.data.u64 = pConn->epollToken;
 
     if(epoll_ctl(m_epollhandle,eventtype,fd,&ev) == -1)
     {
-        ngx_log_stderr(errno,"CSocekt::ngx_epoll_oper_event()中epoll_ctl(%d,%ud,%ud,%d)失败.",fd,eventtype,flag,bcaction);    
+        ngx_log_stderr(errno,"CSocekt::ngx_epoll_oper_event()中epoll_ctl(%d,%ud,%ud,%d)失败.",fd,eventtype,flag,bcaction);
+        if (eventtype == EPOLL_CTL_ADD) ForgetEpollConnection(pConn);
         return -1;
     }
     return 1;
+}
+
+void CSocekt::ForgetEpollConnection(lpngx_connection_t conn)
+{
+    std::lock_guard<std::mutex> indexLock(m_epollMutex);
+    m_epollConnections.erase(conn->epollToken);
+    conn->epollToken = 0;
 }
 
 //开始获取发生的事件消息
@@ -674,19 +686,26 @@ int CSocekt::ngx_epoll_process_events(int timer)
         return 0; //非正常返回 
     }
 
-    std::lock_guard<std::recursive_mutex> ioLock(m_ioMutex);
-    uint64_t sequences[NGX_MAX_EVENTS];
-    for (int i = 0; i < events; ++i)
-        sequences[i] = static_cast<lpngx_connection_t>(m_events[i].data.ptr)->iCurrsequence;
+    lpngx_connection_t connections[NGX_MAX_EVENTS];
+    {
+        std::lock_guard<std::mutex> indexLock(m_epollMutex);
+        for (int i = 0; i < events; ++i)
+        {
+            auto found = m_epollConnections.find(m_events[i].data.u64);
+            connections[i] = found == m_epollConnections.end() ? nullptr : found->second;
+        }
+    }
     for (int i = 0; i < events; ++i)
     {
-        auto conn = static_cast<lpngx_connection_t>(m_events[i].data.ptr);
-        if (conn->fd == -1 || conn->iCurrsequence != sequences[i])
-            continue; // a prior event in this batch closed/reused this object
+        auto conn = connections[i];
+        if (!conn) continue;
+        std::lock_guard<std::recursive_mutex> ioLock(conn->ioMutex);
+        if (conn->fd == -1 || conn->epollToken != m_events[i].data.u64)
+            continue;
         const uint32_t flags = m_events[i].events;
         if (!m_draining && !ngx_shutdown && (flags & EPOLLIN))
             (this->*(conn->rhandler))(conn);
-        if (conn->fd == -1 || conn->iCurrsequence != sequences[i])
+        if (conn->fd == -1 || conn->epollToken != m_events[i].data.u64)
             continue;
         if (flags & (EPOLLERR | EPOLLHUP))
             zdClosesocketProc(conn);
@@ -704,8 +723,9 @@ void* CSocekt::ServerSendQueueThread(void* threadData)
 {    
     ThreadItem *pThread = static_cast<ThreadItem*>(threadData);
     CSocekt *pSocketObj = pThread->_pThis;
-    int err;
+    std::list<char *> pending;
     std::list <char *>::iterator pos,pos2,posend;
+    bool retry = false;
     
     char *pMsgBuf;	
     LPSTRUC_MSG_HEADER	pMsgHeader;
@@ -721,10 +741,20 @@ void* CSocekt::ServerSendQueueThread(void* threadData)
         //如果信号量值>0，则 -1(减1) 并走下去，否则卡这里卡着【为了让信号量值+1，可以在其他线程调用sem_post达到，实际上在CSocekt::msgSend()调用sem_post就达到了让这里sem_wait走下去的目的】
         //******如果被某个信号中断，sem_wait也可能过早的返回，错误为EINTR；
         //整个程序退出之前，也要sem_post()一下，确保如果本线程卡在sem_wait()，也能走下去从而让本线程成功返回
-        if(sem_wait(&pSocketObj->m_semEventSendQueue) == -1)
+        int waited;
+        if (retry)
+        {
+            timespec deadline;
+            clock_gettime(CLOCK_REALTIME, &deadline);
+            deadline.tv_nsec += 1000000; // retry contended connections without spinning
+            if (deadline.tv_nsec >= 1000000000) { ++deadline.tv_sec; deadline.tv_nsec -= 1000000000; }
+            waited = sem_timedwait(&pSocketObj->m_semEventSendQueue, &deadline);
+        }
+        else waited = sem_wait(&pSocketObj->m_semEventSendQueue);
+        if(waited == -1)
         {
             //失败？及时报告，其他的也不好干啥
-            if(errno != EINTR) //这个我就不算个错误了【当阻塞于某个慢系统调用的一个进程捕获某个信号且相应信号处理函数返回时，该系统调用可能返回一个EINTR错误。】
+            if(errno != EINTR && errno != ETIMEDOUT) //这个我就不算个错误了【当阻塞于某个慢系统调用的一个进程捕获某个信号且相应信号处理函数返回时，该系统调用可能返回一个EINTR错误。】
                 ngx_log_stderr(errno,"CSocekt::ServerSendQueueThread()中sem_wait(&pSocketObj->m_semEventSendQueue)失败.");            
         }
 
@@ -737,14 +767,15 @@ void* CSocekt::ServerSendQueueThread(void* threadData)
         if (pSocketObj->m_iSendMsgQueueCount.load() == 0)
             continue;
 
-        std::lock_guard<std::recursive_mutex> ioLock(pSocketObj->m_ioMutex);
-        if(pSocketObj->m_iSendMsgQueueCount > 0) //原子的 
+        retry = false;
+        std::unordered_set<lpngx_connection_t> blocked;
         {
-            err = pthread_mutex_lock(&pSocketObj->m_sendMessageQueueMutex); //因为我们要操作发送消息对列m_MsgSendQueue，所以这里要临界            
-            if(err != 0) ngx_log_stderr(err,"CSocekt::ServerSendQueueThread()中pthread_mutex_lock()失败，返回的错误码为%d!",err);
-
-            pos    = pSocketObj->m_MsgSendQueue.begin();
-			posend = pSocketObj->m_MsgSendQueue.end();
+            CLock queueLock(&pSocketObj->m_sendMessageQueueMutex);
+            pending.splice(pending.end(), pSocketObj->m_MsgSendQueue);
+        }
+        {
+            pos = pending.begin();
+            posend = pending.end();
 
             while(pos != posend)
             {
@@ -753,13 +784,22 @@ void* CSocekt::ServerSendQueueThread(void* threadData)
                 pPkgHeader = (LPCOMM_PKG_HEADER)(pMsgBuf+pSocketObj->m_iLenMsgHeader);	//指向包头
                 p_Conn = pMsgHeader->pConn;
 
+                // Do not let one busy connection stop output for the others.
+                // Once skipped, all later messages for it must remain behind its first.
+                if (blocked.count(p_Conn)) { ++pos; continue; }
+                std::unique_lock<std::recursive_mutex> ioLock(p_Conn->ioMutex, std::try_to_lock);
+                if (!ioLock.owns_lock())
+                {
+                    blocked.insert(p_Conn); retry = true; ++pos; continue;
+                }
+
               
                 if(p_Conn->fd == -1 || p_Conn->iCurrsequence != pMsgHeader->iCurrsequence)
                 {
                     //本包中保存的序列号与p_Conn【连接池中连接】中实际的序列号已经不同，丢弃此消息，小心处理该消息的删除
                     pos2=pos;
                     pos++;
-                    pSocketObj->m_MsgSendQueue.erase(pos2);
+                    pending.erase(pos2);
                     --pSocketObj->m_iSendMsgQueueCount; //发送消息队列容量少1		
                     p_memory->FreeMemory(pMsgBuf);	
                     continue;
@@ -767,7 +807,8 @@ void* CSocekt::ServerSendQueueThread(void* threadData)
 
                 if(p_Conn->iThrowsendCount > 0) 
                 {
-                    //靠系统驱动来发送消息，所以这里不能再发送
+                    // Keep all subsequent messages behind this blocked connection's head.
+                    blocked.insert(p_Conn);
                     pos++;
                     continue;
                 }
@@ -778,7 +819,7 @@ void* CSocekt::ServerSendQueueThread(void* threadData)
                 p_Conn->psendMemPointer = pMsgBuf;      //发送后释放用的，因为这段内存是new出来的
                 pos2=pos;
 				pos++;
-                pSocketObj->m_MsgSendQueue.erase(pos2);
+                pending.erase(pos2);
                 --pSocketObj->m_iSendMsgQueueCount;      //发送消息队列容量少1	
                 p_Conn->psendbuf = (char *)pPkgHeader;   //要发送的数据的缓冲区指针，因为发送数据不一定全部都能发送出去，我们要记录数据发送到了哪里，需要知道下次数据从哪里开始发送
                 itmp = ntohs(pPkgHeader->pkgLen);        //包头+包体 长度 ，打包时用了htons【本机序转网络序】，所以这里为了得到该数值，用了个ntohs【网络序转本机序】；
@@ -865,11 +906,14 @@ void* CSocekt::ServerSendQueueThread(void* threadData)
 
             } //end while(pos != posend)
 
-            err = pthread_mutex_unlock(&pSocketObj->m_sendMessageQueueMutex); 
-            if(err != 0)  ngx_log_stderr(err,"CSocekt::ServerSendQueueThread()pthread_mutex_unlock()失败，返回的错误码为%d!",err);
             
         } //if(pSocketObj->m_iSendMsgQueueCount > 0)
     } //end while
     
+    for (auto buffer : pending)
+    {
+        p_memory->FreeMemory(buffer);
+        --pSocketObj->m_iSendMsgQueueCount;
+    }
     return (void*)0;
 }

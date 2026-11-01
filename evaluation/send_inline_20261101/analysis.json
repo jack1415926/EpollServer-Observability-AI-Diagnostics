@@ -1,0 +1,722 @@
+{
+  "formal_source_directory": "artifacts/monitor-overhead-implementation_comparison_formal-zwikaop6",
+  "formal_rounds": [
+    {
+      "round": "01-baseline-redis_off",
+      "variant": "baseline",
+      "redis_enabled": false,
+      "qps": 61222.303,
+      "worker_cpu_percent_sum": 270.83,
+      "estimated_worker_cpu_us_per_request": 44.237146714327295,
+      "system_context_switches_per_sec": 280647.47,
+      "system_context_switches_per_request": 4.584072409036948,
+      "timing_window_p95_upper_bound_us": {
+        "queue_wait": 250,
+        "processing": 5000,
+        "redis_rate_limit": null
+      }
+    },
+    {
+      "round": "02-candidate-redis_off",
+      "variant": "candidate",
+      "redis_enabled": false,
+      "qps": 51314.698,
+      "worker_cpu_percent_sum": 272.92,
+      "estimated_worker_cpu_us_per_request": 53.18554149924063,
+      "system_context_switches_per_sec": 241164.95,
+      "system_context_switches_per_request": 4.69972462860446,
+      "timing_window_p95_upper_bound_us": {
+        "queue_wait": 500,
+        "processing": 10000,
+        "redis_rate_limit": null
+      }
+    },
+    {
+      "round": "03-baseline-redis_on",
+      "variant": "baseline",
+      "redis_enabled": true,
+      "qps": 39804.39,
+      "worker_cpu_percent_sum": 302.76,
+      "estimated_worker_cpu_us_per_request": 76.06196200971803,
+      "system_context_switches_per_sec": 265960.85,
+      "system_context_switches_per_request": 6.681696415897844,
+      "timing_window_p95_upper_bound_us": {
+        "queue_wait": 500,
+        "processing": 10000,
+        "redis_rate_limit": 2500
+      }
+    },
+    {
+      "round": "04-candidate-redis_on",
+      "variant": "candidate",
+      "redis_enabled": true,
+      "qps": 36516.043,
+      "worker_cpu_percent_sum": 305.76,
+      "estimated_worker_cpu_us_per_request": 83.73305946649258,
+      "system_context_switches_per_sec": 239584.21,
+      "system_context_switches_per_request": 6.561067145199714,
+      "timing_window_p95_upper_bound_us": {
+        "queue_wait": 500,
+        "processing": 10000,
+        "redis_rate_limit": 1000
+      }
+    },
+    {
+      "round": "05-candidate-redis_on",
+      "variant": "candidate",
+      "redis_enabled": true,
+      "qps": 36543.838,
+      "worker_cpu_percent_sum": 308.26,
+      "estimated_worker_cpu_us_per_request": 84.35348252145819,
+      "system_context_switches_per_sec": 239572.77,
+      "system_context_switches_per_request": 6.555763792516811,
+      "timing_window_p95_upper_bound_us": {
+        "queue_wait": 500,
+        "processing": 10000,
+        "redis_rate_limit": 1000
+      }
+    },
+    {
+      "round": "06-baseline-redis_on",
+      "variant": "baseline",
+      "redis_enabled": true,
+      "qps": 39602.054,
+      "worker_cpu_percent_sum": 299.54,
+      "estimated_worker_cpu_us_per_request": 75.63749092408187,
+      "system_context_switches_per_sec": 264927.25,
+      "system_context_switches_per_request": 6.68973508293282,
+      "timing_window_p95_upper_bound_us": {
+        "queue_wait": 500,
+        "processing": 10000,
+        "redis_rate_limit": 2500
+      }
+    },
+    {
+      "round": "07-candidate-redis_off",
+      "variant": "candidate",
+      "redis_enabled": false,
+      "qps": 51055.172,
+      "worker_cpu_percent_sum": 270.55,
+      "estimated_worker_cpu_us_per_request": 52.99169298655972,
+      "system_context_switches_per_sec": 239633.13,
+      "system_context_switches_per_request": 4.693611256465848,
+      "timing_window_p95_upper_bound_us": {
+        "queue_wait": 500,
+        "processing": 10000,
+        "redis_rate_limit": null
+      }
+    },
+    {
+      "round": "08-baseline-redis_off",
+      "variant": "baseline",
+      "redis_enabled": false,
+      "qps": 60822.91,
+      "worker_cpu_percent_sum": 268.24,
+      "estimated_worker_cpu_us_per_request": 44.10180308702757,
+      "system_context_switches_per_sec": 277348.37,
+      "system_context_switches_per_request": 4.5599325977662035,
+      "timing_window_p95_upper_bound_us": {
+        "queue_wait": 250,
+        "processing": 5000,
+        "redis_rate_limit": null
+      }
+    },
+    {
+      "round": "09-baseline-redis_off",
+      "variant": "baseline",
+      "redis_enabled": false,
+      "qps": 61335.602,
+      "worker_cpu_percent_sum": 270.31,
+      "estimated_worker_cpu_us_per_request": 44.07065247358296,
+      "system_context_switches_per_sec": 280680.46,
+      "system_context_switches_per_request": 4.576142580291297,
+      "timing_window_p95_upper_bound_us": {
+        "queue_wait": 250,
+        "processing": 5000,
+        "redis_rate_limit": null
+      }
+    },
+    {
+      "round": "10-candidate-redis_off",
+      "variant": "candidate",
+      "redis_enabled": false,
+      "qps": 51389.747,
+      "worker_cpu_percent_sum": 271.02,
+      "estimated_worker_cpu_us_per_request": 52.738146385503704,
+      "system_context_switches_per_sec": 241133.59,
+      "system_context_switches_per_request": 4.692250965936843,
+      "timing_window_p95_upper_bound_us": {
+        "queue_wait": 500,
+        "processing": 10000,
+        "redis_rate_limit": null
+      }
+    },
+    {
+      "round": "11-baseline-redis_on",
+      "variant": "baseline",
+      "redis_enabled": true,
+      "qps": 39842.572,
+      "worker_cpu_percent_sum": 300.75,
+      "estimated_worker_cpu_us_per_request": 75.48458467992478,
+      "system_context_switches_per_sec": 265286.37,
+      "system_context_switches_per_request": 6.658364575459636,
+      "timing_window_p95_upper_bound_us": {
+        "queue_wait": 500,
+        "processing": 10000,
+        "redis_rate_limit": 2500
+      }
+    },
+    {
+      "round": "12-candidate-redis_on",
+      "variant": "candidate",
+      "redis_enabled": true,
+      "qps": 36326.907,
+      "worker_cpu_percent_sum": 305.73,
+      "estimated_worker_cpu_us_per_request": 84.1607572040196,
+      "system_context_switches_per_sec": 238076.88,
+      "system_context_switches_per_request": 6.553733848026203,
+      "timing_window_p95_upper_bound_us": {
+        "queue_wait": 500,
+        "processing": 10000,
+        "redis_rate_limit": 1000
+      }
+    }
+  ],
+  "formal_group_medians": {
+    "baseline_redis_off": {
+      "qps": 61222.303,
+      "worker_cpu_percent_sum": 270.31,
+      "estimated_worker_cpu_us_per_request": 44.10180308702757,
+      "system_context_switches_per_sec": 280647.47,
+      "system_context_switches_per_request": 4.576142580291297
+    },
+    "baseline_redis_on": {
+      "qps": 39804.39,
+      "worker_cpu_percent_sum": 300.75,
+      "estimated_worker_cpu_us_per_request": 75.63749092408187,
+      "system_context_switches_per_sec": 265286.37,
+      "system_context_switches_per_request": 6.681696415897844
+    },
+    "candidate_redis_off": {
+      "qps": 51314.698,
+      "worker_cpu_percent_sum": 271.02,
+      "estimated_worker_cpu_us_per_request": 52.99169298655972,
+      "system_context_switches_per_sec": 241133.59,
+      "system_context_switches_per_request": 4.693611256465848
+    },
+    "candidate_redis_on": {
+      "qps": 36516.043,
+      "worker_cpu_percent_sum": 305.76,
+      "estimated_worker_cpu_us_per_request": 84.1607572040196,
+      "system_context_switches_per_sec": 239572.77,
+      "system_context_switches_per_request": 6.555763792516811
+    }
+  },
+  "diagnostic_role_names": {
+    "0": "Worker main/event loop (includes backend initialization)",
+    "1": "sender",
+    "2": "business pool",
+    "3": "other helper threads"
+  },
+  "diagnostic_probes": {
+    "baseline": {
+      "scope": "One Redis-off diagnostic load, 2000000 measured + 100000 same-connection warmup requests. Profile covers startup through shutdown, not only client timing window.",
+      "result": {
+        "duration_sec": 33.414,
+        "attempted": 2000000,
+        "successful": 2000000,
+        "failed": 0,
+        "not_attempted": 0,
+        "success_rate_percent": 100.0,
+        "qps": 59855.151,
+        "latency_ms": {
+          "sample_count": 20000,
+          "mean": 3.234,
+          "p50": 3.053,
+          "p95": 6.076,
+          "p99": 8.005,
+          "max": 13.564
+        },
+        "errors": {}
+      },
+      "sites": [
+        {
+          "role": 2,
+          "site_offset": "0xd297",
+          "function": "CLogicSocket::threadRecvProcFunc(char*)",
+          "source_location": "/home/yzy/epoll-observability/server/logic/ngx_c_slogic.cxx:223",
+          "calls": 2100000,
+          "wait_ns": 2221038365780,
+          "hold_ns": 530988604,
+          "sends": 0,
+          "wait_ge_10us": 1582912,
+          "wait_ge_100us": 1558758,
+          "mean_wait_us": 1057.6373170380953,
+          "mean_hold_us": 0.2528517161904762,
+          "sends_per_outer_lock": 0.0
+        },
+        {
+          "role": 2,
+          "site_offset": "0x113a5",
+          "function": "CSocekt::msgSend(char*)",
+          "source_location": "/home/yzy/epoll-observability/server/net/ngx_c_socket.cxx:386",
+          "calls": 2100000,
+          "wait_ns": 164986617104,
+          "hold_ns": 1912617964,
+          "sends": 0,
+          "wait_ge_10us": 109272,
+          "wait_ge_100us": 101047,
+          "mean_wait_us": 78.56505576380953,
+          "mean_hold_us": 0.9107704590476191,
+          "sends_per_outer_lock": 0.0
+        },
+        {
+          "role": 1,
+          "site_offset": "0x11a0a",
+          "function": "CSocekt::ServerSendQueueThread(void*)",
+          "source_location": "/home/yzy/epoll-observability/server/net/ngx_c_socket.cxx:740",
+          "calls": 201691,
+          "wait_ns": 25711089037,
+          "hold_ns": 55585758898,
+          "sends": 2100000,
+          "wait_ge_10us": 32432,
+          "wait_ge_100us": 31634,
+          "mean_wait_us": 127.47762189190395,
+          "mean_hold_us": 275.5986082571855,
+          "sends_per_outer_lock": 10.411966820532399
+        },
+        {
+          "role": 3,
+          "site_offset": "0x12fed",
+          "function": "CSocekt::ServerRecyConnectionThread(void*)",
+          "source_location": "/home/yzy/epoll-observability/server/net/ngx_c_socket_conn.cxx:208",
+          "calls": 704,
+          "wait_ns": 741607792,
+          "hold_ns": 230005,
+          "sends": 0,
+          "wait_ge_10us": 409,
+          "wait_ge_100us": 406,
+          "mean_wait_us": 1053.4201590909092,
+          "mean_hold_us": 0.32671164772727274,
+          "sends_per_outer_lock": 0.0
+        },
+        {
+          "role": 3,
+          "site_offset": "0xbb56",
+          "function": "CLogicSocket::procPingTimeOutChecking(_STRUC_MSG_HEADER*, long)",
+          "source_location": "/home/yzy/epoll-observability/server/logic/ngx_c_slogic.cxx:304",
+          "calls": 1400,
+          "wait_ns": 37262133,
+          "hold_ns": 162822,
+          "sends": 0,
+          "wait_ge_10us": 21,
+          "wait_ge_100us": 20,
+          "mean_wait_us": 26.61580928571429,
+          "mean_hold_us": 0.11630142857142857,
+          "sends_per_outer_lock": 0.0
+        },
+        {
+          "role": 0,
+          "site_offset": "0x11e5f",
+          "function": "CSocekt::ngx_epoll_process_events(int)",
+          "source_location": "/home/yzy/epoll-observability/server/net/ngx_c_socket.cxx:677",
+          "calls": 126256,
+          "wait_ns": 64607710509,
+          "hold_ns": 24993063606,
+          "sends": 0,
+          "wait_ge_10us": 41721,
+          "wait_ge_100us": 40856,
+          "mean_wait_us": 511.7199222928019,
+          "mean_hold_us": 197.95545246166517,
+          "sends_per_outer_lock": 0.0
+        },
+        {
+          "role": 0,
+          "site_offset": "0x1163e",
+          "function": "CSocekt::printTDInfo()",
+          "source_location": "/home/yzy/epoll-observability/server/net/ngx_c_socket.cxx:488",
+          "calls": 126292,
+          "wait_ns": 16950653551,
+          "hold_ns": 10462188,
+          "sends": 0,
+          "wait_ge_10us": 11457,
+          "wait_ge_100us": 10834,
+          "mean_wait_us": 134.2179516596459,
+          "mean_hold_us": 0.08284125677002503,
+          "sends_per_outer_lock": 0.0
+        },
+        {
+          "role": 0,
+          "site_offset": "0x1120f",
+          "function": "CSocekt::StopReceiving()",
+          "source_location": "/home/yzy/epoll-observability/server/net/ngx_c_socket.cxx:360",
+          "calls": 4,
+          "wait_ns": 80,
+          "hold_ns": 1196240,
+          "sends": 0,
+          "wait_ge_10us": 0,
+          "wait_ge_100us": 0,
+          "mean_wait_us": 0.02,
+          "mean_hold_us": 299.06,
+          "sends_per_outer_lock": 0.0
+        },
+        {
+          "role": 0,
+          "site_offset": "0x1210c",
+          "function": "CSocekt::DrainSendQueue(int)",
+          "source_location": "/home/yzy/epoll-observability/server/net/ngx_c_socket.cxx:373",
+          "calls": 4,
+          "wait_ns": 410,
+          "hold_ns": 752035,
+          "sends": 0,
+          "wait_ge_10us": 0,
+          "wait_ge_100us": 0,
+          "mean_wait_us": 0.1025,
+          "mean_hold_us": 188.00875,
+          "sends_per_outer_lock": 0.0
+        }
+      ],
+      "roles": {
+        "0": {
+          "send_calls": 64,
+          "send_ns": 2485431,
+          "recv_calls": 2100328,
+          "recv_ns": 3668052662,
+          "posts": 4,
+          "thread_user_us": 2309978,
+          "thread_system_us": 13438492,
+          "voluntary": 134175,
+          "involuntary": 396538,
+          "cpu_us": 15748470,
+          "context_switches": 530713
+        },
+        "1": {
+          "send_calls": 2100000,
+          "send_ns": 54365297234,
+          "recv_calls": 0,
+          "recv_ns": 0,
+          "posts": 0,
+          "thread_user_us": 2031208,
+          "thread_system_us": 43916369,
+          "voluntary": 219894,
+          "involuntary": 160209,
+          "cpu_us": 45947577,
+          "context_switches": 380103
+        },
+        "2": {
+          "send_calls": 0,
+          "send_ns": 0,
+          "recv_calls": 0,
+          "recv_ns": 0,
+          "posts": 2100000,
+          "thread_user_us": 9073977,
+          "thread_system_us": 25372807,
+          "voluntary": 4091924,
+          "involuntary": 200108,
+          "cpu_us": 34446784,
+          "context_switches": 4292032
+        },
+        "3": {
+          "send_calls": 0,
+          "send_ns": 0,
+          "recv_calls": 0,
+          "recv_ns": 0,
+          "posts": 0,
+          "thread_user_us": 15933,
+          "thread_system_us": 38731,
+          "voluntary": 1740,
+          "involuntary": 183,
+          "cpu_us": 54664,
+          "context_switches": 1923
+        }
+      },
+      "cpu_us_per_successful_warmup_and_measured_request": 45.80833095238095,
+      "system_cpu_us_per_successful_warmup_and_measured_request": 39.41257095238095,
+      "context_switches_per_successful_warmup_and_measured_request": 2.478462380952381,
+      "cleanup": {
+        "confirmed": true,
+        "context": {
+          "tcp_port": 18080,
+          "master_pid": 19873,
+          "master_start_ticks": 181008,
+          "workers": [
+            {
+              "pid": 19875,
+              "start_ticks": 181008
+            },
+            {
+              "pid": 19876,
+              "start_ticks": 181008
+            },
+            {
+              "pid": 19877,
+              "start_ticks": 181008
+            },
+            {
+              "pid": 19878,
+              "start_ticks": 181008
+            }
+          ]
+        },
+        "config_removed": true,
+        "port_released": true,
+        "original_binary_config_unchanged": true
+      }
+    },
+    "candidate": {
+      "scope": "One Redis-off diagnostic load, 2000000 measured + 100000 same-connection warmup requests. Profile covers startup through shutdown, not only client timing window.",
+      "result": {
+        "duration_sec": 40.15,
+        "attempted": 2000000,
+        "successful": 2000000,
+        "failed": 0,
+        "not_attempted": 0,
+        "success_rate_percent": 100.0,
+        "qps": 49812.878,
+        "latency_ms": {
+          "sample_count": 20000,
+          "mean": 3.86,
+          "p50": 3.653,
+          "p95": 7.762,
+          "p99": 10.681,
+          "max": 22.026
+        },
+        "errors": {}
+      },
+      "sites": [
+        {
+          "role": 2,
+          "site_offset": "0xd297",
+          "function": "CLogicSocket::threadRecvProcFunc(char*)",
+          "source_location": "/home/yzy/epoll-observability/server/logic/ngx_c_slogic.cxx:223",
+          "calls": 2100000,
+          "wait_ns": 3775645016680,
+          "hold_ns": 612137701,
+          "sends": 0,
+          "wait_ge_10us": 1694763,
+          "wait_ge_100us": 1693393,
+          "mean_wait_us": 1797.9261984190475,
+          "mean_hold_us": 0.29149414333333334,
+          "sends_per_outer_lock": 0.0
+        },
+        {
+          "role": 2,
+          "site_offset": "0x12073",
+          "function": "CSocekt::msgSend(char*)",
+          "source_location": "/home/yzy/epoll-observability/server/net/ngx_c_socket.cxx:386",
+          "calls": 2100000,
+          "wait_ns": 292010355817,
+          "hold_ns": 64038625264,
+          "sends": 2100000,
+          "wait_ge_10us": 122917,
+          "wait_ge_100us": 122304,
+          "mean_wait_us": 139.05255038904764,
+          "mean_hold_us": 30.494583459047618,
+          "sends_per_outer_lock": 1.0
+        },
+        {
+          "role": 3,
+          "site_offset": "0x130ad",
+          "function": "CSocekt::ServerRecyConnectionThread(void*)",
+          "source_location": "/home/yzy/epoll-observability/server/net/ngx_c_socket_conn.cxx:208",
+          "calls": 844,
+          "wait_ns": 1004461870,
+          "hold_ns": 265102,
+          "sends": 0,
+          "wait_ge_10us": 413,
+          "wait_ge_100us": 413,
+          "mean_wait_us": 1190.1206990521327,
+          "mean_hold_us": 0.3141018957345972,
+          "sends_per_outer_lock": 0.0
+        },
+        {
+          "role": 3,
+          "site_offset": "0xbb56",
+          "function": "CLogicSocket::procPingTimeOutChecking(_STRUC_MSG_HEADER*, long)",
+          "source_location": "/home/yzy/epoll-observability/server/logic/ngx_c_slogic.cxx:304",
+          "calls": 1600,
+          "wait_ns": 55852882,
+          "hold_ns": 203743,
+          "sends": 0,
+          "wait_ge_10us": 22,
+          "wait_ge_100us": 22,
+          "mean_wait_us": 34.90805125,
+          "mean_hold_us": 0.127339375,
+          "sends_per_outer_lock": 0.0
+        },
+        {
+          "role": 0,
+          "site_offset": "0x1182f",
+          "function": "CSocekt::ngx_epoll_process_events(int)",
+          "source_location": "/home/yzy/epoll-observability/server/net/ngx_c_socket.cxx:683",
+          "calls": 132722,
+          "wait_ns": 81081031188,
+          "hold_ns": 21146205809,
+          "sends": 0,
+          "wait_ge_10us": 37563,
+          "wait_ge_100us": 37039,
+          "mean_wait_us": 610.9087505311855,
+          "mean_hold_us": 159.32705812902157,
+          "sends_per_outer_lock": 0.0
+        },
+        {
+          "role": 0,
+          "site_offset": "0x1144e",
+          "function": "CSocekt::printTDInfo()",
+          "source_location": "/home/yzy/epoll-observability/server/net/ngx_c_socket.cxx:494",
+          "calls": 132773,
+          "wait_ns": 45188446805,
+          "hold_ns": 13403817,
+          "sends": 0,
+          "wait_ge_10us": 20528,
+          "wait_ge_100us": 20450,
+          "mean_wait_us": 340.34364520648023,
+          "mean_hold_us": 0.10095288198654848,
+          "sends_per_outer_lock": 0.0
+        },
+        {
+          "role": 0,
+          "site_offset": "0x1120f",
+          "function": "CSocekt::StopReceiving()",
+          "source_location": "/home/yzy/epoll-observability/server/net/ngx_c_socket.cxx:360",
+          "calls": 4,
+          "wait_ns": 150,
+          "hold_ns": 1221109,
+          "sends": 0,
+          "wait_ge_10us": 0,
+          "wait_ge_100us": 0,
+          "mean_wait_us": 0.0375,
+          "mean_hold_us": 305.27725,
+          "sends_per_outer_lock": 0.0
+        },
+        {
+          "role": 0,
+          "site_offset": "0x11aec",
+          "function": "CSocekt::DrainSendQueue(int)",
+          "source_location": "/home/yzy/epoll-observability/server/net/ngx_c_socket.cxx:373",
+          "calls": 4,
+          "wait_ns": 380,
+          "hold_ns": 640535,
+          "sends": 0,
+          "wait_ge_10us": 0,
+          "wait_ge_100us": 0,
+          "mean_wait_us": 0.095,
+          "mean_hold_us": 160.13375,
+          "sends_per_outer_lock": 0.0
+        }
+      ],
+      "roles": {
+        "0": {
+          "send_calls": 64,
+          "send_ns": 2652902,
+          "recv_calls": 2100402,
+          "recv_ns": 3206200850,
+          "posts": 4,
+          "thread_user_us": 2218411,
+          "thread_system_us": 12372844,
+          "voluntary": 139288,
+          "involuntary": 178677,
+          "cpu_us": 14591255,
+          "context_switches": 317965
+        },
+        "1": {
+          "send_calls": 0,
+          "send_ns": 0,
+          "recv_calls": 0,
+          "recv_ns": 0,
+          "posts": 0,
+          "thread_user_us": 244,
+          "thread_system_us": 0,
+          "voluntary": 4,
+          "involuntary": 0,
+          "cpu_us": 244,
+          "context_switches": 4
+        },
+        "2": {
+          "send_calls": 2100000,
+          "send_ns": 63188337951,
+          "recv_calls": 0,
+          "recv_ns": 0,
+          "posts": 0,
+          "thread_user_us": 10913027,
+          "thread_system_us": 88601672,
+          "voluntary": 4544431,
+          "involuntary": 373870,
+          "cpu_us": 99514699,
+          "context_switches": 4918301
+        },
+        "3": {
+          "send_calls": 0,
+          "send_ns": 0,
+          "recv_calls": 0,
+          "recv_ns": 0,
+          "posts": 0,
+          "thread_user_us": 18201,
+          "thread_system_us": 44753,
+          "voluntary": 1963,
+          "involuntary": 118,
+          "cpu_us": 62954,
+          "context_switches": 2081
+        }
+      },
+      "cpu_us_per_successful_warmup_and_measured_request": 54.36626285714286,
+      "system_cpu_us_per_successful_warmup_and_measured_request": 48.10441380952381,
+      "context_switches_per_successful_warmup_and_measured_request": 2.494452857142857,
+      "cleanup": {
+        "confirmed": true,
+        "context": {
+          "tcp_port": 18080,
+          "master_pid": 20657,
+          "master_start_ticks": 184693,
+          "workers": [
+            {
+              "pid": 20658,
+              "start_ticks": 184694
+            },
+            {
+              "pid": 20659,
+              "start_ticks": 184694
+            },
+            {
+              "pid": 20660,
+              "start_ticks": 184694
+            },
+            {
+              "pid": 20661,
+              "start_ticks": 184694
+            }
+          ]
+        },
+        "config_removed": true,
+        "port_released": true,
+        "note": "Process/port/config checks completed in driver before old sender-lock assertion; offline check confirms sender exists with zero I/O lock acquisitions, all 2100000 I/O sends are accounted for."
+      }
+    }
+  },
+  "tool_hashes": {
+    "lock_profile.c": "10789b6b23c002f15dee8c4cb1025b40cdc171be988df5aa53ee0a6356b43c1b",
+    "lock_profile.so": "bdbedfb91d8f885cb44860670c5089c0fa68a0b25ccd64ce1026871c0827e6fa",
+    "profile.py": "09825be4edd030d425797dd082d696e2480bc7d8543efa16d558e8bcf7de824d"
+  },
+  "boundaries": [
+    "Formal CPU estimates align samples to measurement windows; resource CPU percent summaries are sampled means, not exact per-request CPU measurements.",
+    "Diagnostic mutex timing records outermost acquisitions only. Wait/hold values are wall time including descheduling; summed waits across threads are not elapsed time or CPU.",
+    "Averages cover startup, warmup, measurement and shutdown; dominant hot sites have exactly 2100000 calls.",
+    "Preload profiling changes timing. One pair supports mechanism analysis, not new formal throughput or exact attribution of the regression.",
+    "Baseline retains dedicated sender; candidate routes all 2100000 Ping responses through business threads. Both retain all original business I/O mutex acquisitions.",
+    "Single diagnostic pair has no independent uninstrumented replication beyond the prior 12 formal rounds; no cache-miss/futex kernel-cycle breakdown collected."
+  ],
+  "probe_harness_issues": [
+    "Initial preflight output used getenv storage subsequently overwritten by process-title rewrite; corrected with private path copy. All owned processes exited and config removed.",
+    "Initial send-count assertion included 64 MySQL initialization sends; corrected offline to I/O-lock-held sends, confirming exactly 10 preflight and 2100000 load sends. No extra load repeated.",
+    "The running driver initially required sender I/O lock sites for candidate. Candidate correctly has zero sender acquisitions; verified sender presence, complete sends and prior cleanup offline without rerunning."
+  ],
+  "cleanup_verified": {
+    "all_owned_processes_exited": true,
+    "tcp_18080_released": true,
+    "all_private_configs_removed": true,
+    "original_mysql_3306_listening": true,
+    "original_config_and_frozen_binaries_unchanged": true,
+    "product_source_and_tests_unchanged": true
+  }
+}

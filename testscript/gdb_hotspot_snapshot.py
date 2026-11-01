@@ -10,7 +10,8 @@ for inferior in gdb.inferiors():
     threads=inferior.threads()
     if not threads:continue
     threads[0].switch()
-    item={'pid':inferior.pid,'locks':{},'threads':[]}
+    item={'pid':inferior.pid,'locks':{},'threads':[],
+          'locking_model':'per_connection' if any(f.name=='ioMutex' for f in gdb.lookup_type('ngx_connection_s').fields()) else 'worker_global'}
     expressions={'io':'&g_socket.m_ioMutex','send_queue':'&g_socket.m_sendMessageQueueMutex',
                  'receive_queue':'&CThreadPool::m_pthreadMutex',
                  'idle_condition_0':'&CThreadPool::m_pthreadCond.__data.__g_signals[0]',
@@ -27,7 +28,16 @@ for inferior in gdb.inferiors():
                     futex_wait=hex(int(frame.read_register('rdi')))
             except (gdb.error,ValueError):pass
             while frame and len(frames)<14:
-                frames.append(frame.name() or hex(int(frame.pc())));frame=frame.older()
+                frames.append(frame.name() or hex(int(frame.pc())))
+                if item['locking_model']=='per_connection':
+                    for name in ('conn','p_Conn','pConn'):
+                        try:
+                            conn=frame.read_var(name)
+                            if conn.type.strip_typedefs().code==gdb.TYPE_CODE_PTR and int(conn):
+                                address=hex(int(conn['ioMutex'].address))
+                                item['locks']['connection_io@'+address]=address
+                        except (gdb.error,ValueError,TypeError):pass
+                frame=frame.older()
         except gdb.error:pass
         item['threads'].append({'tid':thread.ptid[1],'frames':frames,'futex_wait':futex_wait})
     result['inferiors'].append(item)
