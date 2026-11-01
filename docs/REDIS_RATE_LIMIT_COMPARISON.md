@@ -78,3 +78,8 @@ Redis测量期CPU均值约64.48%～64.72%（100%表示一个逻辑CPU），没�
 私有Redis、监控MySQL、TCP/Master/Worker、HTTP和客户端均退出；各TCP/HTTP端口、6379及私有MySQL端口60449释放，私有库数据目录和临时TCP配置已删除。原MySQL仍为PID2310、3306监听，本机nginx.conf哈希保持。原始日志和结果保留，不是活动服务资源。
 
 短预检目录为artifacts/monitor-overhead-redis_comparison_smoke-jeblgj_i/，正式目录为artifacts/monitor-overhead-redis_comparison_formal-4juju_4b/；原始产物不入Git。脱敏逐轮结果、来源和哈希见[本批验收记录](../evaluation/redis_rate_limit_comparison_20261101/acceptance.json)。本批仅增加测试入口和离线分析，不修改产品实现，不部署、调用模型或重建索引；本轮测量已结束。
+
+
+## 后续状态更新
+
+O2构建对照已完成并保留约8%的小幅收益；其O0重测比本页基线下降约12%，且O0二进制哈希不同。这个变化大于本次优化收益，下一批优先审计构建、方法和环境的共同变化，而非继续单独优化Redis。见[当前结论与下一批](CURRENT_STATUS.md#当前结论与下一批)，本页原始六轮和验收结果保持。
