@@ -116,8 +116,15 @@ def thread_comparison_order(counts, screen=False):
             'thread counts must be distinct positive values, at least two')
     if screen:
         return [(n, False) for n in counts] + [(n, True) for n in reversed(counts)]
-    require(len(counts) == 2, 'formal thread comparison requires baseline and one candidate')
-    return [(counts[1 if level == 2 else 0], flag) for level, flag in OPTIMIZATION_ORDER]
+    require(len(counts) in (2, 3), 'formal thread comparison supports two or three configurations')
+    if len(counts) == 2:
+        return [(counts[1 if level == 2 else 0], flag) for level, flag in OPTIMIZATION_ORDER]
+    order = []
+    for shift in range(3):
+        rotated = counts[shift:] + counts[:shift]
+        order.extend((n, False) for n in rotated)
+        order.extend((n, True) for n in reversed(rotated))
+    return order
 
 
 def free_tcp_port():
@@ -445,7 +452,7 @@ def main():
             require(sha(ROOT/name) == expected, 'resume frozen input changed: '+name)
         require(not (root/'resume-owned-services.json').exists(), 'a resume session already has evidence; inspect before another resume')
         prior_runs = json.loads((root/'runs.json').read_text())
-        require(0 < len(prior_runs) < 12, 'no partial optimization comparison to resume')
+        require(0 < len(prior_runs) < (len(thread_order) if thread_order else 12), 'no partial comparison to resume')
         for index, run in enumerate(prior_runs):
             level, flag = thread_order[index] if thread_order else OPTIMIZATION_ORDER[index]
             label = f'threads_{level}' if thread_order else args.comparison_labels[1 if level==2 else 0]

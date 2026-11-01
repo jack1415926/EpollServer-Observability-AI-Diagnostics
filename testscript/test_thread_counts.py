@@ -21,7 +21,10 @@ class ThreadCountTests(unittest.TestCase):
                                  (32,True),(16,True),(8,True),(120,True)])
         formal=benchmark.thread_comparison_order([120,8])
         self.assertEqual(Counter(formal),Counter({(n,flag):3 for n in (120,8) for flag in (False,True)}))
-        for counts in ([120],[120,120],[120,0],[120,-8],[120,8,16]):
+        common=benchmark.thread_comparison_order([120,8,64])
+        self.assertEqual(len(common),18)
+        self.assertEqual(Counter(common),Counter({(n,flag):3 for n in (120,8,64) for flag in (False,True)}))
+        for counts in ([120],[120,120],[120,0],[120,-8],[120,8,16,32]):
             with self.subTest(counts=counts),self.assertRaises(ValueError):benchmark.thread_comparison_order(counts)
 
     def test_screen_cannot_pass_default_formal_summary(self):
