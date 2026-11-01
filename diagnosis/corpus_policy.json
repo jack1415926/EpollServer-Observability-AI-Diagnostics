@@ -1,5 +1,5 @@
 {
-  "version": "baseline-stability-status-20261101",
+  "version": "cancel-baseline-retest-20261101",
   "reviewed_on": "2026-11-01",
   "sources": {
     "README.md": {
@@ -10,7 +10,7 @@
         "project"
       ],
       "source_quality": "project_maintained_contract",
-      "reviewed_sha256": "7e5d9569285be069dd5e7ffbeb63dda5166c7fed4d95f2ed17edbefb987864cd",
+      "reviewed_sha256": "0976401c71b6a656ad03128f6601b4ad92743d50e81bdb1ec9112a328aa29645",
       "sections": {
         "从哪里开始": {
           "layer": "planning_progress",
@@ -30,7 +30,7 @@
         "project"
       ],
       "source_quality": "project_progress_or_proposal",
-      "reviewed_sha256": "78b6030451ef34ae53a2c6a1fa232222aded078334a3550f405cda2417f427f1",
+      "reviewed_sha256": "9cdee6d47eace6ed4fb04678dff1b9dd849e0bce0c5b2952f85a1a0f1608931e",
       "sections": {
         "阶段 5 确认范围（2026-10-25）": {
           "layer": "current_contract",
@@ -138,7 +138,7 @@
         "project"
       ],
       "source_quality": "project_case_record",
-      "reviewed_sha256": "babdda2d93896aa3dbf8c6f6a8c8d96dfe3afe401f4fda82867ef764b475fb75",
+      "reviewed_sha256": "142c5a204a1ffbe60b0d00559eec0a97b85c6f65ae1dad08468fe14dcfc6c7d8",
       "sections": {
         "2026-10-26：诊断格式契约与Recall审计": {
           "layer": "historical_case",
@@ -226,7 +226,7 @@
           "source_quality": "project_progress_or_proposal",
           "published_on": "2026-11-01"
         },
-        "2026-11-01：O0跨批回落大于O2收益（待定位）": {
+        "2026-11-01：O0跨批差异（取消专项排查）": {
           "layer": "planning_progress",
           "source_quality": "project_progress_or_proposal",
           "published_on": "2026-11-01"
