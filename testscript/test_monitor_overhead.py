@@ -70,6 +70,10 @@ class MonitorOverheadTests(unittest.TestCase):
         self.assertAlmostEqual(result['O2_vs_O0']['redis_off']['qps_change_percent'],20)
         self.assertAlmostEqual(result['O2_vs_O0']['redis_on']['sampled_p95_change_percent'],-20)
         with self.assertRaises(ValueError):benchmark.summarize_optimization(runs[:-1])
+        variants=[{**r,'optimization':'candidate' if r['optimization']=='O2' else 'baseline'} for r in runs]
+        comparison=benchmark.summarize_optimization(variants,('baseline','candidate'))
+        self.assertEqual(set(comparison['builds']),{'baseline','candidate'})
+        self.assertAlmostEqual(comparison['candidate_vs_baseline']['redis_off']['qps_change_percent'],20)
 
     def test_tcp_port_selection_checks_all_local_addresses(self):
         with socket.socket() as occupied:

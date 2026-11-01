@@ -67,7 +67,7 @@ def run_case(binary, source, root, name, signo, crash=False):
     directory = root / name
     directory.mkdir()
     with socket.socket() as reservation:
-        reservation.bind(("127.0.0.1", 0))
+        reservation.bind(("0.0.0.0", 0))
         port = reservation.getsockname()[1]
     config = directory / "nginx.conf"
     config.write_text(configure(source, port), encoding="utf-8")

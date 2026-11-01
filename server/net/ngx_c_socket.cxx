@@ -732,6 +732,11 @@ void* CSocekt::ServerSendQueueThread(void* threadData)
         if(g_stopEvent != 0)  //要求整个进程退出
             break;
 
+        // A wake can drain many messages, leaving notifications for an already empty queue.
+        // Any later enqueue posts its own notification, so skipping here cannot lose new work.
+        if (pSocketObj->m_iSendMsgQueueCount.load() == 0)
+            continue;
+
         std::lock_guard<std::recursive_mutex> ioLock(pSocketObj->m_ioMutex);
         if(pSocketObj->m_iSendMsgQueueCount > 0) //原子的 
         {

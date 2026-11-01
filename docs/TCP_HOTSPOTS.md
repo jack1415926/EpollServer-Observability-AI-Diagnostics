@@ -56,3 +56,8 @@ PYTHONPATH=testscript .venv/bin/python -m unittest test_tcp_hotspots -v
 预检先验证10次Ping、5个调试目标、锁地址及退出。发现gdb在首个Worker退出后会暂停剩余目标，已补选择Master并继续全部目标；最初预检在超时后由gdb退出清理，记录保留。首个负载尝试因上下文缺tcp_port在发请求前拒绝，补齐与现有均衡客户端的契约后，完成唯一一轮实际负载；未重复已有请求测量。
 
 最终预检及实际负载均确认Master/Worker和gdb/客户端退出，端口释放，临时TCP配置删除；证据目录保留。本机nginx.conf与O2二进制哈希保持，原MySQL继续运行。原始目录为artifacts/tcp-hotspots-final-20261101/，脱敏结论、来源与哈希见[验收记录](../evaluation/tcp_hotspots_20261101/acceptance.json)。本批无产品实现变更、部署、模型调用或知识索引重建。
+
+
+## 后续小批交付
+
+已完成并保留发送线程空队列快路径：1000个空通知的原生用例不再获取m_ioMutex，实际非空队列仍走原持锁发送。基线/候选同为O2的12轮对照完成2400万测量与120万预热零失败，Redis关闭/开启QPS中位数分别提升2.59%/5.78%。这是首个小幅改进，没有据此改写本页的旧CPU/等待样本；详细范围见[发送优化](SEND_QUEUE_OPTIMIZATION.md)。

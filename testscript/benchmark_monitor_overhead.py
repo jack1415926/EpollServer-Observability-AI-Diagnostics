@@ -95,15 +95,15 @@ def summarize_redis(runs):
     return groups
 
 
-def summarize_optimization(runs):
-    groups = {name: summarize_redis([r for r in runs if r['optimization'] == name]) for name in ('O0','O2')}
+def summarize_optimization(runs, labels=('O0','O2')):
+    groups = {name: summarize_redis([r for r in runs if r['optimization'] == name]) for name in labels}
     comparisons = {}
     for condition in ('redis_off','redis_on'):
-        before, after = groups['O0'][condition], groups['O2'][condition]
+        before, after = groups[labels[0]][condition], groups[labels[1]][condition]
         comparisons[condition] = {
             'qps_change_percent': (after['median_qps'] / before['median_qps'] - 1) * 100,
             'sampled_p95_change_percent': (after['median_sampled_p95_ms'] / before['median_sampled_p95_ms'] - 1) * 100}
-    return {'builds': groups, 'O2_vs_O0': comparisons}
+    return {'builds': groups, labels[1]+'_vs_'+labels[0]: comparisons}
 
 
 def free_tcp_port():
@@ -370,7 +370,11 @@ def main():
     parser.add_argument('--redis-limit-comparison', action='store_true', help='six frozen Redis off/on rounds; full monitoring in both conditions')
     parser.add_argument('--o2-binary', type=Path, help='with --redis-limit-comparison, compare O0 --binary and isolated O2 binary in 12 frozen rounds')
     parser.add_argument('--resume', type=Path, help='resume a failed optimization comparison after checking frozen binaries and completed rounds')
+    parser.add_argument('--candidate-binary', type=Path, help='same-O2 implementation comparison against --binary; labels baseline/candidate')
     args = parser.parse_args()
+    require(not (args.candidate_binary and args.o2_binary), 'choose --candidate-binary or --o2-binary')
+    args.comparison_labels = ('baseline','candidate') if args.candidate_binary else ('O0','O2')
+    if args.candidate_binary: args.o2_binary = args.candidate_binary
     require(args.balanced or args.balance_tolerance_percent == 0, 'balance tolerance requires --balanced')
     if args.balanced:
         allocation_bounds(200, 4, args.balance_tolerance_percent)
@@ -384,7 +388,7 @@ def main():
     if args.redis_limit_comparison:
         scope = 'redis_comparison_smoke' if args.smoke else 'redis_comparison_formal'
     if args.o2_binary:
-        scope = 'optimization_comparison_smoke' if args.smoke else 'optimization_comparison_formal'
+        scope = ('implementation_comparison_smoke' if args.smoke else 'implementation_comparison_formal') if args.candidate_binary else ('optimization_comparison_smoke' if args.smoke else 'optimization_comparison_formal')
         order = ('full',) * (4 if args.smoke else 12)
         args.o2_binary = args.o2_binary.resolve(strict=True)
     for key in ('binary', 'monitor', 'report'):
@@ -410,13 +414,13 @@ def main():
         require(0 < len(prior_runs) < 12, 'no partial optimization comparison to resume')
         for index, run in enumerate(prior_runs):
             level, flag = OPTIMIZATION_ORDER[index]
-            require(run['optimization'] == f'O{level}' and run['redis_rate_limit_enabled'] == flag and
+            require(run['optimization'] == args.comparison_labels[1 if level==2 else 0] and run['redis_rate_limit_enabled'] == flag and
                     run['successful'] == 2000000 and run['failed'] == run['not_attempted'] == 0,
                     'invalid completed resume round')
             require(json.loads((root/run['directory']/'cleanup.json').read_text())['confirmed'], 'completed round cleanup unconfirmed')
         args.resume_start_index = len(prior_runs) + 1
         level, flag = OPTIMIZATION_ORDER[len(prior_runs)]
-        failed = root/f'{args.resume_start_index:02d}-O{level}-redis_{"on" if flag else "off"}'
+        failed = root/f'{args.resume_start_index:02d}-{args.comparison_labels[1 if level==2 else 0]}-redis_{"on" if flag else "off"}'
         if failed.exists():
             require(not (failed/'measured.json').exists(), 'failed round has workload output; inspect before resuming')
             failed.rename(failed.with_name(failed.name+'-startup-failed'))
@@ -442,6 +446,7 @@ def main():
           'meminfo_before': Path('/proc/meminfo').read_text(), 'order': list(order),
           'redis_rate_limit_order': [flag for _,flag in OPTIMIZATION_ORDER[:len(order)]] if args.o2_binary else list(REDIS_ORDER[:len(order)]) if args.redis_limit_comparison else None,
           'optimization_order': list(OPTIMIZATION_ORDER[:len(order)]) if args.o2_binary else None,
+          'comparison_labels': args.comparison_labels if args.o2_binary else None,
           'targets': None if args.explore or args.redis_limit_comparison else {'qps_drop_percent_max': 5, 'sampled_p95_increase_percent_max': 10, 'request_failures': 0},
           'mode_features': {mode: {'monitor': mode in ('collector', 'events', 'full'),
                                   'monitor_db_enabled': mode in ('events', 'full'),
@@ -481,7 +486,7 @@ def main():
             if args.o2_binary:
                 level, redis_enabled = OPTIMIZATION_ORDER[index - 1]
                 round_args.binary = args.o2_binary if level == 2 else args.binary
-                round_args.optimization = f'O{level}'
+                round_args.optimization = args.comparison_labels[1 if level==2 else 0]
             else:
                 redis_enabled = REDIS_ORDER[index - 1] if args.redis_limit_comparison else True
             runs.append(run_round(round_args, root, index, mode, environment, database, redis_enabled))
@@ -491,7 +496,7 @@ def main():
             'private database port/directory cleanup incomplete')
     summary = {'scope': scope, 'runs': runs, 'cleanup_confirmed': True,
                'local_config_unchanged': True,
-               'groups': None if args.smoke else (summarize_optimization(runs) if args.o2_binary else summarize_redis(runs) if args.redis_limit_comparison else
+               'groups': None if args.smoke else (summarize_optimization(runs,args.comparison_labels) if args.o2_binary else summarize_redis(runs) if args.redis_limit_comparison else
                    exploration_summary(runs) if args.explore else summarize(runs))}
     write(root / 'summary.json', summary)
     print(json.dumps({k: v for k, v in summary.items() if k != 'runs'}, indent=2), flush=True)

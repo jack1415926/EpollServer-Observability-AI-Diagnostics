@@ -1,0 +1,965 @@
+{
+  "scope": "One empty-send-queue fast path, baseline and candidate both O2",
+  "git_base": "9ceec8c48c79ecc47575fe74dc6aabb3806881ec",
+  "source_directory": "artifacts/monitor-overhead-implementation_comparison_formal-qu06zqcw",
+  "source_manifest": {
+    "scope": "implementation_comparison_formal",
+    "git_commit": "9ceec8c48c79ecc47575fe74dc6aabb3806881ec",
+    "system": "Linux-7.0.0-38-generic-x86_64-with-glibc2.43",
+    "python": "3.14.4",
+    "hashes": {
+      "artifacts/send-empty-lock-20261101/binaries/baseline-o2": "b161bc2065eccf9d185cb05ab7b021d56a095bc9d9a2b023beb7ef5c107bd556",
+      "monitor/build/epoll-monitor": "22d8aadfb282416723f437b888b2cd30bd578a6cc31559754bd4b7160c2443ce",
+      "artifacts/stage3-live-dvpeok8b/experiments/round-1-experiment.json": "3b36b1a9514c6d4c0399561d0c31004707f95fda63718f0dc4ae68c6f1eab64c",
+      "testscript/benchmark_monitor_overhead.py": "0b679ce6ccc3a7643a37a67762277a4e6c85f11493930fa3bb4820d09f66fcc6",
+      "testscript/tcp_stress_test.py": "9eaf63c64eaf0b64bed458b240fe5a36fa92a95d51861474941704cd37e12739",
+      "testscript/performance_sampler.py": "f3165e33f7c0c3342ea9d832b526cae5da6a19e1c60715c4f538004503ff25fb",
+      "testscript/benchmark_worker_snapshot.py": "c255efc02fcdd7ad530edab71773f4222227403266160a93be22380d6ac11f25",
+      "testscript/process_group.py": "3466b97e53c2f8bbc8551620871979224c59e9fd359874d599b561759287a21e",
+      "testscript/test_stage3_live.py": "fb05e1fdfe19f8b1784b7e33b7f3eddfd3219f5f62f0602b0704a2110dfd0f5c",
+      "testscript/test_shutdown.py": "4142d7b89ff9f20166f1a9d65d38b00e743f376988dae713f98a3aa13fe016de",
+      "artifacts/send-empty-lock-20261101/binaries/candidate-o2": "266d3a84d93628ff5ae4430dc286ab4b191303075470b4d001fbe76be0d59344",
+      "server/common.mk": "fb36ec32d00b64025501256b2cb024e942cc1ade65f3db353a71f8430444af6f",
+      "server/config.mk": "39d4c3ab4be7d0c2c080b061efaa7528aabbcc4b0574042917e5d23ddf77d70f",
+      "server/makefile": "f4dc5c5a72e1f9c127d4130e1fd0046d3602119ce0e43bf9e03ca2dc0aa223e7",
+      "testscript/balanced_load.py": "9be009c9ced203f94d5271cdfe8ca4a2844adad4f68b1cd8d1c3304885bc7b32"
+    },
+    "local_config_sha256": "47824137d3869b5bd495d8cf8df4d0864e86c03c993731a95dbfb23186e39b2f",
+    "affinity": [
+      0,
+      1,
+      2,
+      3,
+      4,
+      5,
+      6,
+      7,
+      8,
+      9,
+      10,
+      11
+    ],
+    "balanced": true,
+    "allocation_bounds": {
+      "target_connections_per_worker": 50.0,
+      "tolerance_percent": 2.0,
+      "min_connections_per_worker": 49,
+      "max_connections_per_worker": 51
+    },
+    "meminfo_before": "MemTotal:        3431032 kB\nMemFree:         1145648 kB\nMemAvailable:    2008864 kB\nBuffers:           14896 kB\nCached:           982296 kB\nSwapCached:       196408 kB\nActive:           925600 kB\nInactive:         583812 kB\nActive(anon):     327304 kB\nInactive(anon):   186240 kB\nActive(file):     598296 kB\nInactive(file):   397572 kB\nUnevictable:          92 kB\nMlocked:              92 kB\nSwapTotal:       3814396 kB\nSwapFree:        2220848 kB\nZswap:                 0 kB\nZswapped:              0 kB\nDirty:               592 kB\nWriteback:             0 kB\nAnonPages:        489348 kB\nMapped:           435940 kB\nShmem:              1360 kB\nKReclaimable:      73132 kB\nSlab:             322996 kB\nSReclaimable:      73132 kB\nSUnreclaim:       249864 kB\nKernelStack:       19344 kB\nPageTables:        32308 kB\nSecPageTables:         0 kB\nNFS_Unstable:          0 kB\nBounce:                0 kB\nWritebackTmp:          0 kB\nCommitLimit:     5529912 kB\nCommitted_AS:    8708784 kB\nVmallocTotal:   34359738367 kB\nVmallocUsed:       45512 kB\nVmallocChunk:          0 kB\nPercpu:           112128 kB\nHardwareCorrupted:     0 kB\nAnonHugePages:         0 kB\nShmemHugePages:        0 kB\nShmemPmdMapped:        0 kB\nFileHugePages:    202752 kB\nFilePmdMapped:    202752 kB\nCmaTotal:              0 kB\nCmaFree:          984536 kB\nUnaccepted:            0 kB\nBalloon:               0 kB\nGPUActive:        229656 kB\nGPUReclaim:            0 kB\nHugePages_Total:       0\nHugePages_Free:        0\nHugePages_Rsvd:        0\nHugePages_Surp:        0\nHugepagesize:       2048 kB\nHugetlb:               0 kB\nDirectMap4k:      188224 kB\nDirectMap2M:     2957312 kB\nDirectMap1G:     3145728 kB\n",
+    "order": [
+      "full",
+      "full",
+      "full",
+      "full",
+      "full",
+      "full",
+      "full",
+      "full",
+      "full",
+      "full",
+      "full",
+      "full"
+    ],
+    "redis_rate_limit_order": [
+      false,
+      false,
+      true,
+      true,
+      true,
+      true,
+      false,
+      false,
+      false,
+      false,
+      true,
+      true
+    ],
+    "optimization_order": [
+      [
+        0,
+        false
+      ],
+      [
+        2,
+        false
+      ],
+      [
+        0,
+        true
+      ],
+      [
+        2,
+        true
+      ],
+      [
+        2,
+        true
+      ],
+      [
+        0,
+        true
+      ],
+      [
+        2,
+        false
+      ],
+      [
+        0,
+        false
+      ],
+      [
+        0,
+        false
+      ],
+      [
+        2,
+        false
+      ],
+      [
+        0,
+        true
+      ],
+      [
+        2,
+        true
+      ]
+    ],
+    "comparison_labels": [
+      "baseline",
+      "candidate"
+    ],
+    "targets": null,
+    "mode_features": {
+      "full": {
+        "monitor": true,
+        "monitor_db_enabled": true,
+        "http_polling": true
+      }
+    },
+    "limitations": [
+      "same-host Debug Ping, no production capacity claim",
+      "no AI requests or fault-injection load",
+      "Redis/monitoring MySQL inherit runner affinity; TCP/monitor share CPUs 0-3",
+      "three polling endpoints every two seconds, no interactive browser",
+      "historical baseline is context only, not the comparison denominator"
+    ]
+  },
+  "binary_compilation": {
+    "baseline": "-O2 -g",
+    "candidate": "-O2 -g"
+  },
+  "binary_hashes": {
+    "baseline_binary_sha256": "b161bc2065eccf9d185cb05ab7b021d56a095bc9d9a2b023beb7ef5c107bd556",
+    "candidate_binary_sha256": "266d3a84d93628ff5ae4430dc286ab4b191303075470b4d001fbe76be0d59344",
+    "candidate_source_sha256": "d0edf6c9d12b11759aff6feb9814a63cd3e467beadc197b8e304acd20338d995",
+    "config_sha256": "47824137d3869b5bd495d8cf8df4d0864e86c03c993731a95dbfb23186e39b2f"
+  },
+  "product_change": "Read existing atomic send-queue count before acquiring Worker I/O mutex; skip only when empty; actual queue/state handling remains under original locks.",
+  "source_sha256": {
+    "README.md": "d8e7f6ee4d052a0a898df5ceeab80f7754a942587fe46abc7c87089f60af8046",
+    "diagnosis/corpus_policy.json": "c13e48fb9921733ee1654550da14b373282edba7ba0b18eac0bdb57653c049e1",
+    "docs/CURRENT_STATUS.md": "3b7f1d21c44c0932485b253c0971b69d9f872d5d742ee8b913ccd4eb60459688",
+    "docs/DECISIONS.md": "4a0059463d962cf382f39dbaeb3119bca1e8a6e77ee30b86d69e4b43e61d0b3a",
+    "docs/DEVELOPMENT_ISSUES.md": "991b6a6a6d22fdf4fa9f132cfc10b4e589f1ba26f4cded76a3bf6fa7923eed14",
+    "docs/TCP_HOTSPOTS.md": "a589423e00952ef88bea85ea24f84e7cbf1ff7459d5df380cf7c5a1f00538985",
+    "server/net/ngx_c_socket.cxx": "d0edf6c9d12b11759aff6feb9814a63cd3e467beadc197b8e304acd20338d995",
+    "testscript/benchmark_monitor_overhead.py": "0b679ce6ccc3a7643a37a67762277a4e6c85f11493930fa3bb4820d09f66fcc6",
+    "testscript/summarize_redis_comparison.py": "ade20f932f989eea3cbd373c4634f6cb7bc4bba653df3778012316636dc86768",
+    "testscript/test_monitor_overhead.py": "86615cb59beac4a622a0ab6706909cd8a06af6518c44edaf8277a5f5fd0b5a9a",
+    "testscript/test_shutdown.py": "4142d7b89ff9f20166f1a9d65d38b00e743f376988dae713f98a3aa13fe016de",
+    "docs/SEND_QUEUE_OPTIMIZATION.md": "917867000f02cec1a205a35bc7457a7d513370f695fe22a86ed2c76ad7e6426c",
+    "testscript/test_send_queue.cxx": "46994214ced3733d0e95ae647415d26440469c3ca79444dd1108a075c4882a34",
+    "testscript/test_send_queue.py": "8757c7742979bda31bdf6f63fdd2fe08fd1d2942ccac3d73d22a316a8f088202"
+  },
+  "evidence_sha256": {
+    "artifacts/monitor-overhead-implementation_comparison_formal-qu06zqcw/01-baseline-redis_off/cleanup.json": "ecdd0a4447a69584de3743d8e0299473ecb8af751e18eb838dbc94f9c7260472",
+    "artifacts/monitor-overhead-implementation_comparison_formal-qu06zqcw/01-baseline-redis_off/context.json": "3c027c7e1f4de52b016f662fd5f26988c4a709ea703a134d05a90fe97f88a5bd",
+    "artifacts/monitor-overhead-implementation_comparison_formal-qu06zqcw/01-baseline-redis_off/http-samples.json": "5f0558bd9559aa942b3eb6161a95d39f66483ed9ac9e3aae50427bdf101b9110",
+    "artifacts/monitor-overhead-implementation_comparison_formal-qu06zqcw/01-baseline-redis_off/import-readback.json": "ea1797995b4be39728a35284e1a8436c82aa5186b23c56c9abeb9366e2096312",
+    "artifacts/monitor-overhead-implementation_comparison_formal-qu06zqcw/01-baseline-redis_off/measured-resources.json": "9de96dcb0cfd0555c7baf57b0a4ffd052cc9d48745bf79abd78db850772afd70",
+    "artifacts/monitor-overhead-implementation_comparison_formal-qu06zqcw/01-baseline-redis_off/measured.json": "f74916dbdf85a3aa7c4371ea5d31405609b54f256872071084e730d3ba3d9f5a",
+    "artifacts/monitor-overhead-implementation_comparison_formal-qu06zqcw/01-baseline-redis_off/monitor-after.json": "d1a1ccb73e64c1bf575edceb18f969554b6692ac5ca7150724bd39fdce33afb1",
+    "artifacts/monitor-overhead-implementation_comparison_formal-qu06zqcw/01-baseline-redis_off/monitor-before.json": "f63a02b10291be80ba2f5fea27316dc796657bbbc6dc7a99e92d0f1353558838",
+    "artifacts/monitor-overhead-implementation_comparison_formal-qu06zqcw/01-baseline-redis_off/startup.json": "a8832d6653c1d0d52dfee2b33e4f1509beb3f94d97f8f8b36d8d345796a63f89",
+    "artifacts/monitor-overhead-implementation_comparison_formal-qu06zqcw/02-candidate-redis_off/cleanup.json": "edb4a987b8922123dfa520e8abcf123bf9245602aa7c2a707ffcc86c867e54cf",
+    "artifacts/monitor-overhead-implementation_comparison_formal-qu06zqcw/02-candidate-redis_off/context.json": "03d879286737eb9d207a8fb0945e7b149d2caefa688e2f70bf79f4b5cf483f44",
+    "artifacts/monitor-overhead-implementation_comparison_formal-qu06zqcw/02-candidate-redis_off/http-samples.json": "dbd47b000cd404e636d3cb4738e97190e6a6253b2db369a55d0770930fbc84c7",
+    "artifacts/monitor-overhead-implementation_comparison_formal-qu06zqcw/02-candidate-redis_off/import-readback.json": "4a4690436f873da5a3ccf2955accc000b4381149d9be279a35a55cf8b6e5eed8",
+    "artifacts/monitor-overhead-implementation_comparison_formal-qu06zqcw/02-candidate-redis_off/measured-resources.json": "62ad47b76b5861a47c769a07431b98d48ff650f480027a95f4675d9ff8ff207b",
+    "artifacts/monitor-overhead-implementation_comparison_formal-qu06zqcw/02-candidate-redis_off/measured.json": "b99cf092ca7a03fd899f9e9085f08b9a80a0ebccb35d8e11063eaaf6a26dcb7b",
+    "artifacts/monitor-overhead-implementation_comparison_formal-qu06zqcw/02-candidate-redis_off/monitor-after.json": "872cca306d56862a50fe45598e53130c644bd586876442b4e00cb3985006e02b",
+    "artifacts/monitor-overhead-implementation_comparison_formal-qu06zqcw/02-candidate-redis_off/monitor-before.json": "fd2b9cafe7dec8763f755fc69744e7326498780ca63a2b1c5b9c4973d675073f",
+    "artifacts/monitor-overhead-implementation_comparison_formal-qu06zqcw/02-candidate-redis_off/startup.json": "93a6aea9c07562d143f0d70862101f0f920b467e90b0c38c6ab87885e75d6b56",
+    "artifacts/monitor-overhead-implementation_comparison_formal-qu06zqcw/03-baseline-redis_on/cleanup.json": "5ea732d14c269c369aae81bd208521aa797787cb883e0dfe5566e61e1318054b",
+    "artifacts/monitor-overhead-implementation_comparison_formal-qu06zqcw/03-baseline-redis_on/context.json": "545c9ae023fd03d421704d9d1a517f90ab11f42679b6c83e77a7d47154cef43a",
+    "artifacts/monitor-overhead-implementation_comparison_formal-qu06zqcw/03-baseline-redis_on/http-samples.json": "6511f63a2aedff587ecc616a5c7481d762fe9b50dea5c6fbd50aa7072799f75c",
+    "artifacts/monitor-overhead-implementation_comparison_formal-qu06zqcw/03-baseline-redis_on/import-readback.json": "b921ddb0a7e48540d49e4f8e4606dcaf0e4dc5987fedc577eca9016f61b50332",
+    "artifacts/monitor-overhead-implementation_comparison_formal-qu06zqcw/03-baseline-redis_on/measured-resources.json": "82e3d0e2f568e7692f7859bcd354d8e9eb0ebbfa7c6d2cbad889155eb4e41253",
+    "artifacts/monitor-overhead-implementation_comparison_formal-qu06zqcw/03-baseline-redis_on/measured.json": "59a4e01923ac2882d58c922e008541ff40492adf3214df37bb82bd0afbd8bdb8",
+    "artifacts/monitor-overhead-implementation_comparison_formal-qu06zqcw/03-baseline-redis_on/monitor-after.json": "50ac1ec5c0a982e35ab2ba7f4108a36e7cb41f7343c6f309b42100c370a3fee8",
+    "artifacts/monitor-overhead-implementation_comparison_formal-qu06zqcw/03-baseline-redis_on/monitor-before.json": "70f92e4745519390791bb890e336400e76634c7a29cc6623dd3d549444e4cd1f",
+    "artifacts/monitor-overhead-implementation_comparison_formal-qu06zqcw/03-baseline-redis_on/startup.json": "047f678effffa7a28a0c8c453d0cf033ac14cc6fde9ac83ad9d9fb755215c085",
+    "artifacts/monitor-overhead-implementation_comparison_formal-qu06zqcw/04-candidate-redis_on/cleanup.json": "c580b139a70aee7ed07362464511ff239f222279d313a16fc0c459638000a925",
+    "artifacts/monitor-overhead-implementation_comparison_formal-qu06zqcw/04-candidate-redis_on/context.json": "f333fdc20ca83fcf644335cdc0389c68f1bcd09508bbd75f5261f11e77e582eb",
+    "artifacts/monitor-overhead-implementation_comparison_formal-qu06zqcw/04-candidate-redis_on/http-samples.json": "9c2b8b296f5f66fa8bcfc07d529256e12129458bec7ae9e1b49c61ee8e645a03",
+    "artifacts/monitor-overhead-implementation_comparison_formal-qu06zqcw/04-candidate-redis_on/measured-resources.json": "f0bdeb1ceb6da02a6f4020c4b149fc6da6341b42ceb8d3c0bb00d691e2db9787",
+    "artifacts/monitor-overhead-implementation_comparison_formal-qu06zqcw/04-candidate-redis_on/measured.json": "e29261e94b43d822836027dc34520c254a53b052bc43b8edfa3212ae894b9fda",
+    "artifacts/monitor-overhead-implementation_comparison_formal-qu06zqcw/04-candidate-redis_on/monitor-after.json": "167d26d5aff34195a1e672b2d5707b5c25d7f351fc640d5d59825af2f1508010",
+    "artifacts/monitor-overhead-implementation_comparison_formal-qu06zqcw/04-candidate-redis_on/monitor-before.json": "b4d60515a2232666a11515d0ecefbfec6781e0bf43713e6b912b72fd7cfd31b1",
+    "artifacts/monitor-overhead-implementation_comparison_formal-qu06zqcw/04-candidate-redis_on/startup.json": "d7fa78abdf97dad3d5fef8258a875a0604371f67c2149bc64c0169a52082df78",
+    "artifacts/monitor-overhead-implementation_comparison_formal-qu06zqcw/05-candidate-redis_on/cleanup.json": "de73dbcaa39b838b891ab2ecf1fce204b22a5dd869f00db10ede5e7fb4b7e29d",
+    "artifacts/monitor-overhead-implementation_comparison_formal-qu06zqcw/05-candidate-redis_on/context.json": "633db3ec3aec271871e5510f5c8c2aee665f3ce883e8d4423cad3df7d200858e",
+    "artifacts/monitor-overhead-implementation_comparison_formal-qu06zqcw/05-candidate-redis_on/http-samples.json": "dc0de224a6357807bbf866ff0f6721eeae907eb1a707f7790143fc78437dab9a",
+    "artifacts/monitor-overhead-implementation_comparison_formal-qu06zqcw/05-candidate-redis_on/measured-resources.json": "3a7e67fac9ae3d7377882cb0a575ed78d9da973e653f8d404147adb3bc7b82a8",
+    "artifacts/monitor-overhead-implementation_comparison_formal-qu06zqcw/05-candidate-redis_on/measured.json": "9d487fa40e6889188fb57db4beda08eb591c722b1046c88008a69c0adda1e344",
+    "artifacts/monitor-overhead-implementation_comparison_formal-qu06zqcw/05-candidate-redis_on/monitor-after.json": "4031008a03fb0e396d1dd60cc8c2e254e2be4d32c89d2f6a9245b2618c3efa9b",
+    "artifacts/monitor-overhead-implementation_comparison_formal-qu06zqcw/05-candidate-redis_on/monitor-before.json": "b517ac4547d82ce6e663ef65e65b052255d6094685cd7e5bf89e68dd339cb42a",
+    "artifacts/monitor-overhead-implementation_comparison_formal-qu06zqcw/05-candidate-redis_on/startup.json": "e9de1ca5ea045bcb2b84cd5209e2aa2dfbeedd706f5ba6f23039b29881816d72",
+    "artifacts/monitor-overhead-implementation_comparison_formal-qu06zqcw/06-baseline-redis_on/cleanup.json": "90a134c5c223ae09d2eab1b91b7a7c527a98b12c1543a608f4a37a6bb58fe646",
+    "artifacts/monitor-overhead-implementation_comparison_formal-qu06zqcw/06-baseline-redis_on/context.json": "5437dd548051091fc6999ce8744fc847cf239d290c51bf91e8652f6fcfdfd407",
+    "artifacts/monitor-overhead-implementation_comparison_formal-qu06zqcw/06-baseline-redis_on/http-samples.json": "06711345460089b04873bd66eb9efb54e9b82f9ef34d44898e6d5a1ae59f5e82",
+    "artifacts/monitor-overhead-implementation_comparison_formal-qu06zqcw/06-baseline-redis_on/measured-resources.json": "4e387b43f8dbfe194cafba137e9f1e874f653120997d43b8249a2cd8ad73c6b8",
+    "artifacts/monitor-overhead-implementation_comparison_formal-qu06zqcw/06-baseline-redis_on/measured.json": "5ead49c96553ec2bdc4f07afcdba182d7cd93aaca0fc001d42c63eb77bd45107",
+    "artifacts/monitor-overhead-implementation_comparison_formal-qu06zqcw/06-baseline-redis_on/monitor-after.json": "370016d7c77eedc1de881119eb0eb26f758d1e6bd856573308fd1e4f40e3d9eb",
+    "artifacts/monitor-overhead-implementation_comparison_formal-qu06zqcw/06-baseline-redis_on/monitor-before.json": "4f7ee46504e772a4a2e3d1567ecc02b29cae35e8b8641fd5569b0863c1d74665",
+    "artifacts/monitor-overhead-implementation_comparison_formal-qu06zqcw/06-baseline-redis_on/startup.json": "dd663f25e3eea01d8b114c77249a9a79272fd50efad1fc42e4e2e3fb331f0164",
+    "artifacts/monitor-overhead-implementation_comparison_formal-qu06zqcw/07-candidate-redis_off/cleanup.json": "7fa8eb64ea550d076d60db527c0a45ed16ee466abb97160060435804db8a9390",
+    "artifacts/monitor-overhead-implementation_comparison_formal-qu06zqcw/07-candidate-redis_off/context.json": "abede6ad22f5883d02b3991e3d7232f2c5727a1cc3f64ae8c9e397ba3e37b202",
+    "artifacts/monitor-overhead-implementation_comparison_formal-qu06zqcw/07-candidate-redis_off/http-samples.json": "1141441f34a16d04d02d61083fb9e57493a3f9935f2355b15b4ee581f5eba5e2",
+    "artifacts/monitor-overhead-implementation_comparison_formal-qu06zqcw/07-candidate-redis_off/measured-resources.json": "c10d6968da45f9925a1e9403c15295b4319658134e8e8f6b6cfa10461ec33b03",
+    "artifacts/monitor-overhead-implementation_comparison_formal-qu06zqcw/07-candidate-redis_off/measured.json": "1b426a5e9900400a06c77d4b34ab79b0d753ddd883f42237f3622e980caf9687",
+    "artifacts/monitor-overhead-implementation_comparison_formal-qu06zqcw/07-candidate-redis_off/monitor-after.json": "3d30c0438c6a8e62b6db82673adbcc3b407da3c83f79e4630921bac7940e6088",
+    "artifacts/monitor-overhead-implementation_comparison_formal-qu06zqcw/07-candidate-redis_off/monitor-before.json": "eb7effb63033e58247c1c65b058f21c2824e9ed4e555c070d503be45a75ce738",
+    "artifacts/monitor-overhead-implementation_comparison_formal-qu06zqcw/07-candidate-redis_off/startup.json": "362e54152a741e6d1889784016962e211806ec1f0079fb9ec66219bc8a5b7d5f",
+    "artifacts/monitor-overhead-implementation_comparison_formal-qu06zqcw/08-baseline-redis_off/cleanup.json": "811a0ab08e012228c3081f1fdb14f90f6fcc9a5b5459f3beb5ffb1b685d235a8",
+    "artifacts/monitor-overhead-implementation_comparison_formal-qu06zqcw/08-baseline-redis_off/context.json": "554a1836b69d13d29658bd5b164c97101980b2155b4a7e9dd08acc557730ce17",
+    "artifacts/monitor-overhead-implementation_comparison_formal-qu06zqcw/08-baseline-redis_off/http-samples.json": "e650206533abcfa688e27c665ee437c51d10b3b6263d10dd9afb2a201cf4b783",
+    "artifacts/monitor-overhead-implementation_comparison_formal-qu06zqcw/08-baseline-redis_off/measured-resources.json": "094572c48529af15982fd0bcb2012c2e06099cee09a08c0f6613080ec66f54f2",
+    "artifacts/monitor-overhead-implementation_comparison_formal-qu06zqcw/08-baseline-redis_off/measured.json": "cc5d030418883dbf6d7a3f5259a16bfb795816762f905783e7a149668fdd2b2b",
+    "artifacts/monitor-overhead-implementation_comparison_formal-qu06zqcw/08-baseline-redis_off/monitor-after.json": "a2c513b2b32feaf014420297a947d11c472303f6025b10f2494525a3be184571",
+    "artifacts/monitor-overhead-implementation_comparison_formal-qu06zqcw/08-baseline-redis_off/monitor-before.json": "609285d68c104236de3b7c57bcaf0d24fba90386e6955e7d3aa17f3ac46a8ddc",
+    "artifacts/monitor-overhead-implementation_comparison_formal-qu06zqcw/08-baseline-redis_off/startup.json": "bc14fa5f04654769cac1202af04aa67672c16f1ef64c0b06a69df6901ade4286",
+    "artifacts/monitor-overhead-implementation_comparison_formal-qu06zqcw/09-baseline-redis_off/cleanup.json": "73651f7c26030067905948756440f65f1bc3d0fefa5005431a1aa424f34d6ca1",
+    "artifacts/monitor-overhead-implementation_comparison_formal-qu06zqcw/09-baseline-redis_off/context.json": "e060a6e9fee3310c04cd6e3003e11a66a3484503c2a9bfb12ab37a3028e3534e",
+    "artifacts/monitor-overhead-implementation_comparison_formal-qu06zqcw/09-baseline-redis_off/http-samples.json": "2aa7fe0c4ec7851523d163891ce41e05d263a937ec700bad5b6e011c7ecc8cd2",
+    "artifacts/monitor-overhead-implementation_comparison_formal-qu06zqcw/09-baseline-redis_off/measured-resources.json": "f9ef6685c8c757f95b6df514935be5fdb017a975a75f2c0969450d66abc74c93",
+    "artifacts/monitor-overhead-implementation_comparison_formal-qu06zqcw/09-baseline-redis_off/measured.json": "8925e68120b5b0f57649007aca1a0d454e38169eedf5f69b555445c0d6713f6c",
+    "artifacts/monitor-overhead-implementation_comparison_formal-qu06zqcw/09-baseline-redis_off/monitor-after.json": "d0ce3860f0492fc8ec69a4accd9452ed883e675bb9a8e0adb0186a13cacd258d",
+    "artifacts/monitor-overhead-implementation_comparison_formal-qu06zqcw/09-baseline-redis_off/monitor-before.json": "a099e67739defcc02df6e577b5f09eddf920a68807585b1c6598ea7e3f2dd275",
+    "artifacts/monitor-overhead-implementation_comparison_formal-qu06zqcw/09-baseline-redis_off/startup.json": "5845a01ea99ee29d60e61146dde4b6fb8930fc9e387355e4883d97b169d97bfc",
+    "artifacts/monitor-overhead-implementation_comparison_formal-qu06zqcw/10-candidate-redis_off/cleanup.json": "fd89bf69052bea33c227d8b130c19cf0c94d27ed6be5b4a07ffe60eaa2908310",
+    "artifacts/monitor-overhead-implementation_comparison_formal-qu06zqcw/10-candidate-redis_off/context.json": "de132210ab9c5c05dfaf50e63a36ede9da45392af290a1411fbf9e4c79ef4dc8",
+    "artifacts/monitor-overhead-implementation_comparison_formal-qu06zqcw/10-candidate-redis_off/http-samples.json": "cb67cef1fca8852c4a6e9ec91e1623c6d876d25f15521678333b97c219702734",
+    "artifacts/monitor-overhead-implementation_comparison_formal-qu06zqcw/10-candidate-redis_off/measured-resources.json": "3857c780811f74e282b0273306eb77641d265fea848556a6c690577996b98454",
+    "artifacts/monitor-overhead-implementation_comparison_formal-qu06zqcw/10-candidate-redis_off/measured.json": "0fb0ff0dc235c8665ed75a157eab6a45fdff5704b2637f623c03ef95b5fdc63b",
+    "artifacts/monitor-overhead-implementation_comparison_formal-qu06zqcw/10-candidate-redis_off/monitor-after.json": "64cad001078d5b0d943f5dcf7442751143202cdbe6f364fc4f8eee69f8109472",
+    "artifacts/monitor-overhead-implementation_comparison_formal-qu06zqcw/10-candidate-redis_off/monitor-before.json": "286204c1bb5b8467e15004ba6275ae85cdfb1d57291fd9f78b4126743d4ada76",
+    "artifacts/monitor-overhead-implementation_comparison_formal-qu06zqcw/10-candidate-redis_off/startup.json": "a22a1c15260b4b81dd6e3c5e6bd7ae8738c1e5202288b6d58f15d7ec13916bf6",
+    "artifacts/monitor-overhead-implementation_comparison_formal-qu06zqcw/11-baseline-redis_on/cleanup.json": "647917a610eac43293327eedb6defe461c8d4969ae198b4dbc0e45adec6e4351",
+    "artifacts/monitor-overhead-implementation_comparison_formal-qu06zqcw/11-baseline-redis_on/context.json": "176ea9d131b1acbc2b697c0ccdcbb6bd82e327db435224fcf41d3f9ebd03f276",
+    "artifacts/monitor-overhead-implementation_comparison_formal-qu06zqcw/11-baseline-redis_on/http-samples.json": "d9c288565a2fe17e86d31ff77f028af3fbf04868ce2308150b035f383e6167c5",
+    "artifacts/monitor-overhead-implementation_comparison_formal-qu06zqcw/11-baseline-redis_on/measured-resources.json": "346fe0bee2aeeba9d927f13a6134dfad90178861ca715b5dae08e9ffd714c9b3",
+    "artifacts/monitor-overhead-implementation_comparison_formal-qu06zqcw/11-baseline-redis_on/measured.json": "f29ebc333e52a56be6198420d0378a309efab53e5201e2a9867c9254fc3e7abc",
+    "artifacts/monitor-overhead-implementation_comparison_formal-qu06zqcw/11-baseline-redis_on/monitor-after.json": "62e67b74baee3336d3d2506d0f3b2e8cd70f29ddef441ae2e2b9530e7361a77b",
+    "artifacts/monitor-overhead-implementation_comparison_formal-qu06zqcw/11-baseline-redis_on/monitor-before.json": "847525f827dfbc45bd4db727447ceef40aff682c09b397e7220ba3d00313909a",
+    "artifacts/monitor-overhead-implementation_comparison_formal-qu06zqcw/11-baseline-redis_on/startup.json": "3a3396cb3bb492b073ebd339eaee19ba0317d4b8255d2f5d564d24b0af5249ca",
+    "artifacts/monitor-overhead-implementation_comparison_formal-qu06zqcw/12-candidate-redis_on/cleanup.json": "771ee4f47ee044770b1ae329f714d742f7dfda276fb8cdfe8a85c893f57245b7",
+    "artifacts/monitor-overhead-implementation_comparison_formal-qu06zqcw/12-candidate-redis_on/context.json": "98b60b7399174662be0370250b1b292949664c55652f56d9e91d3a5b98cedaae",
+    "artifacts/monitor-overhead-implementation_comparison_formal-qu06zqcw/12-candidate-redis_on/http-samples.json": "a51ccc79dc6166c1591df1072e5988dcbf412e6e7044002ae3536c068d960cac",
+    "artifacts/monitor-overhead-implementation_comparison_formal-qu06zqcw/12-candidate-redis_on/measured-resources.json": "5ff94c1e593e43d6059eb3edebb40a627a49bd1ce66d426d4882f673916f633a",
+    "artifacts/monitor-overhead-implementation_comparison_formal-qu06zqcw/12-candidate-redis_on/measured.json": "d664a6ce5dae4d9ce0bfc16d8cd67c2fd865e310819f7ca1970f8f3fce28930b",
+    "artifacts/monitor-overhead-implementation_comparison_formal-qu06zqcw/12-candidate-redis_on/monitor-after.json": "b886fe4239d0d9d342389b9fb5f80694e56155cb5bec1947a38a2c022221f777",
+    "artifacts/monitor-overhead-implementation_comparison_formal-qu06zqcw/12-candidate-redis_on/monitor-before.json": "e5659045c58e4277cb4d8e4366d7ae0090b99b4a10a40fa1b67cff891cb99f86",
+    "artifacts/monitor-overhead-implementation_comparison_formal-qu06zqcw/12-candidate-redis_on/startup.json": "3e342fef9bef601e64bdbb66f7c541187de96fedf14fa9dab811bcb4c4282721",
+    "artifacts/monitor-overhead-implementation_comparison_formal-qu06zqcw/analysis.json": "c07609727554b32ad57537f1c8bfca3b994f2537acb84834e0d2022ff063d401",
+    "artifacts/monitor-overhead-implementation_comparison_formal-qu06zqcw/cleanup-audit.json": "b73206dd79e1751c0fd3dcca8ffdf4b74d3846110f5f6a5b4c3065b71c78221b",
+    "artifacts/monitor-overhead-implementation_comparison_formal-qu06zqcw/manifest.json": "639aacb0b0b71875c10fc861c51637c5f85bf2e0ffb51fe245561146962d15c9",
+    "artifacts/monitor-overhead-implementation_comparison_formal-qu06zqcw/owned-services.json": "5993101e920ae05fb010280cffbc902a660ae027f1153f66864ea7464a1b5711",
+    "artifacts/monitor-overhead-implementation_comparison_formal-qu06zqcw/runs.json": "dbab3e6d5a5291a0f7006d2738a76ebd09be35e42da7baf669a37a71b00feae9",
+    "artifacts/monitor-overhead-implementation_comparison_formal-qu06zqcw/summary.json": "8a91d7fbadcc4c56611c2d2546ce560c4fe974e2c5fe93ff598fcb0eef910785",
+    "artifacts/send-empty-lock-20261101/candidate-live/first/cleanup.json": "a78a19c05abed6a1288b9503953b50d0c024afe46a955234a8397ebcfd98a200",
+    "artifacts/send-empty-lock-20261101/candidate-live/first/concurrent-timings.json": "b5b49e428666aa0ed1a49880726d35a0f6249b24e2ff1038de141dcac3bf16b4",
+    "artifacts/send-empty-lock-20261101/candidate-live/first/concurrent.json": "b5b49e428666aa0ed1a49880726d35a0f6249b24e2ff1038de141dcac3bf16b4",
+    "artifacts/send-empty-lock-20261101/candidate-live/first/http-counts.json": "bb905f2a465840bb4cad5c611650aa0786997f3eac2dbddfbc19f3b64d85ea0c",
+    "artifacts/send-empty-lock-20261101/candidate-live/first/http-paused.json": "9f020503072bb33c88af9221436a149d5d1717e21d7b22b105568e8a92ff34c1",
+    "artifacts/send-empty-lock-20261101/candidate-live/first/http-rate.json": "bb905f2a465840bb4cad5c611650aa0786997f3eac2dbddfbc19f3b64d85ea0c",
+    "artifacts/send-empty-lock-20261101/candidate-live/first/http-resumed.json": "62d7208dc50a31c15525171709613906f6c7321118de2bc4cdb0e3028154a561",
+    "artifacts/send-empty-lock-20261101/candidate-live/first/http-timings.json": "bb905f2a465840bb4cad5c611650aa0786997f3eac2dbddfbc19f3b64d85ea0c",
+    "artifacts/send-empty-lock-20261101/candidate-live/first/initial.json": "0b2067924decb113c6dbd53753230a9295b902b1da35e8a7b53d50ff5058b353",
+    "artifacts/send-empty-lock-20261101/candidate-live/first/protocol-cases.json": "19550bf6bafb74cf7dfa551309f5c8da3775f0670f3b4a5b418e31a2cfda3acc",
+    "artifacts/send-empty-lock-20261101/candidate-live/first/protocol-timings.json": "19550bf6bafb74cf7dfa551309f5c8da3775f0670f3b4a5b418e31a2cfda3acc",
+    "artifacts/send-empty-lock-20261101/candidate-live/first/tool-evidence.json": "f2bdabefea7c2c0c74e5036ffc60759812a307aa6af4c6701cddc1bfa5cdfaf2",
+    "artifacts/send-empty-lock-20261101/candidate-live/restart/cleanup.json": "381ca38da966069097d9e493fbc33ea07e0312987e271f1d5aa972d160402e3e",
+    "artifacts/send-empty-lock-20261101/candidate-live/restart/initial.json": "4cb7243bc3ace55f28301795ce6adc773c10a32a530f3f3c31ca6c915883ab22",
+    "artifacts/send-empty-lock-20261101/candidate-live/restart/protocol-cases.json": "62026b692c26e490c5cf1dfc124e131712bfdc844f42540acddf03e336fd2c41",
+    "artifacts/send-empty-lock-20261101/candidate-live/restart/protocol-timings.json": "62026b692c26e490c5cf1dfc124e131712bfdc844f42540acddf03e336fd2c41",
+    "artifacts/send-empty-lock-20261101/candidate-live/summary.json": "393d269b6933540802509acbdfb53aeb8161ad232e4e1bf49b68579c4b93bb05",
+    "artifacts/send-empty-lock-20261101/candidate-redis/disabled/cleanup.json": "560c4a846c56c45a9079871004b36f7a325ca0a122518d1b6f05c0c782dcf5d2",
+    "artifacts/send-empty-lock-20261101/candidate-redis/disabled/disabled.json": "47cf75fbabbe91852f170be0b2b590ed0c1027656df4ea996aba7464a2dcb3f5",
+    "artifacts/send-empty-lock-20261101/candidate-redis/disabled/tool.json": "609117b63892bb6d80a85f1b768b7d8e5c69627ff38de669c784b7c92fb18fec",
+    "artifacts/send-empty-lock-20261101/candidate-redis/enabled/cleanup.json": "a84ac46ce0bc3a52a171c8864f7b8ce7162080e325b02109cd4e39e469f435c5",
+    "artifacts/send-empty-lock-20261101/candidate-redis/enabled/delayed.json": "062accff41136e9249d55dbe00414b23a825284a271e249ecfb9ad8203e1e022",
+    "artifacts/send-empty-lock-20261101/candidate-redis/enabled/normal.json": "2781557ade6c8c82b8906ff988d3e37ae7e35e2630fc7ab363cbbabe75eaf992",
+    "artifacts/send-empty-lock-20261101/candidate-redis/enabled/redis-unavailable.json": "7b214476be93288a1332778913276948b87a6d516cdb575fea1433615303185c",
+    "artifacts/send-empty-lock-20261101/candidate-redis/enabled/tool.json": "c13148524f7e2b1dab962d7037ee9746cefd20d11d79150bb769912d24edf711",
+    "artifacts/send-empty-lock-20261101/candidate-redis/summary.json": "d1e2029d0bd1936e7a96b26ce52069377f0cc489618677653f8eb196df709fdf"
+  },
+  "measured_successful": 24000000,
+  "measured_failed": 0,
+  "embedded_warmup_successful": 1200000,
+  "groups": {
+    "builds": {
+      "baseline": {
+        "redis_off": {
+          "median_qps": 60165.38,
+          "qps_range": [
+            57919.64,
+            63808.997
+          ],
+          "median_sampled_p95_ms": 6.024,
+          "sampled_p95_range_ms": [
+            5.73,
+            6.385
+          ]
+        },
+        "redis_on": {
+          "median_qps": 38714.662,
+          "qps_range": [
+            37585.702,
+            40632.813
+          ],
+          "median_sampled_p95_ms": 9.035,
+          "sampled_p95_range_ms": [
+            8.538,
+            9.408
+          ],
+          "qps_change_vs_off_percent": -35.65292532017582,
+          "p95_change_vs_off_percent": 49.98339973439576
+        }
+      },
+      "candidate": {
+        "redis_off": {
+          "median_qps": 61724.43,
+          "qps_range": [
+            57520.544,
+            62375.262
+          ],
+          "median_sampled_p95_ms": 6.029,
+          "sampled_p95_range_ms": [
+            5.88,
+            6.398
+          ]
+        },
+        "redis_on": {
+          "median_qps": 40950.863,
+          "qps_range": [
+            40359.956,
+            41070.043
+          ],
+          "median_sampled_p95_ms": 8.463,
+          "sampled_p95_range_ms": [
+            8.433,
+            8.504
+          ],
+          "qps_change_vs_off_percent": -33.6553403571325,
+          "p95_change_vs_off_percent": 40.37153756841929
+        }
+      }
+    },
+    "candidate_vs_baseline": {
+      "redis_off": {
+        "qps_change_percent": 2.5912742510726394,
+        "sampled_p95_change_percent": 0.08300132802123716
+      },
+      "redis_on": {
+        "qps_change_percent": 5.776108803429558,
+        "sampled_p95_change_percent": -6.330935251798575
+      }
+    }
+  },
+  "rounds": [
+    {
+      "run": "01-baseline-redis_off",
+      "variant": "baseline",
+      "redis_enabled": false,
+      "qps": 63808.997,
+      "latency_ms": {
+        "sample_count": 20000,
+        "mean": 3.038,
+        "p50": 2.872,
+        "p95": 5.73,
+        "p99": 7.48,
+        "max": 13.786
+      },
+      "successful": 2000000,
+      "failed": 0,
+      "worker_connections": {
+        "16674": 51,
+        "16675": 51,
+        "16676": 49,
+        "16673": 49
+      },
+      "client_start_skew_ms": 25.60664100019494,
+      "observed_timings": {
+        "queue_wait": {
+          "samples": 984695,
+          "invalid": 0,
+          "p50_upper_bound_us": 50,
+          "p95_upper_bound_us": 250
+        },
+        "processing": {
+          "samples": 984695,
+          "invalid": 0,
+          "p50_upper_bound_us": 1000,
+          "p95_upper_bound_us": 5000
+        },
+        "redis_rate_limit": {
+          "samples": 0,
+          "invalid": 0,
+          "p50_upper_bound_us": null,
+          "p95_upper_bound_us": null
+        }
+      }
+    },
+    {
+      "run": "02-candidate-redis_off",
+      "variant": "candidate",
+      "redis_enabled": false,
+      "qps": 62375.262,
+      "latency_ms": {
+        "sample_count": 20000,
+        "mean": 3.094,
+        "p50": 2.933,
+        "p95": 5.88,
+        "p99": 7.674,
+        "max": 13.639
+      },
+      "successful": 2000000,
+      "failed": 0,
+      "worker_connections": {
+        "17471": 51,
+        "17469": 51,
+        "17470": 49,
+        "17468": 49
+      },
+      "client_start_skew_ms": 22.659600999759277,
+      "observed_timings": {
+        "queue_wait": {
+          "samples": 1000736,
+          "invalid": 0,
+          "p50_upper_bound_us": 50,
+          "p95_upper_bound_us": 250
+        },
+        "processing": {
+          "samples": 1000736,
+          "invalid": 0,
+          "p50_upper_bound_us": 1000,
+          "p95_upper_bound_us": 5000
+        },
+        "redis_rate_limit": {
+          "samples": 0,
+          "invalid": 0,
+          "p50_upper_bound_us": null,
+          "p95_upper_bound_us": null
+        }
+      }
+    },
+    {
+      "run": "03-baseline-redis_on",
+      "variant": "baseline",
+      "redis_enabled": true,
+      "qps": 40632.813,
+      "latency_ms": {
+        "sample_count": 20000,
+        "mean": 4.805,
+        "p50": 4.618,
+        "p95": 8.538,
+        "p99": 10.621,
+        "max": 15.348
+      },
+      "successful": 2000000,
+      "failed": 0,
+      "worker_connections": {
+        "18287": 51,
+        "18286": 49,
+        "18288": 49,
+        "18289": 51
+      },
+      "client_start_skew_ms": 20.70695599923056,
+      "observed_timings": {
+        "queue_wait": {
+          "samples": 982469,
+          "invalid": 0,
+          "p50_upper_bound_us": 100,
+          "p95_upper_bound_us": 500
+        },
+        "processing": {
+          "samples": 982471,
+          "invalid": 0,
+          "p50_upper_bound_us": 2500,
+          "p95_upper_bound_us": 10000
+        },
+        "redis_rate_limit": {
+          "samples": 982491,
+          "invalid": 0,
+          "p50_upper_bound_us": 250,
+          "p95_upper_bound_us": 2500
+        }
+      }
+    },
+    {
+      "run": "04-candidate-redis_on",
+      "variant": "candidate",
+      "redis_enabled": true,
+      "qps": 40950.863,
+      "latency_ms": {
+        "sample_count": 20000,
+        "mean": 4.779,
+        "p50": 4.603,
+        "p95": 8.463,
+        "p99": 10.57,
+        "max": 15.939
+      },
+      "successful": 2000000,
+      "failed": 0,
+      "worker_connections": {
+        "19085": 51,
+        "19084": 49,
+        "19083": 51,
+        "19082": 49
+      },
+      "client_start_skew_ms": 19.337073000315286,
+      "observed_timings": {
+        "queue_wait": {
+          "samples": 960127,
+          "invalid": 0,
+          "p50_upper_bound_us": 100,
+          "p95_upper_bound_us": 500
+        },
+        "processing": {
+          "samples": 960126,
+          "invalid": 0,
+          "p50_upper_bound_us": 2500,
+          "p95_upper_bound_us": 10000
+        },
+        "redis_rate_limit": {
+          "samples": 960288,
+          "invalid": 0,
+          "p50_upper_bound_us": 500,
+          "p95_upper_bound_us": 2500
+        }
+      }
+    },
+    {
+      "run": "05-candidate-redis_on",
+      "variant": "candidate",
+      "redis_enabled": true,
+      "qps": 41070.043,
+      "latency_ms": {
+        "sample_count": 20000,
+        "mean": 4.757,
+        "p50": 4.596,
+        "p95": 8.433,
+        "p99": 10.345,
+        "max": 19.632
+      },
+      "successful": 2000000,
+      "failed": 0,
+      "worker_connections": {
+        "19896": 51,
+        "19897": 51,
+        "19898": 49,
+        "19895": 49
+      },
+      "client_start_skew_ms": 17.904192000059993,
+      "observed_timings": {
+        "queue_wait": {
+          "samples": 961387,
+          "invalid": 0,
+          "p50_upper_bound_us": 100,
+          "p95_upper_bound_us": 500
+        },
+        "processing": {
+          "samples": 961387,
+          "invalid": 0,
+          "p50_upper_bound_us": 2500,
+          "p95_upper_bound_us": 10000
+        },
+        "redis_rate_limit": {
+          "samples": 961436,
+          "invalid": 0,
+          "p50_upper_bound_us": 250,
+          "p95_upper_bound_us": 2500
+        }
+      }
+    },
+    {
+      "run": "06-baseline-redis_on",
+      "variant": "baseline",
+      "redis_enabled": true,
+      "qps": 37585.702,
+      "latency_ms": {
+        "sample_count": 20000,
+        "mean": 5.227,
+        "p50": 4.993,
+        "p95": 9.408,
+        "p99": 11.983,
+        "max": 29.608
+      },
+      "successful": 2000000,
+      "failed": 0,
+      "worker_connections": {
+        "20696": 51,
+        "20697": 51,
+        "20695": 49,
+        "20694": 49
+      },
+      "client_start_skew_ms": 18.717224999818427,
+      "observed_timings": {
+        "queue_wait": {
+          "samples": 975162,
+          "invalid": 0,
+          "p50_upper_bound_us": 100,
+          "p95_upper_bound_us": 500
+        },
+        "processing": {
+          "samples": 975162,
+          "invalid": 0,
+          "p50_upper_bound_us": 2500,
+          "p95_upper_bound_us": 10000
+        },
+        "redis_rate_limit": {
+          "samples": 975320,
+          "invalid": 0,
+          "p50_upper_bound_us": 500,
+          "p95_upper_bound_us": 2500
+        }
+      }
+    },
+    {
+      "run": "07-candidate-redis_off",
+      "variant": "candidate",
+      "redis_enabled": false,
+      "qps": 57520.544,
+      "latency_ms": {
+        "sample_count": 20000,
+        "mean": 3.368,
+        "p50": 3.179,
+        "p95": 6.398,
+        "p99": 8.408,
+        "max": 13.828
+      },
+      "successful": 2000000,
+      "failed": 0,
+      "worker_connections": {
+        "21493": 51,
+        "21495": 51,
+        "21494": 49,
+        "21496": 49
+      },
+      "client_start_skew_ms": 26.184881000517635,
+      "observed_timings": {
+        "queue_wait": {
+          "samples": 995624,
+          "invalid": 0,
+          "p50_upper_bound_us": 50,
+          "p95_upper_bound_us": 250
+        },
+        "processing": {
+          "samples": 995624,
+          "invalid": 0,
+          "p50_upper_bound_us": 1000,
+          "p95_upper_bound_us": 5000
+        },
+        "redis_rate_limit": {
+          "samples": 0,
+          "invalid": 0,
+          "p50_upper_bound_us": null,
+          "p95_upper_bound_us": null
+        }
+      }
+    },
+    {
+      "run": "08-baseline-redis_off",
+      "variant": "baseline",
+      "redis_enabled": false,
+      "qps": 57919.64,
+      "latency_ms": {
+        "sample_count": 20000,
+        "mean": 3.346,
+        "p50": 3.143,
+        "p95": 6.385,
+        "p99": 8.353,
+        "max": 13.436
+      },
+      "successful": 2000000,
+      "failed": 0,
+      "worker_connections": {
+        "22290": 51,
+        "22292": 49,
+        "22291": 51,
+        "22293": 49
+      },
+      "client_start_skew_ms": 22.555393000402546,
+      "observed_timings": {
+        "queue_wait": {
+          "samples": 990789,
+          "invalid": 0,
+          "p50_upper_bound_us": 50,
+          "p95_upper_bound_us": 250
+        },
+        "processing": {
+          "samples": 990789,
+          "invalid": 0,
+          "p50_upper_bound_us": 1000,
+          "p95_upper_bound_us": 5000
+        },
+        "redis_rate_limit": {
+          "samples": 0,
+          "invalid": 0,
+          "p50_upper_bound_us": null,
+          "p95_upper_bound_us": null
+        }
+      }
+    },
+    {
+      "run": "09-baseline-redis_off",
+      "variant": "baseline",
+      "redis_enabled": false,
+      "qps": 60165.38,
+      "latency_ms": {
+        "sample_count": 20000,
+        "mean": 3.185,
+        "p50": 3.009,
+        "p95": 6.024,
+        "p99": 7.92,
+        "max": 13.588
+      },
+      "successful": 2000000,
+      "failed": 0,
+      "worker_connections": {
+        "23104": 51,
+        "23103": 49,
+        "23106": 49,
+        "23105": 51
+      },
+      "client_start_skew_ms": 25.2649880003446,
+      "observed_timings": {
+        "queue_wait": {
+          "samples": 999028,
+          "invalid": 0,
+          "p50_upper_bound_us": 50,
+          "p95_upper_bound_us": 250
+        },
+        "processing": {
+          "samples": 999028,
+          "invalid": 0,
+          "p50_upper_bound_us": 1000,
+          "p95_upper_bound_us": 5000
+        },
+        "redis_rate_limit": {
+          "samples": 0,
+          "invalid": 0,
+          "p50_upper_bound_us": null,
+          "p95_upper_bound_us": null
+        }
+      }
+    },
+    {
+      "run": "10-candidate-redis_off",
+      "variant": "candidate",
+      "redis_enabled": false,
+      "qps": 61724.43,
+      "latency_ms": {
+        "sample_count": 20000,
+        "mean": 3.168,
+        "p50": 2.976,
+        "p95": 6.029,
+        "p99": 7.925,
+        "max": 13.169
+      },
+      "successful": 2000000,
+      "failed": 0,
+      "worker_connections": {
+        "23897": 51,
+        "23896": 49,
+        "23894": 50,
+        "23895": 50
+      },
+      "client_start_skew_ms": 19.476342999951157,
+      "observed_timings": {
+        "queue_wait": {
+          "samples": 1000196,
+          "invalid": 0,
+          "p50_upper_bound_us": 50,
+          "p95_upper_bound_us": 250
+        },
+        "processing": {
+          "samples": 1000196,
+          "invalid": 0,
+          "p50_upper_bound_us": 1000,
+          "p95_upper_bound_us": 5000
+        },
+        "redis_rate_limit": {
+          "samples": 0,
+          "invalid": 0,
+          "p50_upper_bound_us": null,
+          "p95_upper_bound_us": null
+        }
+      }
+    },
+    {
+      "run": "11-baseline-redis_on",
+      "variant": "baseline",
+      "redis_enabled": true,
+      "qps": 38714.662,
+      "latency_ms": {
+        "sample_count": 20000,
+        "mean": 5.019,
+        "p50": 4.82,
+        "p95": 9.035,
+        "p99": 11.288,
+        "max": 16.816
+      },
+      "successful": 2000000,
+      "failed": 0,
+      "worker_connections": {
+        "24720": 51,
+        "24719": 51,
+        "24718": 49,
+        "24717": 49
+      },
+      "client_start_skew_ms": 21.810988000652287,
+      "observed_timings": {
+        "queue_wait": {
+          "samples": 974929,
+          "invalid": 0,
+          "p50_upper_bound_us": 100,
+          "p95_upper_bound_us": 500
+        },
+        "processing": {
+          "samples": 974929,
+          "invalid": 0,
+          "p50_upper_bound_us": 2500,
+          "p95_upper_bound_us": 10000
+        },
+        "redis_rate_limit": {
+          "samples": 975057,
+          "invalid": 0,
+          "p50_upper_bound_us": 500,
+          "p95_upper_bound_us": 2500
+        }
+      }
+    },
+    {
+      "run": "12-candidate-redis_on",
+      "variant": "candidate",
+      "redis_enabled": true,
+      "qps": 40359.956,
+      "latency_ms": {
+        "sample_count": 20000,
+        "mean": 4.811,
+        "p50": 4.625,
+        "p95": 8.504,
+        "p99": 10.636,
+        "max": 16.204
+      },
+      "successful": 2000000,
+      "failed": 0,
+      "worker_connections": {
+        "25566": 51,
+        "25563": 51,
+        "25564": 49,
+        "25565": 49
+      },
+      "client_start_skew_ms": 19.78925799994613,
+      "observed_timings": {
+        "queue_wait": {
+          "samples": 974227,
+          "invalid": 0,
+          "p50_upper_bound_us": 100,
+          "p95_upper_bound_us": 500
+        },
+        "processing": {
+          "samples": 974227,
+          "invalid": 0,
+          "p50_upper_bound_us": 2500,
+          "p95_upper_bound_us": 10000
+        },
+        "redis_rate_limit": {
+          "samples": 974206,
+          "invalid": 0,
+          "p50_upper_bound_us": 500,
+          "p95_upper_bound_us": 2500
+        }
+      }
+    }
+  ],
+  "retained": true,
+  "native_regression_before": {
+    "observed": "Original implementation failed the ioLocks.load()==0 assertion after 1000 empty notifications.",
+    "test": "test_send_queue.SendQueueTests.test_empty_notifications_do_not_acquire_io_mutex"
+  },
+  "checks": {
+    "final_regressions": 40,
+    "native_sender_cases": 5,
+    "empty_notification_io_lock_acquisitions_after": 0,
+    "true_partial_send_epoll_resume": true,
+    "stale_message_drop": true,
+    "new_work_after_empty_wakeup": true,
+    "real_concurrent_ping_requests": 1200,
+    "redis_delay_exception_disabled": true,
+    "shutdown_cases": [
+      "term",
+      "quit",
+      "int",
+      "worker-crash"
+    ],
+    "smoke_measured_requests": 80000,
+    "smoke_warmup_requests": 40000,
+    "frozen_inputs_unchanged": true
+  },
+  "cleanup_audit": {
+    "owned_process_identities_checked": 74,
+    "owned_ports_checked": [
+      6379,
+      60653,
+      18080,
+      40569,
+      18080,
+      33971,
+      18080,
+      46291,
+      18080,
+      35307,
+      18080,
+      39131,
+      18080,
+      58913,
+      18080,
+      38669,
+      18080,
+      45629,
+      18080,
+      55697,
+      18080,
+      51047,
+      18080,
+      47049,
+      18080,
+      38857
+    ],
+    "owned_processes_exited": true,
+    "owned_ports_released": true,
+    "private_mysql_directory_removed": true,
+    "private_tcp_configs_removed": true,
+    "original_mysql_3306_listening": true
+  },
+  "scope_limits": [
+    "This removes empty-notification locking only; actual sends still hold the Worker I/O mutex.",
+    "No thread count, allocator, Redis algorithm, protocol or snapshot schema changes.",
+    "Only this fixed-load batch supplies the performance denominator; no new GDB CPU/wait profile collected.",
+    "No additional tuning or load rounds after the frozen 12 rounds."
+  ]
+}
