@@ -1,0 +1,850 @@
+{
+  "scope": "Frozen six-round Redis rate-limit on/off comparison; full monitoring in both conditions",
+  "git_base": "ec88148c9743e72092502de08c6b74fc32a7d479",
+  "source_directory": "artifacts/monitor-overhead-redis_comparison_formal-4juju_4b",
+  "source_manifest": {
+    "scope": "redis_comparison_formal",
+    "git_commit": "ec88148c9743e72092502de08c6b74fc32a7d479",
+    "system": "Linux-7.0.0-38-generic-x86_64-with-glibc2.43",
+    "python": "3.14.4",
+    "hashes": {
+      "server/nginx": "57b85303b8a6835edb8ec90510be9a1c7eb60341780e693f1fc5ed7f4c837faf",
+      "monitor/build/epoll-monitor": "22d8aadfb282416723f437b888b2cd30bd578a6cc31559754bd4b7160c2443ce",
+      "artifacts/stage3-live-dvpeok8b/experiments/round-1-experiment.json": "3b36b1a9514c6d4c0399561d0c31004707f95fda63718f0dc4ae68c6f1eab64c",
+      "testscript/benchmark_monitor_overhead.py": "c3e1010a7b5c8a4a91e246bf4493a758b0732da69f8ea4c7021bf1f8fe19e24e",
+      "testscript/tcp_stress_test.py": "9eaf63c64eaf0b64bed458b240fe5a36fa92a95d51861474941704cd37e12739",
+      "testscript/performance_sampler.py": "f3165e33f7c0c3342ea9d832b526cae5da6a19e1c60715c4f538004503ff25fb",
+      "testscript/benchmark_worker_snapshot.py": "c255efc02fcdd7ad530edab71773f4222227403266160a93be22380d6ac11f25",
+      "testscript/process_group.py": "3466b97e53c2f8bbc8551620871979224c59e9fd359874d599b561759287a21e",
+      "testscript/test_stage3_live.py": "fb05e1fdfe19f8b1784b7e33b7f3eddfd3219f5f62f0602b0704a2110dfd0f5c",
+      "testscript/test_shutdown.py": "c09adf4b45cd275fa5f7248f7a9d326900434d9070879bfd8f1bda5aa486da0e",
+      "testscript/balanced_load.py": "9be009c9ced203f94d5271cdfe8ca4a2844adad4f68b1cd8d1c3304885bc7b32"
+    },
+    "local_config_sha256": "47824137d3869b5bd495d8cf8df4d0864e86c03c993731a95dbfb23186e39b2f",
+    "affinity": [
+      0,
+      1,
+      2,
+      3,
+      4,
+      5,
+      6,
+      7,
+      8,
+      9,
+      10,
+      11
+    ],
+    "balanced": true,
+    "allocation_bounds": {
+      "target_connections_per_worker": 50.0,
+      "tolerance_percent": 2.0,
+      "min_connections_per_worker": 49,
+      "max_connections_per_worker": 51
+    },
+    "meminfo_before": "MemTotal:        3431028 kB\nMemFree:          715636 kB\nMemAvailable:    1858620 kB\nBuffers:           13304 kB\nCached:          1295416 kB\nSwapCached:       184184 kB\nActive:           700948 kB\nInactive:        1271628 kB\nActive(anon):     396580 kB\nInactive(anon):   270596 kB\nActive(file):     304368 kB\nInactive(file):  1001032 kB\nUnevictable:          92 kB\nMlocked:              92 kB\nSwapTotal:       3814396 kB\nSwapFree:        2565092 kB\nZswap:                 0 kB\nZswapped:              0 kB\nDirty:               640 kB\nWriteback:             0 kB\nAnonPages:        639900 kB\nMapped:           421152 kB\nShmem:              3552 kB\nKReclaimable:      89200 kB\nSlab:             336908 kB\nSReclaimable:      89200 kB\nSUnreclaim:       247708 kB\nKernelStack:       19136 kB\nPageTables:        30752 kB\nSecPageTables:         0 kB\nNFS_Unstable:          0 kB\nBounce:                0 kB\nWritebackTmp:          0 kB\nCommitLimit:     5529908 kB\nCommitted_AS:    8156012 kB\nVmallocTotal:   34359738367 kB\nVmallocUsed:       45088 kB\nVmallocChunk:          0 kB\nPercpu:           111616 kB\nHardwareCorrupted:     0 kB\nAnonHugePages:         0 kB\nShmemHugePages:        0 kB\nShmemPmdMapped:        0 kB\nFileHugePages:     24576 kB\nFilePmdMapped:     22528 kB\nCmaTotal:              0 kB\nCmaFree:               0 kB\nUnaccepted:            0 kB\nBalloon:               0 kB\nGPUActive:        180892 kB\nGPUReclaim:            0 kB\nHugePages_Total:       0\nHugePages_Free:        0\nHugePages_Rsvd:        0\nHugePages_Surp:        0\nHugepagesize:       2048 kB\nHugetlb:               0 kB\nDirectMap4k:      214848 kB\nDirectMap2M:     3979264 kB\nDirectMap1G:     2097152 kB\n",
+    "order": [
+      "full",
+      "full",
+      "full",
+      "full",
+      "full",
+      "full"
+    ],
+    "redis_rate_limit_order": [
+      false,
+      true,
+      true,
+      false,
+      false,
+      true
+    ],
+    "targets": null,
+    "mode_features": {
+      "full": {
+        "monitor": true,
+        "monitor_db_enabled": true,
+        "http_polling": true
+      }
+    },
+    "limitations": [
+      "same-host Debug Ping, no production capacity claim",
+      "no AI requests or fault-injection load",
+      "Redis/monitoring MySQL inherit runner affinity; TCP/monitor share CPUs 0-3",
+      "three polling endpoints every two seconds, no interactive browser",
+      "historical baseline is context only, not the comparison denominator"
+    ]
+  },
+  "source_sha256": {
+    "README.md": "032da25754604a540c2a2207f3a003059225740d3de2d5969eaa2e2d48e87ff4",
+    "docs/CURRENT_STATUS.md": "1bd526009b7d51f404e3b45d831c2c33386f037a7089bd5cc0dbf46747e1b400",
+    "docs/DECISIONS.md": "1f9c86310aabe27b7ca43beafa53fb3eba6f5327184e7c939c86da81615775ef",
+    "docs/REDIS_RATE_LIMIT_COMPARISON.md": "8fb4482d3ab4ada2f8c1fda9520876b5bc2977c9e512d4d9b9e1ec1968e25f53",
+    "diagnosis/corpus_policy.json": "a58f6b093090ded282a56cc309efe4434207909dddee41295d0bb1626a58accc",
+    "testscript/benchmark_monitor_overhead.py": "c3e1010a7b5c8a4a91e246bf4493a758b0732da69f8ea4c7021bf1f8fe19e24e",
+    "testscript/test_monitor_overhead.py": "3028262fbcf3adb1de7518c0653a91bf669fd02c216157e244ee66be875e6a7e",
+    "testscript/summarize_redis_comparison.py": "4a0009fd5f366131a93030d3f4525da25fb095cd51e4e853b5a0a5c74e6e1139",
+    "testscript/test_redis_comparison_summary.py": "6fb57fdc5144f69a69c6e601395e852ed4433c97f70ef52f7119f6599b44d31f"
+  },
+  "evidence_sha256": {
+    "artifacts/monitor-overhead-redis_comparison_formal-4juju_4b/01-redis_off/cleanup.json": "1921d38cc57d810024dfa9701a43c49df5af611145482fc44b379b15c972aca8",
+    "artifacts/monitor-overhead-redis_comparison_formal-4juju_4b/01-redis_off/context.json": "b3c13370dd9597f70c6b16682ab58b1bdef2df41f5d36efad3e11cb91e9f98bb",
+    "artifacts/monitor-overhead-redis_comparison_formal-4juju_4b/01-redis_off/http-samples.json": "796891eedddc6c3009a2e82a65752e2d51e037fbca5625eac6e45fe3de888c50",
+    "artifacts/monitor-overhead-redis_comparison_formal-4juju_4b/01-redis_off/import-readback.json": "6ec49aea50ddefe05b08dbdb1a4bd7b4425d4a27afbd98df26f25dec35aa15b2",
+    "artifacts/monitor-overhead-redis_comparison_formal-4juju_4b/01-redis_off/measured-resources.json": "a0233632c6e68bca2bb64614843d044ec05bc4a18595639d155f4b4efca24645",
+    "artifacts/monitor-overhead-redis_comparison_formal-4juju_4b/01-redis_off/measured.json": "b0ffa4b943a68d728146e2020955770067fce2d3f98cbf3284df1e2615013ca6",
+    "artifacts/monitor-overhead-redis_comparison_formal-4juju_4b/01-redis_off/monitor-after.json": "ee6c26e0f671afe103b5a8cce142ac8d8f748a1138445ee55e885b30e13173c6",
+    "artifacts/monitor-overhead-redis_comparison_formal-4juju_4b/01-redis_off/monitor-before.json": "6c5ecc0e3ddb49bba9909f5400eefbeefc0ef59458085e3de9d449019c53d9f5",
+    "artifacts/monitor-overhead-redis_comparison_formal-4juju_4b/02-redis_on/cleanup.json": "ba1e3175e4b9d7f8e6b3a680caab9ce9b3fb041a00ba2e1df77e7668f2f283ba",
+    "artifacts/monitor-overhead-redis_comparison_formal-4juju_4b/02-redis_on/context.json": "6e6a41475a4c64298531580a3b4a36238d95efcb7260892072711c92b792f9d4",
+    "artifacts/monitor-overhead-redis_comparison_formal-4juju_4b/02-redis_on/http-samples.json": "6f3984f26689d0b274709794fd20442a01fc8b4505e51e493d49abcf9002f80a",
+    "artifacts/monitor-overhead-redis_comparison_formal-4juju_4b/02-redis_on/import-readback.json": "56a3db554a2c4d35824ffb258848cff27c490faf3cc2d4187f437d1d8ec978c6",
+    "artifacts/monitor-overhead-redis_comparison_formal-4juju_4b/02-redis_on/measured-resources.json": "81822f5474b054c7d3e37c639e7d114e0706ab4cc06c16fa94be21e88984092f",
+    "artifacts/monitor-overhead-redis_comparison_formal-4juju_4b/02-redis_on/measured.json": "5804c5552400fedb03bbb16a5c7ff410f1ccef76f0855a3c521205eb7cd7e868",
+    "artifacts/monitor-overhead-redis_comparison_formal-4juju_4b/02-redis_on/monitor-after.json": "ed4c0148a8ef2ac694261272f65d386bde4900fee60c811b5c87c5cf16b5245e",
+    "artifacts/monitor-overhead-redis_comparison_formal-4juju_4b/02-redis_on/monitor-before.json": "6de4d6c8f42a6b45c9ba0995825cd146b402bdc8963b1861f402b32495d3abcc",
+    "artifacts/monitor-overhead-redis_comparison_formal-4juju_4b/03-redis_on/cleanup.json": "46423858a9f3eeb3b40bb1be9cd353a04211a7933a6d84145a5f06284bc8e204",
+    "artifacts/monitor-overhead-redis_comparison_formal-4juju_4b/03-redis_on/context.json": "4bb4bb336cc8a7cb7e38e10eb9e38b1792f03048b07c90623e2eb18ea36c6256",
+    "artifacts/monitor-overhead-redis_comparison_formal-4juju_4b/03-redis_on/http-samples.json": "e81af61afbbaf6d57b88af28c228b6ba6d831335e560b340957b7c38ed826ba3",
+    "artifacts/monitor-overhead-redis_comparison_formal-4juju_4b/03-redis_on/import-readback.json": "8093bcd7b37f9ab306cdf0e97affb4d14c178254ce1800ffdcd2166af4a29834",
+    "artifacts/monitor-overhead-redis_comparison_formal-4juju_4b/03-redis_on/measured-resources.json": "735f0d6057e79e1576c8abf535175e36a54d58e5f26b2bcce1e3911fc376944c",
+    "artifacts/monitor-overhead-redis_comparison_formal-4juju_4b/03-redis_on/measured.json": "8ad2dbda526619bb42c27fc3d39264706b9efd093e1d3aeb311f48070e526024",
+    "artifacts/monitor-overhead-redis_comparison_formal-4juju_4b/03-redis_on/monitor-after.json": "41a67af2e29ee64da1ca242d372199b55bea42572a0ada9852036757f28d18bb",
+    "artifacts/monitor-overhead-redis_comparison_formal-4juju_4b/03-redis_on/monitor-before.json": "82879a40d118c7ba5c1b36d8997d2e5e1f9bfb215d4be46a4ccf7b7a9afdc567",
+    "artifacts/monitor-overhead-redis_comparison_formal-4juju_4b/04-redis_off/cleanup.json": "5fc953173a620f1fc611a7c9bd231abda174f50fb783e63b944a776ffff62dcf",
+    "artifacts/monitor-overhead-redis_comparison_formal-4juju_4b/04-redis_off/context.json": "11d88c0f9c51d0b6b1ae2eef7aa93cd6fc2ab13227f4c5c8117f65b204e8c001",
+    "artifacts/monitor-overhead-redis_comparison_formal-4juju_4b/04-redis_off/http-samples.json": "36e0eddcacf7d2a3832e193197c2136d33a8a10fbe12651fa201edd562764539",
+    "artifacts/monitor-overhead-redis_comparison_formal-4juju_4b/04-redis_off/measured-resources.json": "69e80103710c0aebedc56929eb8aa9c26b9e69fed96ca8538745a2f864df8c8f",
+    "artifacts/monitor-overhead-redis_comparison_formal-4juju_4b/04-redis_off/measured.json": "4e757bca93ea693bed2c62c1a133f360627fdc3ca7cc4238150caa1df62196fc",
+    "artifacts/monitor-overhead-redis_comparison_formal-4juju_4b/04-redis_off/monitor-after.json": "db809df558291df477cb9c42540d250dd57e015b7dc3717ae8abbef73b57c7ee",
+    "artifacts/monitor-overhead-redis_comparison_formal-4juju_4b/04-redis_off/monitor-before.json": "f78213dc8a9ce8335b920dd7d54ea21dd43308de7aadecd5c59accb190ae5736",
+    "artifacts/monitor-overhead-redis_comparison_formal-4juju_4b/05-redis_off/cleanup.json": "b40da8bb28079966172dfee60c1d4bc2366330fda677eb94337f66d472c39f68",
+    "artifacts/monitor-overhead-redis_comparison_formal-4juju_4b/05-redis_off/context.json": "6e4d57d930bbcae28c23a2e5dbc48183284f8e84dc8e5fd7d008759e347dfe66",
+    "artifacts/monitor-overhead-redis_comparison_formal-4juju_4b/05-redis_off/http-samples.json": "f10dca6a819caa877c1f3eccc0b3c24bdfc897bf105d79ef6ff9d95adaf81294",
+    "artifacts/monitor-overhead-redis_comparison_formal-4juju_4b/05-redis_off/measured-resources.json": "33db1883ab86c3669a6b27f560cef45e8dd5add7052e4c7cff3f38900c7239d7",
+    "artifacts/monitor-overhead-redis_comparison_formal-4juju_4b/05-redis_off/measured.json": "ad27409abb40b62590db80e10e46e0b9e1300f36bc65afd22471c6f6a352d26d",
+    "artifacts/monitor-overhead-redis_comparison_formal-4juju_4b/05-redis_off/monitor-after.json": "481adb47ff868808b0c15505c483250090afe88f9088f0026bc1dbfdeaff335a",
+    "artifacts/monitor-overhead-redis_comparison_formal-4juju_4b/05-redis_off/monitor-before.json": "3c81671891d93271210fb4493e7f2f86b8a1ff11f8735b6295da9452f5756b0d",
+    "artifacts/monitor-overhead-redis_comparison_formal-4juju_4b/06-redis_on/cleanup.json": "9a9d40fd98bf425849945b1e048525143a8591202c0aee4324cb2410da3d1fb9",
+    "artifacts/monitor-overhead-redis_comparison_formal-4juju_4b/06-redis_on/context.json": "d748123d47f5c3f0774b2272a1c5836d908044cda18f5b097d5504c9d9968c83",
+    "artifacts/monitor-overhead-redis_comparison_formal-4juju_4b/06-redis_on/http-samples.json": "1ee5e2357da4b2ddb0ea6e90613ed4173801376567c23d514b71b71d3542299e",
+    "artifacts/monitor-overhead-redis_comparison_formal-4juju_4b/06-redis_on/measured-resources.json": "b193e5afb54a7cd5f74f38d88ba0baf15312de19d74f7f4aec9496ff430c2f3d",
+    "artifacts/monitor-overhead-redis_comparison_formal-4juju_4b/06-redis_on/measured.json": "0c4e7800e026b6c35b13cd8c1ba4de1271e447f86221f86583b048c17e8db2c1",
+    "artifacts/monitor-overhead-redis_comparison_formal-4juju_4b/06-redis_on/monitor-after.json": "b732dd3794aa89e09f73cedc398a150854e919d7a6dea7912660c47b41a485a8",
+    "artifacts/monitor-overhead-redis_comparison_formal-4juju_4b/06-redis_on/monitor-before.json": "09fbbff3fb7d32df36c65d8a2cec0a6e1fa3fb2610a059530f22fce9bfa51752",
+    "artifacts/monitor-overhead-redis_comparison_formal-4juju_4b/analysis.json": "a8a3d1875007b6dd24fbfffef3e834aebf0a03b6e7991020a4bdf533028e9eaa",
+    "artifacts/monitor-overhead-redis_comparison_formal-4juju_4b/cleanup-audit.json": "5e2d7af27b5e54f28a165ae04e4bba89cfa20e83f933ec43532cdecc4008c526",
+    "artifacts/monitor-overhead-redis_comparison_formal-4juju_4b/manifest.json": "30f533b389282f5f1eab47079d7fb7828b487de81fbd0fdacbc9e5b95c0ee37f",
+    "artifacts/monitor-overhead-redis_comparison_formal-4juju_4b/owned-services.json": "43233d5ea1debc165d712dc1749087e7cc521cc26b145fea16ff1c447a803a80",
+    "artifacts/monitor-overhead-redis_comparison_formal-4juju_4b/runs.json": "8c79b0ebd51aea0d0a1393acbf612151d89d00453cbe4eb1da9f61f78a11463d",
+    "artifacts/monitor-overhead-redis_comparison_formal-4juju_4b/summary.json": "8c14d84a8a442abfe1be7ffbceb9495d38308ffcedc741c1651bd17db147f2f8"
+  },
+  "measured_successful": 12000000,
+  "measured_failed": 0,
+  "embedded_warmup_successful": 600000,
+  "groups": {
+    "redis_off": {
+      "median_qps": 60077.624,
+      "qps_range": [
+        59843.186,
+        61229.209
+      ],
+      "median_sampled_p95_ms": 6.002,
+      "sampled_p95_range_ms": [
+        5.976,
+        6.128
+      ]
+    },
+    "redis_on": {
+      "median_qps": 38886.89,
+      "qps_range": [
+        38820.798,
+        39102.669
+      ],
+      "median_sampled_p95_ms": 8.976,
+      "sampled_p95_range_ms": [
+        8.871,
+        8.981
+      ],
+      "qps_change_vs_off_percent": -35.27225710524105,
+      "p95_change_vs_off_percent": 49.550149950016674
+    }
+  },
+  "rounds": [
+    {
+      "run": "01-redis_off",
+      "redis_rate_limit_enabled": false,
+      "qps": 61229.209,
+      "sampled_latency_ms": {
+        "sample_count": 20000,
+        "mean": 3.149,
+        "p50": 2.932,
+        "p95": 5.976,
+        "p99": 7.894,
+        "max": 37.555
+      },
+      "successful": 2000000,
+      "failed": 0,
+      "worker_connections": {
+        "13184": 49,
+        "13183": 51,
+        "13185": 51,
+        "13182": 49
+      },
+      "client_start_skew_ms": 22.4230480002916,
+      "observed_timing_windows": {
+        "queue_wait": {
+          "buckets": [
+            178,
+            28489,
+            52333,
+            199101,
+            280476,
+            276729,
+            146351,
+            11732,
+            1632,
+            192,
+            1,
+            0,
+            0,
+            0,
+            0,
+            0
+          ],
+          "samples": 997214,
+          "invalid": 0,
+          "worker_windows": 64,
+          "p50_upper_bound_us": 50,
+          "p95_upper_bound_us": 250
+        },
+        "processing": {
+          "buckets": [
+            163260,
+            41003,
+            13447,
+            5411,
+            3454,
+            7389,
+            42854,
+            88126,
+            170110,
+            348351,
+            103770,
+            9927,
+            112,
+            0,
+            0,
+            0
+          ],
+          "samples": 997214,
+          "invalid": 0,
+          "worker_windows": 64,
+          "p50_upper_bound_us": 1000,
+          "p95_upper_bound_us": 5000
+        },
+        "redis_rate_limit": {
+          "buckets": [
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0
+          ],
+          "samples": 0,
+          "invalid": 0,
+          "worker_windows": 0,
+          "p50_upper_bound_us": null,
+          "p95_upper_bound_us": null
+        }
+      },
+      "measurement_resource_intervals": 64,
+      "avg_cpu_percent_by_role": {
+        "worker": 277.27,
+        "redis": 0.16,
+        "client_worker": 199.08
+      },
+      "avg_system_context_switches_per_sec": 285589.14
+    },
+    {
+      "run": "02-redis_on",
+      "redis_rate_limit_enabled": true,
+      "qps": 39102.669,
+      "sampled_latency_ms": {
+        "sample_count": 20000,
+        "mean": 5.006,
+        "p50": 4.835,
+        "p95": 8.976,
+        "p99": 11.236,
+        "max": 21.581
+      },
+      "successful": 2000000,
+      "failed": 0,
+      "worker_connections": {
+        "13986": 49,
+        "13985": 51,
+        "13984": 49,
+        "13983": 51
+      },
+      "client_start_skew_ms": 17.64793699976508,
+      "observed_timing_windows": {
+        "queue_wait": {
+          "buckets": [
+            74,
+            12266,
+            31919,
+            131509,
+            217675,
+            269047,
+            253833,
+            52076,
+            7685,
+            588,
+            6,
+            0,
+            0,
+            0,
+            0,
+            0
+          ],
+          "samples": 976678,
+          "invalid": 0,
+          "worker_windows": 100,
+          "p50_upper_bound_us": 100,
+          "p95_upper_bound_us": 500
+        },
+        "processing": {
+          "buckets": [
+            0,
+            0,
+            0,
+            37,
+            3465,
+            20120,
+            72039,
+            50652,
+            69005,
+            320780,
+            348588,
+            90027,
+            1965,
+            0,
+            0,
+            0
+          ],
+          "samples": 976678,
+          "invalid": 0,
+          "worker_windows": 100,
+          "p50_upper_bound_us": 2500,
+          "p95_upper_bound_us": 10000
+        },
+        "redis_rate_limit": {
+          "buckets": [
+            0,
+            0,
+            0,
+            528,
+            24858,
+            118569,
+            385934,
+            266846,
+            130284,
+            44464,
+            4827,
+            260,
+            2,
+            0,
+            0,
+            0
+          ],
+          "samples": 976572,
+          "invalid": 0,
+          "worker_windows": 100,
+          "p50_upper_bound_us": 250,
+          "p95_upper_bound_us": 2500
+        }
+      },
+      "measurement_resource_intervals": 101,
+      "avg_cpu_percent_by_role": {
+        "worker": 307.57,
+        "redis": 64.72,
+        "client_worker": 135.02
+      },
+      "avg_system_context_switches_per_sec": 259747.95
+    },
+    {
+      "run": "03-redis_on",
+      "redis_rate_limit_enabled": true,
+      "qps": 38886.89,
+      "sampled_latency_ms": {
+        "sample_count": 20000,
+        "mean": 5.003,
+        "p50": 4.808,
+        "p95": 8.981,
+        "p99": 11.149,
+        "max": 17.824
+      },
+      "successful": 2000000,
+      "failed": 0,
+      "worker_connections": {
+        "14806": 49,
+        "14807": 51,
+        "14805": 49,
+        "14808": 51
+      },
+      "client_start_skew_ms": 19.48260700009996,
+      "observed_timing_windows": {
+        "queue_wait": {
+          "buckets": [
+            70,
+            11665,
+            31548,
+            129762,
+            216926,
+            267840,
+            252998,
+            53375,
+            8261,
+            898,
+            6,
+            0,
+            0,
+            0,
+            0,
+            0
+          ],
+          "samples": 973349,
+          "invalid": 0,
+          "worker_windows": 100,
+          "p50_upper_bound_us": 100,
+          "p95_upper_bound_us": 500
+        },
+        "processing": {
+          "buckets": [
+            0,
+            0,
+            0,
+            40,
+            3615,
+            20431,
+            71515,
+            50526,
+            68142,
+            318870,
+            348386,
+            89923,
+            1901,
+            0,
+            0,
+            0
+          ],
+          "samples": 973349,
+          "invalid": 0,
+          "worker_windows": 100,
+          "p50_upper_bound_us": 2500,
+          "p95_upper_bound_us": 10000
+        },
+        "redis_rate_limit": {
+          "buckets": [
+            0,
+            0,
+            0,
+            541,
+            24792,
+            118171,
+            383097,
+            265941,
+            130377,
+            45859,
+            4348,
+            267,
+            3,
+            0,
+            0,
+            0
+          ],
+          "samples": 973396,
+          "invalid": 0,
+          "worker_windows": 100,
+          "p50_upper_bound_us": 250,
+          "p95_upper_bound_us": 2500
+        }
+      },
+      "measurement_resource_intervals": 102,
+      "avg_cpu_percent_by_role": {
+        "worker": 307.56,
+        "redis": 64.48,
+        "client_worker": 134.61
+      },
+      "avg_system_context_switches_per_sec": 257920.08
+    },
+    {
+      "run": "04-redis_off",
+      "redis_rate_limit_enabled": false,
+      "qps": 60077.624,
+      "sampled_latency_ms": {
+        "sample_count": 20000,
+        "mean": 3.216,
+        "p50": 3.058,
+        "p95": 6.002,
+        "p99": 7.851,
+        "max": 13.529
+      },
+      "successful": 2000000,
+      "failed": 0,
+      "worker_connections": {
+        "15614": 51,
+        "15616": 49,
+        "15617": 51,
+        "15615": 49
+      },
+      "client_start_skew_ms": 22.007965999819135,
+      "observed_timing_windows": {
+        "queue_wait": {
+          "buckets": [
+            195,
+            27163,
+            51229,
+            193781,
+            278184,
+            275386,
+            152374,
+            12670,
+            1707,
+            245,
+            1,
+            0,
+            0,
+            0,
+            0,
+            0
+          ],
+          "samples": 992935,
+          "invalid": 0,
+          "worker_windows": 64,
+          "p50_upper_bound_us": 50,
+          "p95_upper_bound_us": 250
+        },
+        "processing": {
+          "buckets": [
+            163226,
+            41254,
+            13247,
+            5297,
+            3508,
+            7008,
+            39807,
+            85095,
+            163905,
+            349837,
+            110132,
+            10504,
+            115,
+            0,
+            0,
+            0
+          ],
+          "samples": 992935,
+          "invalid": 0,
+          "worker_windows": 64,
+          "p50_upper_bound_us": 1000,
+          "p95_upper_bound_us": 5000
+        },
+        "redis_rate_limit": {
+          "buckets": [
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0
+          ],
+          "samples": 0,
+          "invalid": 0,
+          "worker_windows": 0,
+          "p50_upper_bound_us": null,
+          "p95_upper_bound_us": null
+        }
+      },
+      "measurement_resource_intervals": 65,
+      "avg_cpu_percent_by_role": {
+        "worker": 278.19,
+        "redis": 0.15,
+        "client_worker": 197.75
+      },
+      "avg_system_context_switches_per_sec": 282254.37
+    },
+    {
+      "run": "05-redis_off",
+      "redis_rate_limit_enabled": false,
+      "qps": 59843.186,
+      "sampled_latency_ms": {
+        "sample_count": 20000,
+        "mean": 3.252,
+        "p50": 3.072,
+        "p95": 6.128,
+        "p99": 7.973,
+        "max": 15.787
+      },
+      "successful": 2000000,
+      "failed": 0,
+      "worker_connections": {
+        "16416": 51,
+        "16419": 49,
+        "16418": 51,
+        "16417": 49
+      },
+      "client_start_skew_ms": 18.893312000273,
+      "observed_timing_windows": {
+        "queue_wait": {
+          "buckets": [
+            208,
+            27057,
+            51014,
+            197951,
+            281528,
+            274526,
+            150479,
+            12595,
+            1802,
+            184,
+            6,
+            0,
+            0,
+            0,
+            0,
+            0
+          ],
+          "samples": 997350,
+          "invalid": 0,
+          "worker_windows": 64,
+          "p50_upper_bound_us": 50,
+          "p95_upper_bound_us": 250
+        },
+        "processing": {
+          "buckets": [
+            161569,
+            41289,
+            13374,
+            5318,
+            3309,
+            7131,
+            39645,
+            87758,
+            166917,
+            349912,
+            110159,
+            10841,
+            128,
+            0,
+            0,
+            0
+          ],
+          "samples": 997350,
+          "invalid": 0,
+          "worker_windows": 64,
+          "p50_upper_bound_us": 1000,
+          "p95_upper_bound_us": 5000
+        },
+        "redis_rate_limit": {
+          "buckets": [
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0
+          ],
+          "samples": 0,
+          "invalid": 0,
+          "worker_windows": 0,
+          "p50_upper_bound_us": null,
+          "p95_upper_bound_us": null
+        }
+      },
+      "measurement_resource_intervals": 66,
+      "avg_cpu_percent_by_role": {
+        "worker": 275.95,
+        "redis": 0.18,
+        "client_worker": 196.34
+      },
+      "avg_system_context_switches_per_sec": 280447.62
+    },
+    {
+      "run": "06-redis_on",
+      "redis_rate_limit_enabled": true,
+      "qps": 38820.798,
+      "sampled_latency_ms": {
+        "sample_count": 20000,
+        "mean": 5.004,
+        "p50": 4.831,
+        "p95": 8.871,
+        "p99": 11.093,
+        "max": 20.194
+      },
+      "successful": 2000000,
+      "failed": 0,
+      "worker_connections": {
+        "17227": 51,
+        "17226": 50,
+        "17229": 49,
+        "17228": 50
+      },
+      "client_start_skew_ms": 17.168142000173248,
+      "observed_timing_windows": {
+        "queue_wait": {
+          "buckets": [
+            56,
+            11855,
+            31751,
+            132569,
+            220420,
+            270763,
+            251318,
+            51701,
+            7262,
+            582,
+            3,
+            0,
+            0,
+            0,
+            0,
+            0
+          ],
+          "samples": 978280,
+          "invalid": 0,
+          "worker_windows": 100,
+          "p50_upper_bound_us": 100,
+          "p95_upper_bound_us": 500
+        },
+        "processing": {
+          "buckets": [
+            0,
+            0,
+            0,
+            48,
+            3578,
+            20146,
+            72291,
+            51023,
+            68846,
+            322430,
+            350204,
+            87914,
+            1800,
+            0,
+            0,
+            0
+          ],
+          "samples": 978280,
+          "invalid": 0,
+          "worker_windows": 100,
+          "p50_upper_bound_us": 2500,
+          "p95_upper_bound_us": 10000
+        },
+        "redis_rate_limit": {
+          "buckets": [
+            0,
+            0,
+            0,
+            538,
+            24806,
+            119217,
+            388350,
+            272057,
+            129643,
+            40860,
+            2753,
+            143,
+            0,
+            0,
+            0,
+            0
+          ],
+          "samples": 978367,
+          "invalid": 0,
+          "worker_windows": 100,
+          "p50_upper_bound_us": 250,
+          "p95_upper_bound_us": 1000
+        }
+      },
+      "measurement_resource_intervals": 102,
+      "avg_cpu_percent_by_role": {
+        "worker": 307.87,
+        "redis": 64.63,
+        "client_worker": 134.57
+      },
+      "avg_system_context_switches_per_sec": 257618.43
+    }
+  ],
+  "timing_scope": "Unique per-Worker histogram windows wholly within measurement; HTTP polling every 2 seconds does not cover every request.",
+  "resource_scope": "Only complete 0.5-second intervals within the client measurement window; UTC alignment for resource samples.",
+  "percentile_scope": "Nearest-rank upper bounds over pooled observed window buckets per round; not sums or differences of stage percentiles.",
+  "cleanup_audit": {
+    "owned_process_identities_checked": 38,
+    "owned_ports_checked": [
+      6379,
+      60449,
+      59943,
+      42351,
+      49743,
+      50899,
+      35513,
+      49567,
+      36531,
+      37755,
+      43759,
+      48971,
+      42823,
+      43151
+    ],
+    "owned_processes_exited": true,
+    "owned_ports_released": true,
+    "private_mysql_directory_removed": true,
+    "original_mysql_pid": 2310,
+    "original_mysql_start_ticks": 1082,
+    "original_mysql_3306_listening": true
+  },
+  "checks": {
+    "related_regressions": 25,
+    "final_affected_and_document_retests": 20,
+    "two_condition_smoke_successful": 40000,
+    "two_condition_smoke_warmup": 20000,
+    "frozen_inputs_unchanged": true,
+    "local_config_unchanged": true,
+    "original_real_report_import_readback": true
+  },
+  "interpretation": "Synchronous Redis rate-limit path materially reduces throughput under the listed fixed load; not a claim of Redis-server CPU saturation, sole bottleneck, capacity ceiling or code optimization.",
+  "next_action": "Measurement complete; no automatic tuning, instrumentation or feature expansion."
+}

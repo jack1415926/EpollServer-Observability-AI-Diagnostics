@@ -47,6 +47,20 @@ class MonitorOverheadTests(unittest.TestCase):
                          'MysqlPassword = retained-secret'):
                 self.assertIn(line, config)
 
+    def test_redis_comparison_changes_only_limit_switch_and_requires_complete_rounds(self):
+        off=benchmark.configure('MysqlPassword = retained-secret\n',18080,'full',False)
+        on=benchmark.configure('MysqlPassword = retained-secret\n',18080,'full',True)
+        self.assertEqual(off.replace('RedisRateLimitEnable = 0','RedisRateLimitEnable = 1'),on)
+        self.assertEqual(benchmark.REDIS_ORDER,(False,True,True,False,False,True))
+        runs=[{'redis_rate_limit_enabled':flag,'successful':2000000,'failed':0,'not_attempted':0,
+               'qps':80 if flag else 100,'latency_ms':{'p95':12 if flag else 10}} for flag in benchmark.REDIS_ORDER]
+        result=benchmark.summarize_redis(runs)
+        self.assertAlmostEqual(result['redis_on']['qps_change_vs_off_percent'],-20)
+        self.assertAlmostEqual(result['redis_on']['p95_change_vs_off_percent'],20)
+        with self.assertRaises(ValueError):benchmark.summarize_redis(runs[:-1])
+        runs[0]['failed']=1
+        with self.assertRaises(ValueError):benchmark.summarize_redis(runs)
+
     def runs(self):
         return [{'mode': mode, 'qps': qps, 'latency_ms': {'p95': p95},
                  'successful': 2000000, 'failed': 0, 'not_attempted': 0}

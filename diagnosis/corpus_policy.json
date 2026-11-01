@@ -1,5 +1,5 @@
 {
-  "version": "redis-rate-limit-timing-20261101",
+  "version": "redis-rate-limit-comparison-20261101",
   "reviewed_on": "2026-11-01",
   "sources": {
     "README.md": {
@@ -10,7 +10,7 @@
         "project"
       ],
       "source_quality": "project_maintained_contract",
-      "reviewed_sha256": "02a653f32b60cab1040f3520674e3db47e9733de0fdc36d5c69dfbcbcb3e4452",
+      "reviewed_sha256": "032da25754604a540c2a2207f3a003059225740d3de2d5969eaa2e2d48e87ff4",
       "sections": {
         "从哪里开始": {
           "layer": "planning_progress",
@@ -30,7 +30,7 @@
         "project"
       ],
       "source_quality": "project_progress_or_proposal",
-      "reviewed_sha256": "d576f36c482654b774cbd4f58da77dbb48d8c22fc46f66dc7b86b13fd9561560",
+      "reviewed_sha256": "1f9c86310aabe27b7ca43beafa53fb3eba6f5327184e7c939c86da81615775ef",
       "sections": {
         "阶段 5 确认范围（2026-10-25）": {
           "layer": "current_contract",

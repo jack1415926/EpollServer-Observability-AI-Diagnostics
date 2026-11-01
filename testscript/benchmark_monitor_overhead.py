@@ -30,6 +30,7 @@ from test_stage3_live import TestDatabase
 ROOT = Path(__file__).resolve().parents[1]
 ORDER = ('off', 'snapshot', 'full', 'full', 'off', 'snapshot', 'snapshot', 'full', 'off')
 EXPLORATION_MODES = ('off', 'snapshot', 'collector', 'events', 'full')
+REDIS_ORDER = (False, True, True, False, False, True)
 
 
 def write(path, value):
@@ -40,9 +41,9 @@ def sha(path):
     return hashlib.sha256(path.read_bytes()).hexdigest()
 
 
-def configure(source, port, mode):
+def configure(source, port, mode, redis_enabled=True):
     overrides = {'WorkerProcesses': 4, 'ProcMsgRecvWorkThreadCount': 120,
-                 'MysqlPoolSize': 16, 'worker_connections': 10000}
+                 'MysqlPoolSize': 16, 'worker_connections': 10000, 'RedisRateLimitEnable': int(redis_enabled)}
     lines = []
     for line in configuration(source, port, mode != 'off').splitlines():
         match = re.match(r'\s*([A-Za-z0-9_]+)\s*=', line)
@@ -69,6 +70,24 @@ def summarize(runs):
         groups[mode]['p95_change_percent'] = (groups[mode]['median_sampled_p95_ms'] / groups['off']['median_sampled_p95_ms'] - 1) * 100
         groups[mode]['within_target'] = (groups[mode]['median_qps'] >= groups['off']['median_qps'] * 0.95 and
                                          groups[mode]['median_sampled_p95_ms'] <= groups['off']['median_sampled_p95_ms'] * 1.10)
+    return groups
+
+
+def summarize_redis(runs):
+    groups = {}
+    for enabled in (False, True):
+        group = [r for r in runs if r['redis_rate_limit_enabled'] == enabled]
+        require(len(group) == 3, 'Redis comparison requires three rounds per condition')
+        require(all(r['successful'] == 2000000 and r['failed'] == r['not_attempted'] == 0
+                    and r['qps'] > 0 and r['latency_ms']['p95'] > 0 for r in group), 'incomplete Redis comparison')
+        groups['redis_on' if enabled else 'redis_off'] = {
+            'median_qps': statistics.median(r['qps'] for r in group),
+            'qps_range': [min(r['qps'] for r in group), max(r['qps'] for r in group)],
+            'median_sampled_p95_ms': statistics.median(r['latency_ms']['p95'] for r in group),
+            'sampled_p95_range_ms': [min(r['latency_ms']['p95'] for r in group), max(r['latency_ms']['p95'] for r in group)]}
+    off, on = groups['redis_off'], groups['redis_on']
+    groups['redis_on']['qps_change_vs_off_percent'] = (on['median_qps'] / off['median_qps'] - 1) * 100
+    groups['redis_on']['p95_change_vs_off_percent'] = (on['median_sampled_p95_ms'] / off['median_sampled_p95_ms'] - 1) * 100
     return groups
 
 
@@ -167,14 +186,15 @@ def poll_monitor(port, process, database, client_cpus, stopped, records, errors,
         stopped.wait(2)
 
 
-def run_round(args, root, index, mode, environment, database):
-    directory = root / f'{index:02d}-{mode}'
+def run_round(args, root, index, mode, environment, database, redis_enabled=True):
+    label = ('redis_on' if redis_enabled else 'redis_off') if getattr(args, 'redis_limit_comparison', False) else mode
+    directory = root / f'{index:02d}-{label}'
     directory.mkdir(mode=0o700)
     port, http_port = free_port(), free_port()
     while http_port == port:
         http_port = free_port()
     config = directory / 'nginx.conf'
-    config.write_text(configure(args.binary.with_name('nginx.conf').read_text(), port, mode))
+    config.write_text(configure(args.binary.with_name('nginx.conf').read_text(), port, mode, redis_enabled))
     config.chmod(0o600)
     records, errors, results, state = [], [], {}, {'phase': 'startup'}
     has_monitor = mode in ('collector', 'events', 'full')
@@ -191,7 +211,7 @@ def run_round(args, root, index, mode, environment, database):
         wait_for(ready, timeout=30)
         workers = children(tcp.pid)
         require(len(workers) == 4, 'expected four owned Workers')
-        metadata = {'mode': mode, 'tcp_port': port, 'master_pid': tcp.pid, 'master_start_ticks': identity(tcp.pid),
+        metadata = {'mode': mode, 'redis_rate_limit_enabled': redis_enabled, 'tcp_port': port, 'master_pid': tcp.pid, 'master_start_ticks': identity(tcp.pid),
                     'workers': [{'pid': pid, 'start_ticks': identity(pid)} for pid in workers],
                     'server_cpus': '0-3', 'client_cpus': '4-11', 'monitor_cpus': '0-3' if has_monitor else None,
                     'monitor_db_enabled': mode in ('events', 'full'), 'http_polling': mode == 'full',
@@ -243,7 +263,7 @@ def run_round(args, root, index, mode, environment, database):
                     '--requests-per-client', str(count), '--source-ip', '127.0.3.1', '--receive-mode', 'into',
                     '--validation-mode', 'strict', '--socket-mode', 'kernel-timeout', '--latency-mode', 'sampled',
                     '--latency-sample-every', '100', '--label', f'{index}-{mode}-{phase}', '--build-mode', 'debug',
-                    '--server-workers', '4', '--worker-threads', '120', '--rate-limit-mode', 'enabled',
+                    '--server-workers', '4', '--worker-threads', '120', '--rate-limit-mode', 'enabled' if redis_enabled else 'disabled',
                     '--json-out', str(directory / f'{phase}.json')]
             if args.balanced:
                 load += ['--balance-context', str(directory / 'context.json'), '--warmup-per-client', '50' if args.smoke else '500']
@@ -275,7 +295,23 @@ def run_round(args, root, index, mode, environment, database):
             stop_polling()
             require(not errors, f'monitor polling errors: {errors}')
         if has_monitor:
-            write(directory / 'monitor-after.json', observe_monitor(http_port, mode))
+            if getattr(args, 'redis_limit_comparison', False):
+                def counters_ready():
+                    observed = observe_monitor(http_port, mode)
+                    for worker in observed['workers']['data']['workers']:
+                        n = allocation['workers'][str(worker['pid'])]['successful'] + allocation['workers'][str(worker['pid'])]['warmup_successful']
+                        timings = worker['timings']
+                        if any(timings[stage]['sample_count_total'] != n for stage in ('queue_wait', 'processing')): return None
+                        redis = timings['redis_rate_limit']
+                        if redis_enabled:
+                            if redis['sample_count_total'] != n or redis['invalid_total'] != 0: return None
+                        else:
+                            require(redis['reason'] == 'disabled' and redis['sample_count_total'] is None,
+                                    'Redis disabled condition still publishes timing samples')
+                    return observed
+                write(directory / 'monitor-after.json', wait_for(counters_ready))
+            else:
+                write(directory / 'monitor-after.json', observe_monitor(http_port, mode))
         if mode == 'full':
             require(records and all(w['resources']['cpu_percent'] is not None
                     for w in records[-1]['responses']['workers']['data']['workers']), 'no usable CPU/RSS monitoring sample')
@@ -284,7 +320,7 @@ def run_round(args, root, index, mode, environment, database):
     require(all(not Path(f'/proc/{pid}').exists() for pid in workers), 'owned Worker remains after cleanup')
     write(directory / 'cleanup.json', {'confirmed': True, 'tcp_port_closed': closed(port),
                                       'config_removed': not config.exists(), 'worker_pids': workers})
-    measured = {'mode': mode, 'directory': directory.name, **results['measured']}
+    measured = {'mode': mode, 'redis_rate_limit_enabled': redis_enabled, 'directory': directory.name, **results['measured']}
     if allocation is not None:
         measured['worker_load'] = allocation['workers']
     print(f"PASS {directory.name}: QPS={measured['qps']}, P95={measured['latency_ms']['p95']} ms; cleanup confirmed", flush=True)
@@ -304,14 +340,18 @@ def main():
     parser.add_argument('--balanced', action='store_true', help='verified per-Worker connections, embedded warmup and barrier timing')
     parser.add_argument('--balance-tolerance-percent', type=float, default=0,
                         help='per-Worker tolerance in percent; 0 preserves the exact-quota baseline')
+    parser.add_argument('--redis-limit-comparison', action='store_true', help='six frozen Redis off/on rounds; full monitoring in both conditions')
     args = parser.parse_args()
     require(args.balanced or args.balance_tolerance_percent == 0, 'balance tolerance requires --balanced')
     if args.balanced:
         allocation_bounds(200, 4, args.balance_tolerance_percent)
-    order = args.explore or (ORDER[:3] if args.smoke else ORDER)
+    require(not args.redis_limit_comparison or (args.balanced and not args.explore), 'Redis comparison requires --balanced and no --explore')
+    order = ('full',) * (2 if args.smoke else 6) if args.redis_limit_comparison else (args.explore or (ORDER[:3] if args.smoke else ORDER))
     scope = ('exploratory_smoke' if args.smoke else 'exploratory_decomposition') if args.explore else ('smoke' if args.smoke else 'formal')
     if args.balanced:
         scope = 'balanced_smoke' if args.smoke else ('balanced_exploration' if args.explore else 'balanced_formal')
+    if args.redis_limit_comparison:
+        scope = 'redis_comparison_smoke' if args.smoke else 'redis_comparison_formal'
     for key in ('binary', 'monitor', 'report'):
         setattr(args, key, getattr(args, key).resolve(strict=True))
     report = json.loads(args.report.read_text())
@@ -337,7 +377,8 @@ def main():
           'balanced': args.balanced,
           'allocation_bounds': allocation_bounds(200, 4, args.balance_tolerance_percent) if args.balanced else None,
           'meminfo_before': Path('/proc/meminfo').read_text(), 'order': list(order),
-          'targets': None if args.explore else {'qps_drop_percent_max': 5, 'sampled_p95_increase_percent_max': 10, 'request_failures': 0},
+          'redis_rate_limit_order': list(REDIS_ORDER[:len(order)]) if args.redis_limit_comparison else None,
+          'targets': None if args.explore or args.redis_limit_comparison else {'qps_drop_percent_max': 5, 'sampled_p95_increase_percent_max': 10, 'request_failures': 0},
           'mode_features': {mode: {'monitor': mode in ('collector', 'events', 'full'),
                                   'monitor_db_enabled': mode in ('events', 'full'),
                                   'http_polling': mode == 'full'} for mode in order},
@@ -370,14 +411,16 @@ def main():
               'mysql_port': environment['EPOLL_MONITOR_DB_PORT'], 'mysql_data_root': str(database.root)})
         for index, mode in enumerate(order, 1):
             require(redis.poll() is None and database.process.poll() is None, 'owned dependency exited')
-            runs.append(run_round(args, root, index, mode, environment, database))
+            runs.append(run_round(args, root, index, mode, environment, database,
+                                  REDIS_ORDER[index - 1] if args.redis_limit_comparison else True))
             write(root / 'runs.json', runs)
     require(sha(args.binary.with_name('nginx.conf')) == local_config_hash, 'local config changed')
     require(closed(int(environment['EPOLL_MONITOR_DB_PORT'])) and not database.root.exists(),
             'private database port/directory cleanup incomplete')
     summary = {'scope': scope, 'runs': runs, 'cleanup_confirmed': True,
                'local_config_unchanged': True,
-               'groups': None if args.smoke else (exploration_summary(runs) if args.explore else summarize(runs))}
+               'groups': None if args.smoke else (summarize_redis(runs) if args.redis_limit_comparison else
+                   exploration_summary(runs) if args.explore else summarize(runs))}
     write(root / 'summary.json', summary)
     print(json.dumps({k: v for k, v in summary.items() if k != 'runs'}, indent=2), flush=True)
 

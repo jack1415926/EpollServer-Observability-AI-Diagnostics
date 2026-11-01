@@ -23,7 +23,7 @@
 
 2026-10-31完成[监控开销正式验收](docs/BALANCED_WORKER_BENCHMARK.md)：±2%连接范围、同连接预热和屏障计时下，九轮1800万次测量及90万次预热零失败；full的QPS中位数下降**0.14%**、抽样P95下降**0.21%**，通过本批5%/10%目标。固定均分与容差模式、逐Worker请求统计和完整结果归档已具备，可用于后续同口径对照。此前13.70%下降的旧测量及[分项探索](docs/MONITOR_OVERHEAD_DIAGNOSIS.md)保留在各自报告中。
 
-2026-10-31已交付[主动TCP Ping探测](docs/TCP_ACTIVE_PROBE.md)。2026-11-01新增[请求计数](docs/T7_REQUEST_COUNTERS.md)和[排队/线程处理耗时](docs/T7_REQUEST_TIMINGS.md)：1200次并发Ping对应两段各1200份有效计时；受控线程池工况可分别呈现排队积压和处理变慢。**当前只做开发交付收尾**，见[收尾边界](docs/CURRENT_STATUS.md#开发收尾与停止条件)。最近正式测量的完整监控组QPS中位数为37,590.923（同机Debug Ping）；新增计数/计时后的吞吐和开销尚未重测，不作为收尾前置条件。
+2026-10-31已交付[主动TCP Ping探测](docs/TCP_ACTIVE_PROBE.md)。2026-11-01新增[请求计数](docs/T7_REQUEST_COUNTERS.md)和[排队/线程处理耗时](docs/T7_REQUEST_TIMINGS.md)：1200次并发Ping对应两段各1200份有效计时；受控线程池工况可分别呈现排队积压和处理变慢。**当前只做开发交付收尾**，见[收尾边界](docs/CURRENT_STATUS.md#开发收尾与停止条件)。2026-11-01当前构建完成[Redis限流开关对照](docs/REDIS_RATE_LIMIT_COMPARISON.md)：完整监控下，开启Redis限流的QPS中位数为38,886.890，关闭为60,077.624；1200万测量请求零失败。新增插桩本身的额外开销未隔离测量。
 
 ## 已确认的边界
 
