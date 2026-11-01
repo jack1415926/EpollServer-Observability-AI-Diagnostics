@@ -189,6 +189,7 @@ void CLogicSocket::threadRecvProcFunc(char *pMsgBuf)
         //没有包体，只有包头
 		if(pPkgHeader->crc32 != 0) //只有包头的crc值给0
 		{
+			m_requestCounters.ProtocolError();
 			return; //crc错，直接丢弃
 		}
 		pPkgBody = NULL;
@@ -204,6 +205,7 @@ void CLogicSocket::threadRecvProcFunc(char *pMsgBuf)
 		{
             ngx_log_stderr(0,"CLogicSocket::threadRecvProcFunc()中CRC错误[服务器:%ud/客户端:%ud]，丢弃数据!",
                            static_cast<unsigned int>(calccrc), static_cast<unsigned int>(pPkgHeader->crc32));
+			m_requestCounters.ProtocolError();
 			return; //crc错，直接丢弃
 		}
         else
@@ -275,16 +277,19 @@ void CLogicSocket::threadRecvProcFunc(char *pMsgBuf)
 	if(imsgCode >= AUTH_TOTAL_COMMANDS) //无符号数不可能<0
     {
         ngx_log_stderr(0,"CLogicSocket::threadRecvProcFunc()中imsgCode=%d消息码不对!",imsgCode); //这种有恶意倾向或者错误倾向的包，希望打印出来看看是谁干的
+        m_requestCounters.ProtocolError();
         return; //丢弃不理这种包【恶意包或者错误包】
     }
 
     if(statusHandler[imsgCode] == NULL) //这种用imsgCode的方式可以使查找要执行的成员函数效率特别高
     {
         ngx_log_stderr(0,"CLogicSocket::threadRecvProcFunc()中imsgCode=%d消息码找不到对应的处理函数!",imsgCode); //这种有恶意倾向或者错误倾向的包，希望打印出来看看是谁干的
+        m_requestCounters.ProtocolError();
         return;  //没有相关的处理函数
     }
     //分发到具体的业务函数中
     (this->*statusHandler[imsgCode])(p_Conn,pMsgHeader,(char *)pPkgBody,pkglen-m_iLenPkgHeader);
+    m_requestCounters.Completed();
     return;	
 }
 
@@ -350,12 +355,14 @@ bool CLogicSocket::_HandleRegister(lpngx_connection_t pConn,LPSTRUC_MSG_HEADER p
     //(1)首先判断包体的合法性
     if(pPkgBody == NULL) //具体看客户端服务器约定，如果约定这个命令[msgCode]必须带包体，那么如果不带包体，就认为是恶意包，直接不处理    
     {        
+        m_requestCounters.ProtocolError();
         return false;
     }
 		    
     int iRecvLen = sizeof(STRUCT_REGISTER); 
     if(iRecvLen != iBodyLength) //发送过来的结构大小不对，认为是恶意包，直接不处理
     {     
+        m_requestCounters.ProtocolError();
         return false; 
     }
 
@@ -406,11 +413,13 @@ bool CLogicSocket::_HandleLogIn(lpngx_connection_t pConn,LPSTRUC_MSG_HEADER pMsg
 {    
     if(pPkgBody == NULL)
     {        
+        m_requestCounters.ProtocolError();
         return false;
     }		    
     int iRecvLen = sizeof(STRUCT_LOGIN); 
     if(iRecvLen != iBodyLength) 
     {     
+        m_requestCounters.ProtocolError();
         return false; 
     }
     CLock lock(&pConn->logicPorcMutex);
@@ -458,9 +467,11 @@ bool CLogicSocket::_HandleGetUserInfo(lpngx_connection_t pConn, LPSTRUC_MSG_HEAD
                                       char *pPkgBody, unsigned short iBodyLength)
 {
     if (pPkgBody == NULL) {
+        m_requestCounters.ProtocolError();
         return false;
     }
     if (static_cast<unsigned short>(sizeof(STRUCT_GET_USER_INFO_REQ)) != iBodyLength) {
+        m_requestCounters.ProtocolError();
         return false;
     }
 
@@ -514,8 +525,10 @@ bool CLogicSocket::_HandleGetUserInfo(lpngx_connection_t pConn, LPSTRUC_MSG_HEAD
 
 bool CLogicSocket::_HandlePing(lpngx_connection_t pConn,LPSTRUC_MSG_HEADER pMsgHeader,char *pPkgBody,unsigned short iBodyLength)
 {
-    if(iBodyLength != 0)  //有包体则认为是 非法包
-		return false; 
+    if(iBodyLength != 0) { //有包体则认为是非法包
+        m_requestCounters.ProtocolError();
+        return false;
+    }
 
     CLock lock(&pConn->logicPorcMutex); //凡是和本用户有关的访问都考虑用互斥，以免该用户同时发送过来两个命令达到各种作弊目的
     pConn->lastPingTime = time(NULL);   //更新该变量

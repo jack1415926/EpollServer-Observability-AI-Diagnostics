@@ -1,5 +1,7 @@
 #ifndef NGX_WORKER_SNAPSHOT_H
 #define NGX_WORKER_SNAPSHOT_H
+#include "ngx_request_counters.h"
+#include "ngx_request_timings.h"
 
 #include <condition_variable>
 #include <cstdint>
@@ -16,6 +18,8 @@ struct SWorkerMetrics
     int connections;
     int receive_queue;
     int send_queue;
+    SRequestCounts requests{};
+    SRequestTimings timings{};
 };
 
 // One publisher per Worker, created only after fork and stopped before teardown.

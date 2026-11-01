@@ -1,0 +1,382 @@
+{
+  "scope": "T7 server queue/processing timing histograms",
+  "git_base": "ccd20229a87a1323a772e93d11ed46af5d58031e",
+  "source_sha256": {
+    "README.md": "cf95224c6c715fdc33589d349b72472c56c52735460ad9233b3179803dd726f7",
+    "diagnosis/agent.py": "9715f8c8cb7fe9ec467b0d17d94064e9bef94916f4617b14b78c38cf8bbaca53",
+    "diagnosis/corpus_policy.json": "a938b5841800cf1c7056d25efe40d5fa708a6b895da38c18ef84bdc8f17a954c",
+    "diagnosis/knowledge/catalog.json": "197b9c587820ae2bc4807ddd01d3cc793bd8ed821a937991051793903f2d9011",
+    "diagnosis/knowledge/runtime_contract.md": "137d9eb9c7d54f8043c761071521435a354b2b66c2929cfa5896d5116d97fd88",
+    "diagnosis/observation_contracts.json": "4543f39e7a3599c0e0c705c9836b415e67d1587ee24fd7e42b07e2ccdf4371ab",
+    "diagnosis/retrieval.py": "419ca488c02a37d55c4d7caccc69695c0411e95d7d4c492dfde7468d269c0a84",
+    "diagnosis/routing.py": "f36b53790cf8e53bf6dea08f04a9e5dfb8908ba10db56fe0a4ce4863dc7642bf",
+    "diagnosis/selection.py": "7af9787838272657e23ce8b0a584a698ed71255fc6bcdb7f0353e3312e4d00fa",
+    "docs/CURRENT_STATUS.md": "1c493ffc639f1db0ff33afe9ee96ee3a097fd5e5f5dbe1191ea8a8d42544591d",
+    "docs/DECISIONS.md": "cafa92e35ad9c063518a0ad12a7ed76fb6f7adba00dbb7abb205807fc39f96ca",
+    "docs/DEVELOPMENT_ISSUES.md": "ea1dc5127d421cf44aa00364cd4eef66ca8facd53d8c334235472d38dee7770a",
+    "docs/DIAGNOSIS_COVERAGE.md": "dbb082513dc2c8c5bb9e10bc76e85d8efb2a158118eff575187df77c3ca60b82",
+    "docs/RAG_DIAGNOSIS_TODO.md": "1d1d1950a4ae2f6feab684b9478bfa3be54ff91c976307d106b62b639173e35f",
+    "docs/T7_WORKER_RESOURCES.md": "f874b1901f44b46d92f544cc8419daff91e03506598e848e45d12667c1102e27",
+    "monitor/collector/collector.cxx": "8e290dec01daf4fae071eabb53ab2c69fb1c63061eeff24e00e8e7109d70552b",
+    "monitor/collector/collector.h": "3df862d58301b8234987f104ec9e733166c6809609991797282a789d24f94b78",
+    "monitor/http/main.cxx": "f1059eed28214d475a8c9867a6760eb5c0f60263e8276aa61ebcd3372ba78abe",
+    "monitor/makefile": "efef4f372b0037121eaa5e3ae13c06937876cc91a2767ffe3c4556a645eb51d1",
+    "monitor/web/app.js": "4a3189adddb6bae2840965a774a6ddc998760a4b80737e4a2af3b04c9867a647",
+    "monitor/web/index.html": "833fa5e24ccd86a8518572321e49e092f84247622ca006e551e6d3f459d7f82f",
+    "server/include/ngx_c_socket.h": "c39582523b0acb097520f95a48b5c27ad688859d53e250bd1e93dc69a07687cc",
+    "server/include/ngx_c_threadpool.h": "e50f59b999f4b6345ba12c1991f29b6d0acb178372e1c09df410a475bb2e7485",
+    "server/include/ngx_worker_snapshot.h": "f58d9c51b9cd853e917169dbbf5a5094c2b12de5817b82c7e9de9eb7958cf874",
+    "server/logic/ngx_c_slogic.cxx": "2372ca9269d93d9d5f7e28c3c2394115b8876bba2814150d0c48d7a410f6bea9",
+    "server/misc/ngx_c_threadpool.cxx": "ef28263293e29aef07386229cb316074d8fbdd2a573db995c544d428e7981009",
+    "server/misc/ngx_worker_snapshot.cxx": "8a2fecc49de55a98a51f99517c89c97e8be145a61941a14a24c9dd58cf9f4312",
+    "server/net/ngx_c_socket.cxx": "159faded3d390a15b68f661e02c5646cc9985df65a38fb949dfb3a1d6b5274b0",
+    "server/net/ngx_c_socket_request.cxx": "a19d1ce07b4c443a343bcc6a65eed6ae175bbfc3639e86706914f5037220a354",
+    "server/proc/ngx_process_cycle.cxx": "cc06856e09e7136e370a03c2a26acd459da1dfa40d3434c21553bfb4d4d6920a",
+    "testscript/collector_probe.cxx": "af4d3e4a6e13612cead5d2b530ee49bd81d2b8dde27b07181242c59767641f32",
+    "testscript/test_diagnosis_render.js": "54eb2de0e45c2f5747e2d9ac29ba2357dadc2525441fb76fcf55ff09d086ad20",
+    "testscript/test_diagnosis_routing.py": "6c6470c8d298779615a0cc41634d63f198615e8bd753086020070e20140949ba",
+    "testscript/test_metrics_collector.py": "51474ba4871282bec4e657e4c22057a5875ce0d93323de86fee00ed1bd81a5ee",
+    "testscript/test_worker_snapshot.py": "8b1860906724188109e6dcc39e94391b86ad6098a271df8a751523e3eb799c78",
+    "testscript/worker_snapshot_probe.cxx": "10255e48274e84d9b9f01c873ac963a670d53bb16f7917182c27c1b32313021c",
+    "docs/T7_REQUEST_COUNTERS.md": "a4423cade3e9b14487304b0f633ca1855ddc6ec19fea395881a7c74141cd471f",
+    "docs/T7_REQUEST_TIMINGS.md": "c8170be8e7e20cdf3ed9c3086a11c223f9030c3710c8003edb76a1efbcb48c8e",
+    "server/include/ngx_request_counters.h": "e60935a1bb9fa478af96134a4895d33a35903847086f4557370390769b11edc4",
+    "server/include/ngx_request_timings.h": "ff7ae3dd642971d04389a9834ee5793b8763ee479e38bbac84c94e38ebef9998",
+    "testscript/test_request_counters.cxx": "10741ec766b7615fbc0830080381052d42b2ff1cbf234bc3cbea04124ea4b5b5",
+    "testscript/test_request_counters.py": "293ffebdc5bc3df90fa22316bd92a43e6e0947d6a3f43be06f57296503d6b5de",
+    "testscript/test_request_counters_live.py": "4e038b71064a6c707b6a218b1c4f14d8e82bf0e3cd9f7bec002f1bdf8b3c6285",
+    "testscript/test_request_timings.cxx": "75b55b6db8741ebcf5eae7211896115afc82a78e38954f626f8b5daab315a7c7",
+    "testscript/test_request_timings.py": "552fefe9fa947919cd25c325fe3a0b105590dbbe7506a859e05d553ac112ff98"
+  },
+  "binary_sha256": {
+    "server/nginx": "72e30304ec8f1359b8460a1b2d2cf6f747d2dd74d7affbc379e84e938ec72a65",
+    "monitor/build/epoll-monitor": "b65cba99261a6ed36a6fb86e4d02048ff630420aee452bab0f06fb7d55b29073",
+    "monitor/build/epoll-metrics": "797719a0327ae6c8857ed67bf499c7d97fe4ddc64763e355f3b158dc0b03de31"
+  },
+  "artifact_sha256": {
+    "artifacts/request-timings-final-20261101/summary.json": "393d269b6933540802509acbdfb53aeb8161ad232e4e1bf49b68579c4b93bb05",
+    "artifacts/request-timings-final-20261101/browser-qa.json": "545a2fe5db0c980c1e9c10a034ca3cfc813cc5c067013221aa61f9867ce3bf89",
+    "artifacts/request-timings-final-20261101/browser-result.json": "8799935c713c63ff09966ff4516ff858de43a61f2a8f080d34e733e26f7cecb8",
+    "artifacts/request-timings-final-20261101/restart/protocol-cases.json": "f07a0829c7a573d2507eda148c78df4ea31f80525c775f54e4e613a8cac737a2",
+    "artifacts/request-timings-final-20261101/restart/protocol-timings.json": "f07a0829c7a573d2507eda148c78df4ea31f80525c775f54e4e613a8cac737a2",
+    "artifacts/request-timings-final-20261101/restart/initial.json": "ff66b5c56eb06d236c97ec636d3c74883da6452104dc2dbd04992bcb738ebb85",
+    "artifacts/request-timings-final-20261101/restart/cleanup.json": "a45c1d577a43c112cb1f13e8b905f19f7a8026bb39a5474ed438ce19ecc9c8ba",
+    "artifacts/request-timings-final-20261101/shutdown/summary.json": "c38ad9a7f4d220c71ed4eee1c2f27b5b70bf8ee08d4e3e6056afbdbc3dd748b1",
+    "artifacts/request-timings-final-20261101/first/tool-evidence.json": "cbf6e304715128016d308f741c9c60da2fafdba27c94defc8f0dca5a97f91d16",
+    "artifacts/request-timings-final-20261101/first/http-resumed.json": "88aa25d1841f004a53d7ba174763ef06e4e4ebd82a5cb538506d3de959861b10",
+    "artifacts/request-timings-final-20261101/first/http-counts.json": "c8cb84045499d731045d4ac00a77cff45260bb1416616985e445c2f420b9d217",
+    "artifacts/request-timings-final-20261101/first/concurrent-timings.json": "4d3571583c5daeb0c05932a6e60e52a62515cb4b5237814b81fee1aae1c255af",
+    "artifacts/request-timings-final-20261101/first/protocol-cases.json": "f90f7b7b3ed6f554acfcb69bc790ae4caaedcc23cfe8ec3b7cf5015c4dd9bcd8",
+    "artifacts/request-timings-final-20261101/first/http-paused.json": "4aa07e63f6b657b55b99c53250e8f42101288230f12133aa1423398d6cac481e",
+    "artifacts/request-timings-final-20261101/first/protocol-timings.json": "f90f7b7b3ed6f554acfcb69bc790ae4caaedcc23cfe8ec3b7cf5015c4dd9bcd8",
+    "artifacts/request-timings-final-20261101/first/initial.json": "a5a024941774d5496fb7bace2cd79a9961a2162d1bc0e36d271f72e007c761a8",
+    "artifacts/request-timings-final-20261101/first/concurrent.json": "4d3571583c5daeb0c05932a6e60e52a62515cb4b5237814b81fee1aae1c255af",
+    "artifacts/request-timings-final-20261101/first/http-timings.json": "c8cb84045499d731045d4ac00a77cff45260bb1416616985e445c2f420b9d217",
+    "artifacts/request-timings-final-20261101/first/http-rate.json": "c8cb84045499d731045d4ac00a77cff45260bb1416616985e445c2f420b9d217",
+    "artifacts/request-timings-final-20261101/first/cleanup.json": "84986fc24b94c176639adb6c73900be3d4dd9b6679deddb3dba47b508abd82a3",
+    "artifacts/request-timings-final-20261101/shutdown/worker-crash/metrics/worker-b6842862-6dd5-46dd-9c3e-ff44688c81b0-13613-549012.json": "8bcab8b6ee0ea239f774eb841030197c6155cea3fb5acf3e9ae880162674a708",
+    "artifacts/request-timings-live-20261101/summary.json": "393d269b6933540802509acbdfb53aeb8161ad232e4e1bf49b68579c4b93bb05",
+    "artifacts/request-timings-live-20261101/restart/protocol-cases.json": "e53721481c1381bbf479a5524444323f1c8dc764da4bbe55b0b98ab940bccddb",
+    "artifacts/request-timings-live-20261101/restart/protocol-timings.json": "e53721481c1381bbf479a5524444323f1c8dc764da4bbe55b0b98ab940bccddb",
+    "artifacts/request-timings-live-20261101/restart/initial.json": "7002cfe8126353f047f07a80e6dbec5526efdecb7099274262bcf763e1885c70",
+    "artifacts/request-timings-live-20261101/restart/cleanup.json": "e3cd6edc052d127fe6744fb1d46db1449b2bacc4a7c41b441417209326e00eaa",
+    "artifacts/request-timings-live-20261101/first/tool-evidence.json": "f3f2b6e8650c70f6cf813315c7efc0e4f823e034c6f6dc7a0059c9877e416024",
+    "artifacts/request-timings-live-20261101/first/http-resumed.json": "5d6733fdeafd8971cc0a8f4d6742339df1b4d38eb52ec16c987fed977bcaa55e",
+    "artifacts/request-timings-live-20261101/first/http-counts.json": "cc23444a4923c0d7872e194503f894fae7d53a85f1c508949e659a25a78de4bb",
+    "artifacts/request-timings-live-20261101/first/concurrent-timings.json": "8f46cc5a2f4bf8aa942a825e3a3b3ef19166acdf0d93232375cfd752a5a2d0da",
+    "artifacts/request-timings-live-20261101/first/protocol-cases.json": "bfece5a4c9847cf5b127aa800d4150e1252f78647145b351cd8d0b65849ee08c",
+    "artifacts/request-timings-live-20261101/first/http-paused.json": "d97c9f54373050d2c8c849fa3b25851f73ed1a6f97594734af76df08926aec09",
+    "artifacts/request-timings-live-20261101/first/protocol-timings.json": "bfece5a4c9847cf5b127aa800d4150e1252f78647145b351cd8d0b65849ee08c",
+    "artifacts/request-timings-live-20261101/first/initial.json": "bbc532d19d8cb6d11ae73ab924bd5e3c827b66106fd3c509fa51e0f0ad18f790",
+    "artifacts/request-timings-live-20261101/first/concurrent.json": "8f46cc5a2f4bf8aa942a825e3a3b3ef19166acdf0d93232375cfd752a5a2d0da",
+    "artifacts/request-timings-live-20261101/first/http-timings.json": "cc23444a4923c0d7872e194503f894fae7d53a85f1c508949e659a25a78de4bb",
+    "artifacts/request-timings-live-20261101/first/http-rate.json": "cc23444a4923c0d7872e194503f894fae7d53a85f1c508949e659a25a78de4bb",
+    "artifacts/request-timings-live-20261101/first/cleanup.json": "5b76cf2bdc11c9369a71be6a5a7d4cc7840eab937643c6104021d396db611726",
+    "artifacts/request-timings-live-20261101/source-before-boundary-fix/version.json": "e5a5a5ab0b3b74273b6f986eab07b892607fe7ba0142640df0a188e919a14c7a",
+    "artifacts/request-timings-20261101/controlled-pool.json": "db06dee9afde9745815fcf77cdd1691404753144198564bce4f27455d0004e7c",
+    "artifacts/request-timings-20261101/controlled-pool-final.json": "e77c54340a4b63ed6916bcf5d5389b9fc57486d6a2ad22261f00e98c5516cdbd"
+  },
+  "live_timing_window": {
+    "bucket_upper_bounds_us": [
+      1,
+      5,
+      10,
+      25,
+      50,
+      100,
+      250,
+      500,
+      1000,
+      2500,
+      5000,
+      10000,
+      50000,
+      100000,
+      1000000,
+      null
+    ],
+    "processing": {
+      "buckets": [
+        437,
+        267,
+        7,
+        69,
+        92,
+        29,
+        83,
+        119,
+        98,
+        18,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0
+      ],
+      "interval_ms": 1001,
+      "invalid_total": 0,
+      "overflow_samples": 0,
+      "p50_upper_bound_us": 5,
+      "p95_overflow": false,
+      "p95_upper_bound_us": 1000,
+      "reason": "ok",
+      "sample_count_total": 1219,
+      "window_buckets": [
+        432,
+        267,
+        7,
+        58,
+        91,
+        29,
+        82,
+        118,
+        98,
+        18,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0
+      ],
+      "window_invalid": 0,
+      "window_samples": 1200
+    },
+    "queue_wait": {
+      "buckets": [
+        0,
+        3,
+        18,
+        59,
+        218,
+        719,
+        200,
+        2,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0
+      ],
+      "interval_ms": 1001,
+      "invalid_total": 0,
+      "overflow_samples": 0,
+      "p50_upper_bound_us": 100,
+      "p95_overflow": false,
+      "p95_upper_bound_us": 250,
+      "reason": "ok",
+      "sample_count_total": 1219,
+      "window_buckets": [
+        0,
+        2,
+        17,
+        59,
+        216,
+        705,
+        199,
+        2,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0
+      ],
+      "window_invalid": 0,
+      "window_samples": 1200
+    },
+    "reason": "ok",
+    "status": "available"
+  },
+  "controlled_profiles": {
+    "queued": {
+      "queue_wait": {
+        "samples": 101,
+        "p50_upper_bound_us": 1000000,
+        "p95_upper_bound_us": 1000000
+      },
+      "processing": {
+        "samples": 101,
+        "p50_upper_bound_us": 1,
+        "p95_upper_bound_us": 1
+      }
+    },
+    "processing": {
+      "queue_wait": {
+        "samples": 50,
+        "p50_upper_bound_us": 5,
+        "p95_upper_bound_us": 250
+      },
+      "processing": {
+        "samples": 50,
+        "p50_upper_bound_us": 5000,
+        "p95_upper_bound_us": 5000
+      }
+    }
+  },
+  "controlled_histograms": {
+    "queued": {
+      "queue_wait": [
+        0,
+        0,
+        0,
+        0,
+        0,
+        1,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        100,
+        0
+      ],
+      "processing": [
+        100,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        1,
+        0
+      ]
+    },
+    "processing": {
+      "queue_wait": [
+        0,
+        33,
+        2,
+        0,
+        6,
+        5,
+        3,
+        1,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0
+      ],
+      "processing": [
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        22,
+        28,
+        0,
+        0,
+        0,
+        0,
+        0
+      ]
+    }
+  },
+  "checks": {
+    "core_tests": 49,
+    "diagnosis_corpus_tests": 49,
+    "boundary_fix_focused_retests": 2,
+    "bulk_ping_samples_per_stage": 1200,
+    "window_quantiles_recomputed": true,
+    "original_cpp_queue_shutdown_and_capacity": true,
+    "shutdown_cases": [
+      {
+        "case": "term",
+        "confirmed": true
+      },
+      {
+        "case": "quit",
+        "confirmed": true
+      },
+      {
+        "case": "int",
+        "confirmed": true
+      },
+      {
+        "case": "worker-crash",
+        "confirmed": true
+      }
+    ],
+    "owned_processes_exited": true,
+    "ports_released": true,
+    "local_config_sha256": "47824137d3869b5bd495d8cf8df4d0864e86c03c993731a95dbfb23186e39b2f",
+    "original_mysql_port_3306_reachable": true
+  },
+  "browser": {
+    "scope": "captured real HTTP timing window replay; no new TCP load",
+    "source": "first/http-timings.json",
+    "desktop_axe": {
+      "inapplicable": 48,
+      "incomplete": 1,
+      "passes": 41,
+      "violations": 0
+    },
+    "dimensions": {
+      "width": 390,
+      "scroll": 390,
+      "tableWidth": 316,
+      "tableScroll": 1568
+    },
+    "disconnect_cleared": true,
+    "server_port": 46215,
+    "fixture_pid": 13699,
+    "fixture_closed": true,
+    "screenshots_sha256": {
+      "mobile-timings.png": "7036ac57a106de8cb84629bf87df173a27a8a2973c9fad20f5fb5372bb4c28d2",
+      "desktop-timings.png": "e684f4b91aaac70af9589c1bf87546550963d36d2e844d24a80cd7f44c7f24ae"
+    }
+  },
+  "evidence_notes": [
+    "Final threadpool updates histograms after ending the processing interval; initial result/source retained separately.",
+    "Controlled profiles use the production threadpool with substituted business dispatch, separately from real TCP samples.",
+    "Quantiles are fixed-bucket upper bounds, not exact quantiles or client RTT.",
+    "Browser replays the captured real HTTP window and creates no new TCP business traffic.",
+    "This batch validates functionality; new instrumentation overhead is a separate matched-load assessment."
+  ]
+}

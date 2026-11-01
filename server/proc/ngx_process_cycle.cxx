@@ -205,7 +205,7 @@ static void ngx_worker_process_cycle(int inum,const char *pprocname)
         snapshots.Start(directory ? directory : "worker-metrics", inum, [] {
             return SWorkerMetrics{g_socket.GetCurrentConnectionCount(),
                                   g_threadpool.getRecvMsgQueueCount(),
-                                  g_socket.GetSendQueueCount()};
+                                  g_socket.GetSendQueueCount(), g_socket.GetRequestCounts(), g_threadpool.GetTimings()};
         });
     }
 
@@ -260,6 +260,7 @@ static void ngx_worker_process_init(int inum)
     
     // Backends are ready; create business threads before network helper threads.
     int tmpthreadnums = p_config->GetIntDefault("ProcMsgRecvWorkThreadCount",5); //处理接收到的消息的线程池中线程数量
+    g_threadpool.EnableTimings(p_config->GetIntDefault("WorkerSnapshotEnable", 0) == 1);
     if(g_threadpool.Create(tmpthreadnums) == false)  //创建线程池中线程
     {
         //内存没释放，但是简单粗暴退出；

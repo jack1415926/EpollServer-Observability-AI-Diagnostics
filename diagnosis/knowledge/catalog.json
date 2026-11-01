@@ -1,6 +1,6 @@
 {
   "schema_version": 1,
-  "revision": "tcp-probe-20261031",
+  "revision": "request-timings-20261101",
   "entries": [
     {
       "path": "diagnosis/knowledge/runtime_contract.md",
@@ -10,11 +10,15 @@
         "monitor/collector",
         "monitor/http"
       ],
-      "revision": "tcp-probe-20261031",
+      "revision": "request-timings-20261101",
       "sources": [
         "monitor/collector/collector.cxx",
         "monitor/http/main.cxx",
-        "monitor/http/tcp_probe.cxx"
+        "monitor/http/tcp_probe.cxx",
+        "server/logic/ngx_c_slogic.cxx",
+        "server/net/ngx_c_socket_request.cxx",
+        "server/misc/ngx_c_threadpool.cxx",
+        "server/include/ngx_request_timings.h"
       ]
     },
     {

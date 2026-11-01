@@ -154,4 +154,4 @@ python3 testscript/benchmark_monitor_overhead.py --balanced \
 
 短测和正式批次均已独立核验：本批Redis/MySQL、TCP/Master/Worker、Drogon及客户端全部退出，相关端口释放，私有MySQL数据目录及临时TCP配置删除。本次首次沙箱socket拒绝留下的三个空测试目录也已清理。原业务MySQL仍为PID2305/start_ticks1041，3306可达；本机nginx.conf哈希保持`47824137d3869b5bd495d8cf8df4d0864e86c03c993731a95dbfb23186e39b2f`。原始证据目录保留，不是活动服务资源。
 
-后续工作统一见[当前状态](CURRENT_STATUS.md#下一步当前版本联调与演示)。
+后续边界统一见[开发收尾与停止条件](CURRENT_STATUS.md#开发收尾与停止条件)。

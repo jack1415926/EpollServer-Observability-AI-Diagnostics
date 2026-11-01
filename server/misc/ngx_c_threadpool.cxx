@@ -124,6 +124,7 @@ void* CThreadPool::ThreadFunc(void* threadData)
 
         //走到这里，可以取得消息进行处理了【消息队列中必然有消息】,注意，目前还是互斥着呢
         char *jobbuf = pThreadPoolObj->m_MsgRecvQueue.front().buffer;
+        const auto queuedNs = pThreadPoolObj->m_MsgRecvQueue.front().queuedNs;
         pThreadPoolObj->m_receiveQueueBytes -= pThreadPoolObj->m_MsgRecvQueue.front().bytes;
         pThreadPoolObj->m_MsgRecvQueue.pop_front();                //移除第一个元素但不返回	
         --pThreadPoolObj->m_iRecvMsgQueueCount;                    //收消息队列数字-1
@@ -135,7 +136,11 @@ void* CThreadPool::ThreadFunc(void* threadData)
         //能走到这里的，就是有消息可以处理，开始处理
         ++pThreadPoolObj->m_iRunningThreadNum;    //原子+1【记录正在干活的线程数量增加1】，这比互斥量要快很多
 
+        const auto started = pThreadPoolObj->m_timings.Now();
         g_socket.threadRecvProcFunc(jobbuf);     //处理消息队列中来的消息
+        const auto finished = pThreadPoolObj->m_timings.Now();
+        pThreadPoolObj->m_timings.QueueWait(queuedNs, started);
+        pThreadPoolObj->m_timings.Processing(started, finished);
 
 
         p_memory->FreeMemory(jobbuf);              //释放消息内存 
@@ -209,7 +214,7 @@ bool CThreadPool::inMsgRecvQueueAndSignal(char *buf, size_t bytes)
         pthread_mutex_unlock(&m_pthreadMutex);
         return false;
     }
-    m_MsgRecvQueue.push_back({buf, bytes});
+    m_MsgRecvQueue.push_back({buf, bytes, m_timings.Now()});
     m_receiveQueueBytes += bytes;
     ++m_iRecvMsgQueueCount;                  //收消息队列数字+1，个人认为用变量更方便一点，比 m_MsgRecvQueue.size()高效
 

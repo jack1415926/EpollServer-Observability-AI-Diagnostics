@@ -78,6 +78,29 @@ console.log("PASS: support provenance, exclusions and failed-run record renderin
   delete worker.resources;
   context.renderLiveTest(overview, {data:{workers:[worker]}});
   assert(texts(elements.get("worker-rows")).includes("未采集"));
+  worker.requests = {status:"available",reason:"ok",received_total:120,completed_total:110,
+    protocol_errors_total:0,completed_per_second:12.5,interval_ms:1000};
+  context.renderLiveTest(overview, {data:{workers:[worker]}});
+  values = texts(elements.get("worker-rows"));
+  assert(values.includes("120")); assert(values.includes("110")); assert(values.includes("12.5"));
+  assert(values.includes("窗口 1,000 ms"));
+  worker.requests.completed_per_second = null; worker.requests.reason = "warming_up";
+  context.renderLiveTest(overview, {data:{workers:[worker]}});
+  assert(texts(elements.get("worker-rows")).includes("等待第二份快照"));
+  worker.requests = {status:"unavailable",reason:"unsupported",received_total:null,completed_total:null};
+  context.renderLiveTest(overview, {data:{workers:[worker]}});
+  assert(texts(elements.get("worker-rows")).includes("旧版本未提供"));
+  assert(!texts(elements.get("worker-rows")).includes("120"));
+  worker.timings = {status:"available",queue_wait:{p95_upper_bound_us:500,window_samples:100,interval_ms:1000},
+    processing:{p95_upper_bound_us:null,p95_overflow:true,window_samples:10,interval_ms:1000}};
+  context.renderLiveTest(overview, {data:{workers:[worker]}});
+  values = texts(elements.get("worker-rows"));
+  assert(values.includes("≤ 0.5 ms"));assert(values.includes("> 1,000 ms"));
+  assert(values.includes("n=100 · 1,000 ms"));
+  worker.timings.processing = {p95_upper_bound_us:null,window_samples:0,interval_ms:1000};
+  context.renderLiveTest(overview, {data:{workers:[worker]}});
+  assert(texts(elements.get("worker-rows")).includes("窗口无有效样本"));
+  assert(!texts(elements.get("worker-rows")).includes("> 1,000 ms"));
   overview.data.tcp_health = "reachable";
   overview.data.tcp_probe = {rtt_ms: 1.25, reason: "ping_ok", checked_at_unix_ms: 1793000000000};
   context.renderLiveTest(overview, {data:{workers:[worker]}});

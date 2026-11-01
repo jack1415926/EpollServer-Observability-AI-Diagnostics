@@ -1,0 +1,88 @@
+{
+  "scope": "Development closure; no product implementation changes during closure",
+  "date": "2026-11-01",
+  "reused_final_acceptance": "evaluation/request_timings_20261101/acceptance.json",
+  "matching_implementation_files": [
+    "diagnosis/agent.py",
+    "diagnosis/retrieval.py",
+    "diagnosis/routing.py",
+    "diagnosis/selection.py",
+    "monitor/collector/collector.cxx",
+    "monitor/collector/collector.h",
+    "monitor/http/main.cxx",
+    "monitor/makefile",
+    "monitor/web/app.js",
+    "monitor/web/index.html",
+    "server/include/ngx_c_socket.h",
+    "server/include/ngx_c_threadpool.h",
+    "server/include/ngx_worker_snapshot.h",
+    "server/logic/ngx_c_slogic.cxx",
+    "server/misc/ngx_c_threadpool.cxx",
+    "server/misc/ngx_worker_snapshot.cxx",
+    "server/net/ngx_c_socket.cxx",
+    "server/net/ngx_c_socket_request.cxx",
+    "server/proc/ngx_process_cycle.cxx",
+    "testscript/collector_probe.cxx",
+    "testscript/test_diagnosis_render.js",
+    "testscript/test_diagnosis_routing.py",
+    "testscript/test_metrics_collector.py",
+    "testscript/test_worker_snapshot.py",
+    "testscript/worker_snapshot_probe.cxx",
+    "server/include/ngx_request_counters.h",
+    "server/include/ngx_request_timings.h",
+    "testscript/test_request_counters.cxx",
+    "testscript/test_request_counters.py",
+    "testscript/test_request_counters_live.py",
+    "testscript/test_request_timings.cxx",
+    "testscript/test_request_timings.py"
+  ],
+  "matching_binary_sha256": {
+    "server/nginx": "72e30304ec8f1359b8460a1b2d2cf6f747d2dd74d7affbc379e84e938ec72a65",
+    "monitor/build/epoll-monitor": "b65cba99261a6ed36a6fb86e4d02048ff630420aee452bab0f06fb7d55b29073",
+    "monitor/build/epoll-metrics": "797719a0327ae6c8857ed67bf499c7d97fe4ddc64763e355f3b158dc0b03de31"
+  },
+  "matching_original_artifact_count": 41,
+  "reused_core_tests": 49,
+  "reused_diagnosis_corpus_tests": 49,
+  "closure_checks": {
+    "make_server_monitor_http": "passed; all up to date",
+    "js_syntax_and_render": "passed",
+    "corpus_and_contract_unittests": 8,
+    "all_contract_topics_resolve": 9,
+    "local_file_links_checked": 266,
+    "git_diff_check": "passed"
+  },
+  "closure_document_sha256": {
+    "README.md": "fde5fb82f1882dc2179ef9b0870df30b7db3c9b6bc765b264242bbc7f50b284e",
+    "docs/CURRENT_STATUS.md": "409da7325c9d0fc81a5b9827f1a41ba2397d35b004055c9cbf511a71b4f2fab9",
+    "docs/DECISIONS.md": "7ee1885a66560cd271c37399c7f19712ba3eb3a5e957a6ea10e4ebbe0c43f9e2",
+    "docs/RAG_DIAGNOSIS_TODO.md": "f06a61604d42238e5423e1bf362e304bfa3ad2dcc3091ec46d0a6a7bac917f11",
+    "docs/BALANCED_WORKER_BENCHMARK.md": "7dcc03fa493e59c64a03a7087b91575d4ccf3e227016198ed0da281d9b26107e",
+    "diagnosis/corpus_policy.json": "ebbef6e2c5a26df9d385324d1fadf7ada0945b9a75663402b8f50ca227b8b5ce"
+  },
+  "local_config_sha256": "47824137d3869b5bd495d8cf8df4d0864e86c03c993731a95dbfb23186e39b2f",
+  "resources": {
+    "services_started": false,
+    "new_load_generated": false,
+    "remote_model_or_embedding_called": false,
+    "index_rebuilt": false,
+    "original_artifacts_preserved": true
+  },
+  "latest_formal_performance": {
+    "date": "2026-10-31",
+    "source": "docs/BALANCED_WORKER_BENCHMARK.md",
+    "workload": "same-host Debug Ping; 4 Workers; 200 connections; 6 client processes; 2 percent connection tolerance",
+    "full_qps_median": 37590.923,
+    "off_qps_median": 37642.249,
+    "full_sampled_p95_median_ms": 9.175,
+    "measurement_requests": 18000000,
+    "failures": 0,
+    "current_request_counter_timing_build_rebenchmarked": false
+  },
+  "remaining_limits": [
+    "Current request counter/timing instrumentation throughput and overhead not remeasured.",
+    "Knowledge index not rebuilt; existing version checks remain required before service startup.",
+    "Known diagnosis semantic limits retained."
+  ],
+  "next_development": "None scheduled; extensions deferred unless a concrete defect or new user request."
+}

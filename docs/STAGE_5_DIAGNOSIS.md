@@ -1,6 +1,6 @@
 # 阶段 5：RAG 与只读 Agent 诊断
 
-当前导航（2026-10-30）：阶段5链路已交付；T6/T8已有初版、T7首批已完成，T11/T12残余优化停止投入。正式开销测量完成但吞吐未达标。总进度及下一步见[统一状态](CURRENT_STATUS.md)，下文按日期保留各批实现与验收。
+当前导航（2026-11-01）：阶段5链路与T6/T8初版已交付；T7已接入CPU/RSS、主动Ping、请求计数及分阶段耗时，T11/T12残余优化暂停。已有开销结果见[版本化测量](BALANCED_WORKER_BENCHMARK.md)，下一步见[统一状态](CURRENT_STATUS.md)；下文按日期保留各批实现与验收。
 
 后续第二批已增加知识分层、独立进程资源和第八种只读实验详情工具，当前差异见 [第二批输入改进](DIAGNOSIS_BATCH2_INPUTS.md)。本页验收结果保留阶段5原批次口径；完整验收现需显式传入 `--reports /path/to/existing-experiments`。
 
@@ -167,3 +167,15 @@ API的strict支持经实测存在额外字段/非法JSON反例，不能视为强
 ## 2026-10-29：main整合入口
 
 保留`EPOLL_DIAG_INDEX_PATH`由操作者指定固定索引。默认`--corpus current`使用受审阅的分层语料；`--corpus catalog`显式构建保留的六份知识目录索引，旧目录索引须以此模式重建，不能将旧`current`标签误当新默认策略。`--corpus legacy`及旧评测的`--legacy-index`仅用于显式历史回放。单条实验详情问题经detail路由、UUID原文核对后只读该记录，不例行读运行数据。原历史成绩不回填，详见[main合并记录](MAIN_MERGE_2026-10-29.md)。
+
+## 2026-11-01：T7运行证据增量
+
+原八种只读工具继续使用，新增观测通过原health和workers响应接入：
+
+| 能力 | 工具与字段 | 对应契约 |
+|---|---|---|
+| 本机协议响应 | get_server_health：tcp_health、tcp_probe | [主动Ping](TCP_ACTIVE_PROBE.md) |
+| 工作量与协议错误 | get_worker_metrics：requests中的累计数、处理速率和窗口 | [请求计数](T7_REQUEST_COUNTERS.md) |
+| 排队与线程处理耗时 | get_worker_metrics：timings中的窗口样本量、桶分布及P50/P95桶上界 | [耗时统计](T7_REQUEST_TIMINGS.md) |
+
+普通观测问题按需读取对应事实，并带入相关固定契约；累计数、窗口速率、分位数桶上界和客户端往返延迟分别解释。当前固定契约扩展至九个主题，旧模型评测保留各自版本。最新验收与后续工作统一见[当前状态](CURRENT_STATUS.md)。

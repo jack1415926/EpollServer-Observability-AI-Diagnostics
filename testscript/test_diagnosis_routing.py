@@ -5,6 +5,57 @@ import httpx
 from diagnosis.agent import Tools, diagnose
 
 class RoutingTests(unittest.IsolatedAsyncioTestCase):
+    async def test_timing_observation_uses_bucket_bounds_and_sample_count(self):
+        outer=self
+        class Provider:
+            model='test'
+            async def structured(self,messages,schema):
+                if 'intent' in schema['properties']:
+                    return json.dumps({'intent':'runtime','runtime_sources':['workers'],'search_query':'','clarification':''})
+                payload=json.loads(messages[1]['content'])
+                outer.assertIn('timings',payload['evidence_plan']['contract_topics'])
+                return json.dumps({'summary':'排队P95桶上界250微秒，窗口样本1200份','facts':[{
+                    'text':'排队P95桶上界250微秒，窗口样本1200份','basis':'observation','evidence_ids':['E1'],
+                    'support':[{'evidence_id':'E1','pointer':'/response/data/workers/0/timings/queue_wait/p95_upper_bound_us','value':250,'quote':''},
+                        {'evidence_id':'E1','pointer':'/response/data/workers/0/timings/queue_wait/window_samples','value':1200,'quote':''}]}],
+                    'unknowns':[],'next_steps':[]})
+            async def chat(self,*args,**kwargs):raise AssertionError('timing observation must not select more tools')
+        def transport(request):
+            outer.assertEqual(request.url.path,'/api/v1/workers')
+            return httpx.Response(200,json={'data':{'workers':[{'status':'fresh','timings':{
+                'status':'available','queue_wait':{'p95_upper_bound_us':250,'window_samples':1200,'interval_ms':1001}}}]}})
+        async with httpx.AsyncClient(transport=httpx.MockTransport(transport)) as client:
+            report=await diagnose('当前排队耗时P95上界和样本数是多少？',Provider(),Tools(client,None))
+        self.assertEqual(report['answer_mode'],'observation')
+        self.assertEqual(report['analysis']['possible_causes'],[])
+        self.assertEqual([e['source'] for e in report['evidence']],['workers','technical_docs'])
+
+    async def test_request_counter_observation_uses_worker_fields_and_contract(self):
+        outer=self
+        class Provider:
+            model='test'
+            async def structured(self,messages,schema):
+                if 'intent' in schema['properties']:
+                    return json.dumps({'intent':'runtime','runtime_sources':['workers'],'search_query':'','clarification':''})
+                payload=json.loads(messages[1]['content'])
+                outer.assertIn('requests',payload['evidence_plan']['contract_topics'])
+                return json.dumps({'summary':'处理完成120次，处理速率20次每秒', 'facts':[{
+                    'text':'处理完成120次，处理速率20次每秒','basis':'observation','evidence_ids':['E1'],
+                    'support':[{'evidence_id':'E1','pointer':'/response/data/workers/0/requests/completed_total','value':120,'quote':''},
+                               {'evidence_id':'E1','pointer':'/response/data/workers/0/requests/completed_per_second','value':20,'quote':''}]}],
+                    'unknowns':[],'next_steps':[]})
+            async def chat(self,*args,**kwargs):raise AssertionError('request observation must not run additional tools')
+        def transport(request):
+            outer.assertEqual(request.url.path,'/api/v1/workers')
+            return httpx.Response(200,json={'data':{'workers':[{'status':'fresh','requests':{
+                'status':'available','received_total':130,'completed_total':120,'protocol_errors_total':2,
+                'completed_per_second':20,'completed_delta':20,'interval_ms':1000}}]}})
+        async with httpx.AsyncClient(transport=httpx.MockTransport(transport)) as client:
+            report=await diagnose('当前Worker请求计数和处理速率是多少？',Provider(),Tools(client,None))
+        self.assertEqual(report['answer_mode'],'observation')
+        self.assertEqual(report['analysis']['possible_causes'],[])
+        self.assertEqual([e['source'] for e in report['evidence']],['workers','technical_docs'])
+
     async def test_tcp_health_observation_uses_probe_and_current_report_limits(self):
         class Provider:
             model = 'test'

@@ -123,7 +123,20 @@ function renderLive(overview, workers) {
     if (resource.sampled_at_unix_ms != null) resourceState.append(text("small", `${new Date(resource.sampled_at_unix_ms).toLocaleTimeString("zh-CN")} · CPU 窗口 ${fmt(resource.interval_ms)} ms`));
     const cpu = text("span", resource.cpu_percent == null ? "—" : `${fmt(resource.cpu_percent, 1)}%`);
     if (process.identity_verified) cpu.append(text("small", `累计 user/system ${fmt(process.cpu_user_ticks)}/${fmt(process.cpu_system_ticks)} tick · HZ ${fmt(process.clock_ticks_per_second)}`));
-    cells(row, [name, badge(worker.status), fmt(worker.metrics?.connections_current), fmt(worker.metrics?.receive_queue_messages), fmt(worker.metrics?.send_queue_messages), worker.age_ms == null ? "—" : `${fmt(worker.age_ms)} ms`, cpu, resource.rss_bytes == null ? "—" : `${fmt(resource.rss_bytes / 1048576, 1)} MiB`, resourceState, process.leader_state || "—", fmt(process.threads)]);
+    const requests = worker.requests || {}, requestState = text("span", requests.status === "available" ? "可用" : requests.reason === "unsupported" ? "旧版本未提供" : "不可用");
+    if (requests.completed_per_second == null && requests.status === "available") requestState.append(text("small", requests.reason === "baseline_reset" ? "计数或时间变化，基线重建" : "等待第二份快照"));
+    if (requests.interval_ms != null) requestState.append(text("small", `窗口 ${fmt(requests.interval_ms)} ms`));
+    const timings = worker.timings || {};
+    const timingCell = stage => {
+      const value = timings[stage] || {}, limit = value.p95_upper_bound_us;
+      const cell = text("span", value.p95_overflow ? "> 1,000 ms" : limit == null ? "—" : `≤ ${fmt(limit / 1000, 3)} ms`);
+      if (value.window_samples != null) cell.append(text("small", `n=${fmt(value.window_samples)} · ${fmt(value.interval_ms)} ms`));
+      else cell.append(text("small", timings.status === "available" ? "等待新窗口" : "未提供有效样本"));
+      if (value.window_samples === 0) cell.append(text("small", "窗口无有效样本"));
+      if (value.window_invalid) cell.append(text("small", `计时缺失 ${fmt(value.window_invalid)}`));
+      return cell;
+    };
+    cells(row, [name, badge(worker.status), fmt(worker.metrics?.connections_current), fmt(worker.metrics?.receive_queue_messages), fmt(worker.metrics?.send_queue_messages), worker.age_ms == null ? "—" : `${fmt(worker.age_ms)} ms`, cpu, resource.rss_bytes == null ? "—" : `${fmt(resource.rss_bytes / 1048576, 1)} MiB`, resourceState, process.leader_state || "—", fmt(process.threads), fmt(requests.received_total), fmt(requests.completed_total), fmt(requests.protocol_errors_total), fmt(requests.completed_per_second, 1), requestState, timingCell("queue_wait"), timingCell("processing")]);
     return row;
   }));
   if (overview.validity !== "complete") $("partial-note").textContent = `完整总量不可用。有效部分：连接 ${fmt(data.partial_sums?.connections_current)}，接收队列 ${fmt(data.partial_sums?.receive_queue_messages)}，发送队列 ${fmt(data.partial_sums?.send_queue_messages)}；仅代表已采集 Worker。`;

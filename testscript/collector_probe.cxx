@@ -9,8 +9,10 @@ int main(int argc, char **argv)
         return 1;
     if (argc == 5 && std::string(argv[4]) == "resources") {
         epoll_monitor::ResourceSampler sampler;
+        epoll_monitor::RequestSampler requests;
+        epoll_monitor::TimingSampler timings;
         for (std::string command; std::getline(std::cin, command) && command != "quit";)
-            std::cout << epoll_monitor::Collect(argv[1], std::stoull(argv[2]), argv[3], &sampler).dump() << std::endl;
+            std::cout << epoll_monitor::Collect(argv[1], std::stoull(argv[2]), argv[3], &sampler, &requests, &timings).dump() << std::endl;
         return 0;
     }
     const auto sample = epoll_monitor::Collect(argv[1], std::stoull(argv[2]), argv[3]);

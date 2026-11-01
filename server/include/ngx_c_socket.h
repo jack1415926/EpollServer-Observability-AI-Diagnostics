@@ -15,6 +15,7 @@
 #include <map>          //multimap
 
 #include "ngx_comm.h"
+#include "ngx_request_counters.h"
 
 //一些宏定义放在这里-----------------------------------------------------------
 #define NGX_LISTEN_BACKLOG  511    //已完成连接队列，nginx给511，我们也先按照这个来：不懂这个数字的同学参考第五章第四节
@@ -104,6 +105,8 @@ typedef struct _STRUC_MSG_HEADER
 //socket相关类
 class CSocekt
 {
+protected:
+    CRequestCounters m_requestCounters;
 public:
 	CSocekt();                                                            //构造函数
 	virtual ~CSocekt();                                                   //释放函数
@@ -117,6 +120,7 @@ public:
 	void printTDInfo();                                                   //打印统计信息
 	int GetCurrentConnectionCount() const { return m_onlineUserCount.load(std::memory_order_relaxed); }
 	int GetSendQueueCount() const { return m_iSendMsgQueueCount.load(std::memory_order_relaxed); }
+    SRequestCounts GetRequestCounts() const { return m_requestCounters.Read(); }
 
 public:
 	virtual void threadRecvProcFunc(char *pMsgBuf);                       //处理客户端请求，虚函数，因为将来可以考虑自己来写子类继承本类

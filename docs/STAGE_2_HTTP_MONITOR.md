@@ -1,6 +1,6 @@
 # 阶段 2：独立 Drogon HTTP 监控
 
-历史阶段：本页四接口与未实现事件的描述保留阶段2范围；事件/Web/诊断及CPU/RSS后续已交付。当前状态见[统一入口](CURRENT_STATUS.md)，最新开销见[正式评估](MONITOR_OVERHEAD.md)。
+历史阶段：本页保留阶段2实现与验收；后续事件/Web/诊断、资源观测、主动Ping、请求计数和耗时均已交付。当前接口增量见[请求计数](T7_REQUEST_COUNTERS.md)及[耗时统计](T7_REQUEST_TIMINGS.md)，优先级见[统一入口](CURRENT_STATUS.md)。
 
 2026-10-24，本批完成功能验收。范围按 `DECISIONS.md` 调整：只交付 health、overview、workers、metrics；事件检测及查询在阶段 4 实现。
 
@@ -68,10 +68,10 @@ curl -sS -H "Authorization: Bearer ${EPOLL_MONITOR_TOKEN}" \
 |---|---|
 | `/api/v1/health` | monitor=ok、tcp_health、tcp_probe、collection_status、reason；TCP探测默认未启用 |
 | `/api/v1/overview` | 读取结果去掉 Worker 明细，保留 Master 名单、有效数量、完整总量与部分和 |
-| `/api/v1/workers` | 读取结果去掉 totals/partial_sums，保留 Worker 身份、状态与基础指标 |
+| `/api/v1/workers` | 读取结果去掉 totals/partial_sums，保留Worker身份、状态与基础指标，并返回resources/process_resources、requests和timings增量 |
 | `/api/v1/metrics` | 读取结果去掉 master/workers，保留有效数量、完整总量、部分和及 unsupported_metrics |
 
-`connections_current` 是当前 TCP 连接数，不是已登录用户数。三个已支持指标为当前连接、接收队列条数、发送队列条数；CPU/内存、累计网络/业务计数及 MySQL/Redis 内部指标继续列入 `unsupported_metrics`。
+`connections_current`是当前TCP连接数。阶段2首批提供连接、收发队列；后续已扩展CPU/RSS、请求累计数/速率及分阶段耗时。各增量按对应status、reason和窗口解释；独立业务结果及MySQL/Redis内部等待仍使用各自证据，具体字段见T7交付文档。
 
 | 场景 | HTTP 状态与正文 |
 |---|---|

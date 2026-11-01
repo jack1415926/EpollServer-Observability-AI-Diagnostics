@@ -1,5 +1,6 @@
 #include "collector.h"
 #include "../../server/include/ngx_snapshot_directory.h"
+#include "../../server/include/ngx_request_timings.h"
 
 #include <cerrno>
 #include <chrono>
@@ -296,8 +297,157 @@ void ResourceSampler::Enrich(Json &sample, const std::filesystem::path &procRoot
     previous_ = std::move(next); // Removed/unreadable Workers cannot retain a CPU baseline.
 }
 
+void RequestSampler::Enrich(Json &sample)
+{
+    if (!sample["master"].is_object()) { Reset(); return; }
+    const auto &master = sample["master"];
+    const std::string instance = master["boot_id"].get<std::string>() + ":" +
+        master["master_pid"].dump() + ":" + master["master_start_ticks"].dump();
+    if (instance != instance_) { previous_.clear(); instance_ = instance; }
+    std::map<int, Previous> next;
+    for (auto &worker : sample["workers"]) {
+        auto &value = worker["requests"];
+        if (worker["status"] != "fresh" || value["status"] != "available") continue;
+        const int pid = worker["pid"].get<int>();
+        const uint64_t start = worker["process_start_ticks"].get<uint64_t>();
+        const uint64_t sampled = worker["sampled_at_boottime_ms"].get<uint64_t>();
+        const uint64_t sequence = worker["sequence"].get<uint64_t>();
+        const auto received = value["received_total"].get<uint64_t>();
+        const auto completed = value["completed_total"].get<uint64_t>();
+        const auto errors = value["protocol_errors_total"].get<uint64_t>();
+        value["reason"] = "warming_up";
+        const auto old = previous_.find(pid);
+        if (old != previous_.end() && old->second.start == start) {
+            const auto &before = old->second;
+            if (sampled > before.sampled && sequence > before.sequence && received >= before.received &&
+                completed >= before.completed && errors >= before.errors) {
+                value["interval_ms"] = sampled - before.sampled;
+                value["completed_delta"] = completed - before.completed;
+                value["completed_per_second"] = double(completed - before.completed) * 1000.0 / (sampled - before.sampled);
+                value["reason"] = "ok";
+            } else if (sampled == before.sampled && sequence == before.sequence && received == before.received &&
+                       completed == before.completed && errors == before.errors) {
+                value["completed_per_second"] = before.rate;
+                value["interval_ms"] = before.interval;
+                value["completed_delta"] = before.delta;
+                value["reason"] = before.reason;
+            } else value["reason"] = "baseline_reset";
+        }
+        next[pid] = {start, sampled, sequence, received, completed, errors,
+                    value["completed_per_second"], value["interval_ms"], value["completed_delta"], value["reason"].get<std::string>()};
+    }
+    previous_ = std::move(next);
+}
+
+namespace {
+const char *timingStages[] = {"queue_wait", "processing"};
+Json EmptyTimings(const std::string &reason)
+{
+    Json bounds = RequestTimingUpperUs;
+    bounds.push_back(nullptr);
+    Json value = {{"status", "unavailable"}, {"reason", reason}, {"bucket_upper_bounds_us", bounds}};
+    for (const auto stage : timingStages)
+        value[stage] = {{"buckets", nullptr}, {"sample_count_total", nullptr}, {"invalid_total", nullptr},
+            {"window_buckets", nullptr}, {"window_samples", nullptr}, {"window_invalid", nullptr}, {"interval_ms", nullptr},
+            {"p50_upper_bound_us", nullptr}, {"p95_upper_bound_us", nullptr}, {"p95_overflow", nullptr},
+            {"overflow_samples", nullptr}, {"reason", reason}};
+    return value;
+}
+Json ReadTimings(const Json &snapshot)
+{
+    Json value = EmptyTimings("unsupported");
+    if (!snapshot.contains("request_timings")) return value;
+    try {
+        const auto &raw = snapshot["request_timings"];
+        const auto &bounds = raw.at("bucket_upper_bounds_us");
+        if (!bounds.is_array() || bounds.size() != RequestTimingBuckets || !bounds.back().is_null()) throw Error("invalid_timings");
+        for (size_t i = 0; i < RequestTimingUpperUs.size(); ++i)
+            if (!bounds[i].is_number_unsigned() || bounds[i].get<uint64_t>() != RequestTimingUpperUs[i]) throw Error("invalid_timings");
+        for (const auto stage : timingStages) {
+            const auto &hist = raw.at(stage), &buckets = hist.at("buckets");
+            if (!buckets.is_array() || buckets.size() != RequestTimingBuckets) throw Error("invalid_timings");
+            uint64_t count = 0;
+            for (const auto &bucket : buckets) {
+                if (!bucket.is_number_unsigned() || bucket.get<uint64_t>() > UINT64_MAX - count) throw Error("invalid_timings");
+                count += bucket.get<uint64_t>();
+            }
+            value[stage]["buckets"] = buckets;
+            value[stage]["sample_count_total"] = count;
+            value[stage]["invalid_total"] = Number(hist, "invalid_total");
+            value[stage]["reason"] = "warming_up";
+        }
+        value["status"] = "available"; value["reason"] = "warming_up";
+    } catch (const std::exception &) { return EmptyTimings("invalid_timings"); }
+    return value;
+}
+Json Quantile(const Json &buckets, uint64_t count, unsigned percentile)
+{
+    const uint64_t rank = (count / 100) * percentile + ((count % 100) * percentile + 99) / 100;
+    uint64_t cumulative = 0;
+    for (size_t i = 0; i < buckets.size(); ++i) {
+        cumulative += buckets[i].get<uint64_t>();
+        if (cumulative >= rank) return i < RequestTimingUpperUs.size() ? Json(RequestTimingUpperUs[i]) : Json(nullptr);
+    }
+    return nullptr;
+}
+}
+
+void TimingSampler::Enrich(Json &sample)
+{
+    if (!sample["master"].is_object()) { Reset(); return; }
+    const auto &master = sample["master"];
+    const std::string instance = master["boot_id"].get<std::string>() + ":" + master["master_pid"].dump() + ":" + master["master_start_ticks"].dump();
+    if (instance != instance_) { previous_.clear(); instance_ = instance; }
+    std::map<int, Previous> next;
+    for (auto &worker : sample["workers"]) {
+        auto &value = worker["timings"];
+        if (worker["status"] != "fresh" || value["status"] != "available") continue;
+        const int pid = worker["pid"].get<int>();
+        const uint64_t start = worker["process_start_ticks"].get<uint64_t>();
+        const uint64_t sampled = worker["sampled_at_boottime_ms"].get<uint64_t>(), sequence = worker["sequence"].get<uint64_t>();
+        Json raw;
+        for (const auto stage : timingStages) raw[stage] = {{"buckets", value[stage]["buckets"]}, {"invalid_total", value[stage]["invalid_total"]}};
+        const auto found = previous_.find(pid);
+        if (found != previous_.end() && found->second.start == start) {
+            const auto &old = found->second;
+            if (sampled == old.sampled && sequence == old.sequence && raw == old.raw) value = old.value;
+            else {
+                bool monotonic = sampled > old.sampled && sequence > old.sequence;
+                for (const auto stage : timingStages) {
+                    if (raw[stage]["invalid_total"].get<uint64_t>() < old.raw[stage]["invalid_total"].get<uint64_t>()) monotonic = false;
+                    for (size_t i = 0; i < RequestTimingBuckets; ++i)
+                        if (raw[stage]["buckets"][i].get<uint64_t>() < old.raw[stage]["buckets"][i].get<uint64_t>()) monotonic = false;
+                }
+                value["reason"] = monotonic ? "ok" : "baseline_reset";
+                for (const auto stage : timingStages) {
+                    auto &hist = value[stage]; hist["reason"] = value["reason"];
+                    if (!monotonic) continue;
+                    Json delta = Json::array(); uint64_t count = 0;
+                    for (size_t i = 0; i < RequestTimingBuckets; ++i) {
+                        const auto n = raw[stage]["buckets"][i].get<uint64_t>() - old.raw[stage]["buckets"][i].get<uint64_t>();
+                        delta.push_back(n); count += n;
+                    }
+                    hist["window_buckets"] = delta; hist["window_samples"] = count; hist["interval_ms"] = sampled - old.sampled;
+                    hist["window_invalid"] = raw[stage]["invalid_total"].get<uint64_t>() - old.raw[stage]["invalid_total"].get<uint64_t>();
+                    hist["overflow_samples"] = delta.back();
+                    const bool invalid = hist["window_invalid"].get<uint64_t>() != 0;
+                    hist["reason"] = count ? (invalid ? "partial_samples" : "ok") : (invalid ? "clock_unavailable" : "no_samples");
+                    if (count) {
+                        hist["p50_upper_bound_us"] = Quantile(delta, count, 50);
+                        hist["p95_upper_bound_us"] = Quantile(delta, count, 95);
+                        hist["p95_overflow"] = hist["p95_upper_bound_us"].is_null();
+                        if (hist["p95_overflow"].get<bool>()) hist["reason"] = "above_range";
+                    }
+                }
+            }
+        }
+        next[pid] = {start, sampled, sequence, raw, value};
+    }
+    previous_ = std::move(next);
+}
+
 Json Collect(const std::filesystem::path &manifest, uint64_t maxAgeMs,
-             const std::filesystem::path &procRoot, ResourceSampler *resources)
+             const std::filesystem::path &procRoot, ResourceSampler *resources, RequestSampler *requests, TimingSampler *timings)
 {
     ResourceSampler single;
     auto &sampler = resources ? *resources : single;
@@ -307,7 +457,7 @@ Json Collect(const std::filesystem::path &manifest, uint64_t maxAgeMs,
                    {"max_age_ms", maxAgeMs}, {"tcp_health", "not_probed"},
                    {"collected_at_unix_ms", std::chrono::duration_cast<std::chrono::milliseconds>(
                        std::chrono::system_clock::now().time_since_epoch()).count()},
-                   {"unsupported_metrics", {"cumulative_network", "business_counters", "mysql", "redis"}}};
+                   {"unsupported_metrics", {"cumulative_network", "business_outcomes", "mysql", "redis"}}};
     try {
         if (maxAgeMs == 0 || maxAgeMs > 60000)
             throw Error("invalid_max_age");
@@ -337,6 +487,10 @@ Json Collect(const std::filesystem::path &manifest, uint64_t maxAgeMs,
             row["status"] = "unavailable";
             row["metrics"] = EmptyMetrics();
             row["age_ms"] = nullptr;
+            row["timings"] = EmptyTimings("snapshot_unavailable");
+            row["requests"] = {{"status", "unavailable"}, {"reason", "snapshot_unavailable"},
+                {"received_total", nullptr}, {"completed_total", nullptr}, {"protocol_errors_total", nullptr},
+                {"completed_per_second", nullptr}, {"interval_ms", nullptr}, {"completed_delta", nullptr}};
             try {
                 const int pid = worker["pid"].get<int>();
                 const auto ticks = worker["process_start_ticks"].get<uint64_t>();
@@ -373,11 +527,29 @@ Json Collect(const std::filesystem::path &manifest, uint64_t maxAgeMs,
                 row["sampled_at_boottime_ms"] = sampled;
                 row["sequence"] = snapshot["sequence"];
                 row["write_failures_total"] = snapshot["write_failures_total"];
+                row["timings"] = ReadTimings(snapshot);
+                auto &request = row["requests"];
+                request["reason"] = "unsupported";
+                if (snapshot.contains("request_counters")) {
+                    try {
+                        const auto &counters = snapshot["request_counters"];
+                        const auto received = Number(counters, "received_total");
+                        const auto completed = Number(counters, "completed_total");
+                        const auto errors = Number(counters, "protocol_errors_total");
+                        request["received_total"] = received;
+                        request["completed_total"] = completed;
+                        request["protocol_errors_total"] = errors;
+                        request["status"] = "available";
+                        request["reason"] = "warming_up";
+                    } catch (const Error &) { request["reason"] = "invalid_counters"; }
+                }
                 for (const auto *key : metrics)
                     sums[key] = sums[key].get<uint64_t>() + values[key].get<uint64_t>();
                 ++valid;
             } catch (const Error &error) {
                 row["status"] = error.what();
+                row["requests"]["reason"] = error.what();
+                row["timings"] = EmptyTimings(error.what());
             }
             result["workers"].push_back(row);
         }
@@ -401,11 +573,17 @@ Json Collect(const std::filesystem::path &manifest, uint64_t maxAgeMs,
                 }
         } catch (const Error &) {
             sampler.Reset();
+            if (requests) requests->Reset();
+            if (timings) timings->Reset();
             result["workers"] = Json::array();
             result["status"] = "instance_changed";
             result["reason"] = "identity_membership_or_freshness_changed_during_read";
             return result;
         }
+        RequestSampler singleRequests;
+        (requests ? *requests : singleRequests).Enrich(result);
+        TimingSampler singleTimings;
+        (timings ? *timings : singleTimings).Enrich(result);
         result["valid_workers"] = valid;
         if (valid > 0)
             result["partial_sums"] = sums;
@@ -424,12 +602,18 @@ Json Collect(const std::filesystem::path &manifest, uint64_t maxAgeMs,
         }
     } catch (const Error &error) {
         sampler.Reset();
+        if (requests) requests->Reset();
+        if (timings) timings->Reset();
         result["reason"] = error.what();
     } catch (const Json::exception &) {
         sampler.Reset();
+        if (requests) requests->Reset();
+        if (timings) timings->Reset();
         result["reason"] = "invalid_fields";
     } catch (const std::exception &) {
         sampler.Reset();
+        if (requests) requests->Reset();
+        if (timings) timings->Reset();
         result["reason"] = "collection_error";
     }
     return result;

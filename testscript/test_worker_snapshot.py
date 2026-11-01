@@ -118,6 +118,16 @@ class WorkerSnapshotTests(unittest.TestCase):
                     self.assertEqual(self.start(str(link) + suffix, master).wait(timeout=5), 2)
         self.assertEqual(target.read_text(), "keep")
 
+    def test_request_counters_are_published_as_64_bit_values(self):
+        path = self.root/'metrics'
+        proc = self.start(path)
+        first = wait_for(lambda: self.snapshot(path))
+        self.assertEqual(first['request_counters'],{'received_total':0,'completed_total':0,'protocol_errors_total':0})
+        proc.stdin.write(f'3 5 7 {2**40} {2**40-1} 9\n'); proc.stdin.flush()
+        current = wait_for(lambda: s if (s:=self.snapshot(path)) and s['request_counters']['received_total']==2**40 else None)
+        self.assertEqual(current['request_counters']['completed_total'],2**40-1)
+        self.assertEqual(current['request_counters']['protocol_errors_total'],9)
+
     def test_write_failure_and_recovery(self):
         path = self.root / "metrics"
         proc = self.start(path)

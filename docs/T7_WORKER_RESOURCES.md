@@ -1,6 +1,6 @@
 # T7第一批：Worker CPU与RSS
 
-当前状态（2026-10-30）：本页CPU/RSS首批已交付，后续子项未做；下文“正式开销未覆盖”只指当批，如今已[完成测量但吞吐未达标](MONITOR_OVERHEAD.md)。优先级见[统一待办](CURRENT_STATUS.md)。
+当前导航（2026-11-01）：本页保留CPU/RSS首批契约与验收；后续已交付[主动Ping](TCP_ACTIVE_PROBE.md)、[请求计数](T7_REQUEST_COUNTERS.md)及[排队/线程处理耗时](T7_REQUEST_TIMINGS.md)。开销结果按[测量版本](BALANCED_WORKER_BENCHMARK.md)查看，后续优先级见[统一待办](CURRENT_STATUS.md)。
 
 范围：独立C++监控进程读取Linux `/proc/PID/stat`，沿用Master/Worker身份核验。TCP业务及文件快照格式不变；不增加线程级分析、请求耗时、资源告警或自动修复。此批只完成T7的CPU/RSS子项。
 
@@ -24,7 +24,7 @@ CPU采用stat第14/15字段utime+stime之差，除以`sysconf(_SC_CLK_TCK)`和BO
 
 进程资源读取在采样前后核验Worker身份，并受整次名单复核和HTTP缓存失效约束。`status=stale`只描述业务快照；暂停进程的业务快照停止更新，CPU/RSS仍可从内核取得。RSS不要求业务快照fresh。资源读取失败不改变原三类事件规则或业务指标汇总语义；本批不提供CPU/RSS跨Worker总量。
 
-当前可观测Worker进程CPU和近似RSS；线程状态、热点函数、请求耗时、累计业务/错误计数及MySQL/Redis内部指标仍未支持。高CPU、低CPU或RSS增长只缩小排查范围，不能确认CPU热点、锁等待、DB等待或内存泄漏；也不能证明TCP业务健康。
+此批交付Worker进程CPU和近似RSS；后续已增加主线程原始状态、[主动Ping](TCP_ACTIVE_PROBE.md)、[请求计数](T7_REQUEST_COUNTERS.md)及[排队/线程处理耗时](T7_REQUEST_TIMINGS.md)。热点函数和单独MySQL/Redis等待仍按具体问题扩展。CPU/RSS用于缩小排查范围。
 
 字段核对来源为本机Linux man-pages的`proc_pid_stat(5)`与实际/proc最小探针；手册明确stat RSS值不精确。本批选低开销近似值，不读取smaps做高成本精确统计。
 

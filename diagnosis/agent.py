@@ -162,7 +162,7 @@ class Tools:
 
 TOOL_DESCRIPTIONS = {
     'get_server_health': 'Read monitor liveness, collection state and cached TCP Ping status, timing and failure reason when configured.',
-    'get_worker_metrics': 'Read Worker identities and current sampled metrics; missing remains null.',
+    'get_worker_metrics': 'Read Worker identities, queues, CPU/RSS, request counters/rates and server queue/processing timing histograms. Timing quantiles are window bucket upper bounds with sample counts; missing remains null.',
     'get_recent_events': 'Read stored current/historical instance events; active is not proof of current anomaly.',
     'read_server_logs': 'Read a bounded redacted tail of the operator-configured log; instance association is unverified.',
     'query_experiments': 'List stored historical experiments; never treat them as a new measurement.',

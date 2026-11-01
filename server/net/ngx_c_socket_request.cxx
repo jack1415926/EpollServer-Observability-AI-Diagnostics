@@ -221,12 +221,14 @@ void CSocekt::ngx_wait_request_handler_proc_p1(lpngx_connection_t pConn,bool &is
     //恶意包或者错误包的判断
     if(e_pkgLen < m_iLenPkgHeader) 
     {
+        m_requestCounters.ProtocolError();
         pConn->curStat = _PKG_HD_INIT;      
         pConn->precvbuf = pConn->dataHeadInfo;
         pConn->irecvlen = m_iLenPkgHeader;
     }
     else if(e_pkgLen > (_PKG_MAX_LENGTH-1000))   //客户端发来包居然说包长度 > 29000?肯定是恶意包
     {
+        m_requestCounters.ProtocolError();
         pConn->curStat = _PKG_HD_INIT;
         pConn->precvbuf = pConn->dataHeadInfo;
         pConn->irecvlen = m_iLenPkgHeader;
@@ -269,7 +271,7 @@ void CSocekt::ngx_wait_request_handler_proc_p1(lpngx_connection_t pConn,bool &is
 //注意参数isflood是个引用
 void CSocekt::ngx_wait_request_handler_proc_plast(lpngx_connection_t pConn,bool &isflood)
 {
-
+    m_requestCounters.Received();
     if(isflood == false)
     {
         const auto header = reinterpret_cast<LPCOMM_PKG_HEADER>(pConn->precvMemPointer + m_iLenMsgHeader);

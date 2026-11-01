@@ -1,6 +1,6 @@
 # 阶段 1：端到端采集与汇总验收
 
-历史阶段：下文CPU/内存未支持、HTTP尚未开始等限定于2026-10-24。当前资源见[T7](T7_WORKER_RESOURCES.md)，正式开销已完成测量但吞吐未达标，见[评估](MONITOR_OVERHEAD.md)；总进度见[统一状态](CURRENT_STATUS.md)。
+历史阶段：下文范围限定于2026-10-24。后续已交付[CPU/RSS](T7_WORKER_RESOURCES.md)、[请求计数](T7_REQUEST_COUNTERS.md)及[排队/处理耗时](T7_REQUEST_TIMINGS.md)；已有开销结果见[版本化测量](BALANCED_WORKER_BENCHMARK.md)，最新进度见[统一状态](CURRENT_STATUS.md)。
 
 状态：**按本轮用户确认的基础指标范围，阶段 1 已实现并通过功能验收**（2026-10-24）。Worker 快照、Master 名单、C++ 读取汇总及 CLI 均可脱离 HTTP 独立工作。阶段 2 尚未开始。
 

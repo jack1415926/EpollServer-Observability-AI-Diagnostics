@@ -1,6 +1,6 @@
 {
-  "version": "tcp-probe-review-20261031",
-  "reviewed_on": "2026-10-31",
+  "version": "development-closure-20261101",
+  "reviewed_on": "2026-11-01",
   "sources": {
     "README.md": {
       "layer": "current_contract",
@@ -10,7 +10,7 @@
         "project"
       ],
       "source_quality": "project_maintained_contract",
-      "reviewed_sha256": "be2e7e44aec88e7a2fc9daa67ed29ebf8b21f36bbccb85785e6aa87a85bf3841",
+      "reviewed_sha256": "fde5fb82f1882dc2179ef9b0870df30b7db3c9b6bc765b264242bbc7f50b284e",
       "sections": {
         "从哪里开始": {
           "layer": "planning_progress",
@@ -30,7 +30,7 @@
         "project"
       ],
       "source_quality": "project_progress_or_proposal",
-      "reviewed_sha256": "4b72ac516926aee20e766f53a92adfd3e9a9b1f412a526ff659a18c9a4c778d9",
+      "reviewed_sha256": "7ee1885a66560cd271c37399c7f19712ba3eb3a5e957a6ea10e4ebbe0c43f9e2",
       "sections": {
         "阶段 5 确认范围（2026-10-25）": {
           "layer": "current_contract",
@@ -138,7 +138,7 @@
         "project"
       ],
       "source_quality": "project_case_record",
-      "reviewed_sha256": "5753d1f7856160062920c3ba889d826e12337487bcfb06bda9f31372be3c014d",
+      "reviewed_sha256": "ea1dc5127d421cf44aa00364cd4eef66ca8facd53d8c334235472d38dee7770a",
       "sections": {
         "2026-10-26：诊断格式契约与Recall审计": {
           "layer": "historical_case",
@@ -200,6 +200,16 @@
           "layer": "planning_progress",
           "source_quality": "project_progress_or_proposal",
           "published_on": "2026-10-31"
+        },
+        "2026-11-01：排队/处理计时边界和窗口分位数": {
+          "layer": "planning_progress",
+          "source_quality": "project_progress_or_proposal",
+          "published_on": "2026-11-01"
+        },
+        "2026-11-01：请求计数位置、速率窗口与验收入口": {
+          "layer": "planning_progress",
+          "source_quality": "project_progress_or_proposal",
+          "published_on": "2026-11-01"
         }
       }
     },
@@ -211,7 +221,7 @@
         "project"
       ],
       "source_quality": "project_progress_or_proposal",
-      "reviewed_sha256": "aa3a4f5fcd63c2f5da348a4bc9c69dd1a96c6c785c38d5ea58a9af3a8c85f113",
+      "reviewed_sha256": "b7ea77b43df2a951c614c358a80bc57e838ac07b0af4a444666eb6c5e97afb31",
       "sections": {
         "当前证据": {
           "layer": "planning_progress",
@@ -240,7 +250,7 @@
         "tcp"
       ],
       "source_quality": "project_progress_or_proposal",
-      "reviewed_sha256": "1d7609fba7ee61a6fc3254d519ccb755060f343cf9ae19ccc2c5e2d5c8a54739",
+      "reviewed_sha256": "a941a22ea8298de38b5580fd9851878a5a3bfc5d5e668f2e15cb8b113cee1ca9",
       "sections": {
         "已实现的能力": {
           "layer": "current_contract",
@@ -374,7 +384,7 @@
         "monitor"
       ],
       "source_quality": "project_progress_or_proposal",
-      "reviewed_sha256": "b2b803ed5ef4cde85daf89e0995348e22fb5b952daac395353d465f80b2bf9f8",
+      "reviewed_sha256": "969554f67ff98f61480ff3a1cc7453559a739b5421f593183b6cdf4e035db26d",
       "sections": {
         "结构与采样语义": {
           "layer": "current_contract",
@@ -441,7 +451,7 @@
         "monitor"
       ],
       "source_quality": "project_progress_or_proposal",
-      "reviewed_sha256": "fad9fe17d43ac817d669a644b941e29691b83d4b8c3246f3391bf28cb35a02d2",
+      "reviewed_sha256": "c181df3c62c9efc5e9219e347c35b232fdef759eb2fc18fbf77758af53b50c5d",
       "sections": {
         "页面与服务": {
           "layer": "current_contract",
@@ -517,7 +527,7 @@
         "monitor"
       ],
       "source_quality": "project_progress_or_proposal",
-      "reviewed_sha256": "5322cd756223b268dc1ef3377f02bc58f8deba72d288c6792046458090dbcfcd",
+      "reviewed_sha256": "b8fd58bc594a30ec8f39cfb8272ec291d90221360c24446629b74dc84c42cfae",
       "sections": {
         "依赖与来源": {
           "layer": "current_contract",
@@ -896,7 +906,7 @@
         "diagnosis"
       ],
       "source_quality": "project_maintained_contract",
-      "reviewed_sha256": "598de6e839702855acedff9ae40bff2623ed6b0c968d5d9aeedeb258ad83ff2b",
+      "reviewed_sha256": "2ad5317ec374d845d0d9464dd972e94b978eb2f1daceea0cb18bd01008027354",
       "sections": {
         "本批验证记录（2026-10-28）": {
           "layer": "historical_case",
@@ -921,6 +931,50 @@
       "reviewed_sha256": "d9e9a704c6920a8c14aaf8523002ab5e88fe1f2139ecd9085dc5748a55a9f593",
       "sections": {
         "验证入口": {
+          "layer": "planning_progress",
+          "source_quality": "project_progress_or_proposal"
+        }
+      }
+    },
+    "docs/T7_REQUEST_COUNTERS.md": {
+      "layer": "current_contract",
+      "published_on": "2026-11-01",
+      "applicable_version": "project_worktree_snapshot; runtime_commit_not_bound",
+      "components": [
+        "server",
+        "monitor/collector",
+        "diagnosis"
+      ],
+      "source_quality": "project_maintained_contract",
+      "reviewed_sha256": "a4423cade3e9b14487304b0f633ca1855ddc6ec19fea395881a7c74141cd471f",
+      "sections": {
+        "验证入口": {
+          "layer": "planning_progress",
+          "source_quality": "project_progress_or_proposal"
+        },
+        "本批成果与验证": {
+          "layer": "planning_progress",
+          "source_quality": "project_progress_or_proposal"
+        }
+      }
+    },
+    "docs/T7_REQUEST_TIMINGS.md": {
+      "layer": "current_contract",
+      "published_on": "2026-11-01",
+      "applicable_version": "project_worktree_snapshot; runtime_commit_not_bound",
+      "components": [
+        "server/threadpool",
+        "monitor/collector",
+        "diagnosis"
+      ],
+      "source_quality": "project_maintained_contract",
+      "reviewed_sha256": "c8170be8e7e20cdf3ed9c3086a11c223f9030c3710c8003edb76a1efbcb48c8e",
+      "sections": {
+        "验证入口": {
+          "layer": "planning_progress",
+          "source_quality": "project_progress_or_proposal"
+        },
+        "本批验证记录": {
           "layer": "planning_progress",
           "source_quality": "project_progress_or_proposal"
         }

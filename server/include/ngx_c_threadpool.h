@@ -7,6 +7,7 @@
 #include <ctime>
 #include <pthread.h>
 #include <atomic>   //c++11里的原子操作
+#include "ngx_request_timings.h"
 
 //线程池相关类
 class CThreadPool
@@ -21,6 +22,8 @@ public:
 public:
     bool Create(int threadNum);                     //创建该线程池中的所有线程
     void StopAll();                                 //使线程池中的所有线程退出
+    void EnableTimings(bool enabled) { m_timings.Enable(enabled); }
+    SRequestTimings GetTimings() const { return m_timings.Read(); }
 
     // Ownership transfers only on success; the caller releases rejected messages.
     bool inMsgRecvQueueAndSignal(char *buf, size_t bytes);
@@ -64,7 +67,8 @@ private:
     std::vector<ThreadItem *>  m_threadVector;      //线程 容器，容器里就是各个线程了 
 
     //接收消息队列相关
-    struct ReceiveMessage { char *buffer; size_t bytes; };
+    struct ReceiveMessage { char *buffer; size_t bytes; uint64_t queuedNs; };
+    CRequestTimings m_timings;
     std::list<ReceiveMessage>  m_MsgRecvQueue;
     size_t m_receiveQueueBytes = 0; // guarded by m_pthreadMutex
 	std::atomic<int>           m_iRecvMsgQueueCount;

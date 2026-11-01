@@ -218,6 +218,7 @@ void CSocekt::clearMsgSendQueue()
 void CSocekt::ReadConf()
 {
     CConfig *p_config = CConfig::GetInstance();
+    m_requestCounters.Enable(p_config->GetIntDefault("WorkerSnapshotEnable", 0) == 1);
     m_worker_connections      = p_config->GetIntDefault("worker_connections",m_worker_connections);              //epoll连接的最大项数
     m_ListenPortCount         = p_config->GetIntDefault("ListenPortCount",m_ListenPortCount);                    //取得要监听的端口数量
     m_RecyConnectionWaitTime  = p_config->GetIntDefault("Sock_RecyConnectionWaitTime",m_RecyConnectionWaitTime); //等待这么些秒后才回收连接

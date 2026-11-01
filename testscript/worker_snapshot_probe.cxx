@@ -34,9 +34,11 @@ int main(int argc, char **argv)
         return 0;
     }
     std::atomic<int> connections{3}, receive{5}, send{7};
+    std::atomic<uint64_t> received{0}, completed{0}, errors{0};
     CWorkerSnapshot snapshots;
     if (!snapshots.Start(argv[1], 7, [&] {
-        return SWorkerMetrics{connections.load(), receive.load(), send.load()};
+        return SWorkerMetrics{connections.load(), receive.load(), send.load(),
+                              {received.load(), completed.load(), errors.load()}};
     }))
         return 2;
     std::string command;
@@ -47,6 +49,8 @@ int main(int argc, char **argv)
             connections = a;
             receive = b;
             send = c;
+            uint64_t r, done, bad;
+            if (input >> r >> done >> bad) { received = r; completed = done; errors = bad; }
         }
     }
 }

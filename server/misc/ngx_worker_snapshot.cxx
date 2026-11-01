@@ -190,7 +190,24 @@ bool CWorkerSnapshot::Publish()
          << ",\"collection_ok\":true,\"write_failures_total\":" << m_writeFailures
          << ",\"connections_current\":" << metrics.connections
          << ",\"receive_queue_messages\":" << metrics.receive_queue
-         << ",\"send_queue_messages\":" << metrics.send_queue << "}\n";
+         << ",\"send_queue_messages\":" << metrics.send_queue
+         << ",\"request_counters\":{\"received_total\":" << metrics.requests.received
+         << ",\"completed_total\":" << metrics.requests.completed
+         << ",\"protocol_errors_total\":" << metrics.requests.protocolErrors << "}"
+         << ",\"request_timings\":{\"bucket_upper_bounds_us\":[";
+    for (const auto upper : RequestTimingUpperUs) json << upper << ',';
+    json << "null]";
+    const auto histogram = [&](const char *name, const STimingHistogram &value) {
+        json << ",\"" << name << "\":{\"buckets\":[";
+        for (size_t i = 0; i < value.buckets.size(); ++i) {
+            if (i) json << ',';
+            json << value.buckets[i];
+        }
+        json << "],\"invalid_total\":" << value.invalid << '}';
+    };
+    histogram("queue_wait", metrics.timings.queueWait);
+    histogram("processing", metrics.timings.processing);
+    json << "}}\n";
     return WriteSnapshot(m_directoryFd, m_filename, json.str());
 }
 
