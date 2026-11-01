@@ -1,0 +1,309 @@
+{
+  "scope": "One O2/Redis-off external hotspot diagnostic; no product changes",
+  "git_ref_marker": "fcc23151ac2a611192b86ed3690e68aadf8fac68",
+  "source_directory": "artifacts/tcp-hotspots-final-20261101",
+  "source_sha256": {
+    "testscript/profile_tcp_hotspots.py": "5222a86650b5eb7f834628b54efca1c6a8f8b556d358a3b3080241124d3fd637",
+    "testscript/gdb_hotspot_snapshot.py": "2fb56037f131fe1b283d3d48b3d063101c00d223bb16d9b9de7c4f96c9e9b559",
+    "testscript/summarize_tcp_hotspots.py": "d4db1a512614fbbad24aa72d858111ba977059f8f5ac330f960c963afdb00c7b",
+    "testscript/test_tcp_hotspots.py": "e97d998894a338d0938e4b02fd8cd1d79d67d17e5c1e23dd4d455e29aa174707",
+    "README.md": "3b630d39318ea53ad8fe77982dc48d06999e83df5edbaa7899322c7bff9f8a30",
+    "docs/CURRENT_STATUS.md": "b87572295d8472f1dca286640430a2bb892db918e79dbaafc66bbfbfd6dce9c1",
+    "docs/DECISIONS.md": "e92ef8b2b0c5f08baa9b6997368a539b6eab4e53598c39494c7b57c8832150a6",
+    "docs/DEVELOPMENT_ISSUES.md": "e0a45d11e06e3cb6eb26b6dd288a5f746c8cafb1ba8afea837cb3ecd29a6e7af",
+    "docs/TCP_HOTSPOTS.md": "159925877a7308444163496032c2c2f39e62ce44bbf833ac8046d46acc8b68d9",
+    "diagnosis/corpus_policy.json": "dfd343abdba3ead3e77e99149c0efaa0fcbe55944f7c771b8742fa9e61a414ea"
+  },
+  "artifact_sha256": {
+    "artifacts/tcp-hotspots-final-20261101/gdb.log": "beff48b4e618bdeb7a99cce84213398c0e69c148ac628041ca2aecce86a90f7b",
+    "artifacts/tcp-hotspots-final-20261101/analysis.json": "1b2c05b7a791aba32a2288bdea18e6766fa7bb084ddd3d3a113e15ad734599ad",
+    "artifacts/tcp-hotspots-final-20261101/stacks.jsonl": "c186d2b8c3aacd7d69876d72a35ccbae90d975e2332fdd9e6ea5279e18c9b9f9",
+    "artifacts/tcp-hotspots-final-20261101/load.json": "d8e44713fc524dac178b3200b596495c3412e495bf1c38244c9b48ad34029909",
+    "artifacts/tcp-hotspots-final-20261101/context.json": "47bcdcf9a9e8c821d0d0fd029fb7f6e6a18bf708d3c977f95a7ab8821822eba3",
+    "artifacts/tcp-hotspots-final-20261101/server.log": "7d949d5fedfca803c0fd6d4488e7f49cd2a4ed788c96ebd0d627568a4d877ffa",
+    "artifacts/tcp-hotspots-final-20261101/manifest.json": "fb57fa933dcebda6c443f4f4dc672d2344653b1b324a250680c343e8df88da88",
+    "artifacts/tcp-hotspots-final-20261101/workload-result.json": "8262e685accba7b8d4387112e5d14f26e23d92f5f48941e71a8b90547f2c3022",
+    "artifacts/tcp-hotspots-final-20261101/load.log": "9e775f4324a9301486a1e6d785c52137dd883a34a5feff2fd5118fe97dc87b76",
+    "artifacts/tcp-hotspots-final-20261101/cleanup.json": "061009fb70c12a94b264bdde8ea158589cdc7aa8220d93da30129bf2f26986a8",
+    "artifacts/tcp-hotspots-final-20261101/observations.json": "c2eca634fe6c151de23bda16b179c160c8f80715ab8053aaca2d2395374a2bfe"
+  },
+  "binary_sha256": "b161bc2065eccf9d185cb05ab7b021d56a095bc9d9a2b023beb7ef5c107bd556",
+  "local_config_sha256": "47824137d3869b5bd495d8cf8df4d0864e86c03c993731a95dbfb23186e39b2f",
+  "host_idle": "User confirmed host idle before collection",
+  "method": "GDB launched TCP and followed all forked inferiors; /proc counters and futex-address sampling; no perf events or global security changes",
+  "successful_requests": 2000000,
+  "failed_requests": 0,
+  "warmup_successful": 100000,
+  "analysis": {
+    "workload_result": {
+      "duration_sec": 33.089,
+      "attempted": 2000000,
+      "successful": 2000000,
+      "failed": 0,
+      "not_attempted": 0,
+      "success_rate_percent": 100.0,
+      "qps": 60443.104,
+      "latency_ms": {
+        "sample_count": 20000,
+        "mean": 3.229,
+        "p50": 2.844,
+        "p95": 5.821,
+        "p99": 7.7,
+        "max": 631.847
+      },
+      "errors": {}
+    },
+    "thread_cpu_roles": {
+      "io_loop": {
+        "user_ticks": 139,
+        "system_ticks": 1120,
+        "voluntary": 110699,
+        "involuntary": 342056,
+        "cpu_seconds": 12.59,
+        "cpu_percent": 44.81996480334025,
+        "system_cpu_share_percent": 88.95949166004765
+      },
+      "business": {
+        "user_ticks": 411,
+        "system_ticks": 2061,
+        "voluntary": 3460474,
+        "involuntary": 166082,
+        "cpu_seconds": 24.72,
+        "cpu_percent": 88.00234550743217,
+        "system_cpu_share_percent": 83.37378640776699
+      },
+      "send": {
+        "user_ticks": 128,
+        "system_ticks": 3637,
+        "voluntary": 186548,
+        "involuntary": 137734,
+        "cpu_seconds": 37.65,
+        "cpu_percent": 134.0326985580429,
+        "system_cpu_share_percent": 96.60026560424967
+      },
+      "recycle": {
+        "user_ticks": 0,
+        "system_ticks": 0,
+        "voluntary": 994,
+        "involuntary": 53,
+        "cpu_seconds": 0.0,
+        "cpu_percent": 0.0,
+        "system_cpu_share_percent": null
+      },
+      "timer": {
+        "user_ticks": 0,
+        "system_ticks": 0,
+        "voluntary": 237,
+        "involuntary": 6,
+        "cpu_seconds": 0.0,
+        "cpu_percent": 0.0,
+        "system_cpu_share_percent": null
+      },
+      "snapshot": {
+        "user_ticks": 0,
+        "system_ticks": 0,
+        "voluntary": 114,
+        "involuntary": 77,
+        "cpu_seconds": 0.0,
+        "cpu_percent": 0.0,
+        "system_cpu_share_percent": null
+      }
+    },
+    "observed_nonpause_seconds": 28.090160390000392,
+    "debugger_pause_seconds": 1.6667907269998068,
+    "stack_snapshots_inside_measurement": 8,
+    "proc_samples_inside_measurement": 106,
+    "sampled_futex_waits": {
+      "business:idle_condition": 42913,
+      "business:io": 7167,
+      "snapshot:other_futex": 383,
+      "io_loop:io": 234,
+      "send:other_futex": 108,
+      "send:io": 65,
+      "recycle:io": 1,
+      "business:receive_queue": 4,
+      "io_loop:receive_queue": 1
+    },
+    "sampled_thread_states": {
+      "io_loop:S": 303,
+      "business:S": 49952,
+      "business:R": 928,
+      "send:R": 279,
+      "recycle:S": 424,
+      "timer:S": 423,
+      "snapshot:S": 424,
+      "io_loop:R": 121,
+      "send:S": 145,
+      "timer:R": 1
+    },
+    "stack_futex_waits": {
+      "idle_condition": 3495,
+      "io": 372,
+      "other_futex": 58
+    },
+    "io_wait_stack_sites": {
+      "CLogicSocket::threadRecvProcFunc": 309,
+      "CSocekt::msgSend": 35,
+      "CSocekt::ServerSendQueueThread": 6,
+      "CSocekt::ngx_epoll_process_events": 18,
+      "other": 4
+    },
+    "top_threads": [
+      {
+        "pid": 10277,
+        "tid": 10815,
+        "role": "send",
+        "cpu_ticks": 974
+      },
+      {
+        "pid": 10279,
+        "tid": 10827,
+        "role": "send",
+        "cpu_ticks": 968
+      },
+      {
+        "pid": 10276,
+        "tid": 10817,
+        "role": "send",
+        "cpu_ticks": 916
+      },
+      {
+        "pid": 10278,
+        "tid": 10823,
+        "role": "send",
+        "cpu_ticks": 907
+      },
+      {
+        "pid": 10277,
+        "tid": 10277,
+        "role": "io_loop",
+        "cpu_ticks": 325
+      },
+      {
+        "pid": 10279,
+        "tid": 10279,
+        "role": "io_loop",
+        "cpu_ticks": 321
+      },
+      {
+        "pid": 10278,
+        "tid": 10278,
+        "role": "io_loop",
+        "cpu_ticks": 307
+      },
+      {
+        "pid": 10276,
+        "tid": 10276,
+        "role": "io_loop",
+        "cpu_ticks": 306
+      },
+      {
+        "pid": 10279,
+        "tid": 10795,
+        "role": "business",
+        "cpu_ticks": 7
+      },
+      {
+        "pid": 10276,
+        "tid": 10330,
+        "role": "business",
+        "cpu_ticks": 6
+      },
+      {
+        "pid": 10276,
+        "tid": 10339,
+        "role": "business",
+        "cpu_ticks": 6
+      },
+      {
+        "pid": 10276,
+        "tid": 10345,
+        "role": "business",
+        "cpu_ticks": 6
+      }
+    ],
+    "mean_business_io_waiters": 67.61320754716981,
+    "roles_mapped": {
+      "io_loop": 4,
+      "business": 480,
+      "send": 4,
+      "recycle": 4,
+      "timer": 4,
+      "snapshot": 4
+    },
+    "limits": [
+      "External GDB all-stop pauses perturb scheduling; result QPS is diagnostic only.",
+      "CPU percentages are /proc thread counter deltas outside debugger pauses, not perf function-cycle percentages.",
+      "Futex counts are observed waiting residency samples, not lock acquisition counts or exact wait durations.",
+      "Normal receive-condition idle waits are counted separately from mutex contention."
+    ]
+  },
+  "cleanup": {
+    "confirmed": true,
+    "identities": [
+      [
+        10273,
+        194455
+      ],
+      [
+        10276,
+        194472
+      ],
+      [
+        10277,
+        194472
+      ],
+      [
+        10278,
+        194473
+      ],
+      [
+        10279,
+        194473
+      ]
+    ],
+    "tcp_port": 18080,
+    "private_config_removed": true
+  },
+  "checks": {
+    "focused_and_corpus_contract_tests": 11,
+    "final_preflight_ping": 10,
+    "final_preflight_five_inferiors": true,
+    "original_mysql_3306_listening": true,
+    "original_mysql_pid_observed_after": 2389,
+    "product_binary_unchanged": true,
+    "product_sources_unchanged": true
+  },
+  "single_next_target": "Reduce Worker-local m_ioMutex contention and cross-thread handoffs in the send/I/O path, preserving lifecycle and partial-send behavior; not implemented.",
+  "setup_failures": [
+    "Initial GDB preflight exit paused surviving inferiors; fixed resume-all during shutdown; cleanup confirmed in finally.",
+    "First load attempt rejected missing tcp_port before sending requests; completed diagnostic uses the corrected context."
+  ],
+  "delivery_blocker_at_collection": {
+    "git_empty_objects": [
+      "b2/ed8f8179eaccbb98a6aae09cf6b251b8265217",
+      "b2/f47c151ff1805156591b1806beadb76aec49b0",
+      "10/09f6e10b47af3d474a055dda88667bb3fe09ca",
+      "10/a433373cec76cbfd3cfbd0eb6bd71e7253f0e2",
+      "e3/dea8776f2cc9857dd50dcbb4a26b6cdfc723ab",
+      "79/62c19b8828256fb9bfe8915a8817b895cf1387",
+      "c3/5098db185bce4c9407615e215c1f648deedb52",
+      "fc/c23151ac2a611192b86ed3690e68aadf8fac68",
+      "9f/fb478b200e0965c7e6ff3ce9e49dc1e2b27804",
+      "93/8d7a661ddab84881cfc7a9b736815d43ecb7f2",
+      "bf/3f03405aba8f57424e1b4a83afe9e0f5aaff18"
+    ],
+    "head_object_unreadable": true,
+    "commit_not_created": true,
+    "repository_repair_attempted": false
+  },
+  "delivery_resolution": {
+    "git_repaired": true,
+    "restored_head": "fcc23151ac2a611192b86ed3690e68aadf8fac68",
+    "objects_restored_with_original_hashes": 11,
+    "reflog_tails_restored": 2,
+    "fsck_exit": 0,
+    "worktree_preserved_files": 324,
+    "repair_record": "artifacts/git-repair-20261101-202954/repair-result.json"
+  }
+}
