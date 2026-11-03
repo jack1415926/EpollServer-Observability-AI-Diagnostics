@@ -1,0 +1,101 @@
+{
+  "date": "2026-11-03",
+  "head": "6b48a85ed4ea206a8e0137fb30caa281f6dee268",
+  "working_tree": "uncommitted; existing changes preserved",
+  "scope": "P3 Submit ownership prerequisite only; TCP still uses blocking Count",
+  "verification": [
+    {
+      "command": "make -C server",
+      "exit_code": 0,
+      "optimization": "O0"
+    },
+    {
+      "command": "make -C server OPTIMIZE=2",
+      "exit_code": 0,
+      "optimization": "O2"
+    },
+    {
+      "command": "PYTHONPATH=testscript .venv/bin/python -m unittest test_redis_stream -v",
+      "tests": 20,
+      "exit_code": 0,
+      "elapsed_seconds": 5.13,
+      "note": "Original 11 plus first 9 Submit cases; before adding the final two cases"
+    },
+    {
+      "command": "PYTHONPATH=testscript .venv/bin/python -m unittest test_redis_stream.RedisStreamTests.test_count_and_submit_share_one_owner_and_match_results test_redis_stream.RedisStreamTests.test_stop_racing_with_submit_releases_accepted_and_rejected_captures -v",
+      "tests": 2,
+      "exit_code": 0,
+      "elapsed_seconds": 2.09,
+      "note": "Final two Submit cases; product source unchanged after the 20-case run"
+    },
+    {
+      "command": "PYTHONPATH=testscript .venv/bin/python -m unittest test_send_queue -v",
+      "tests": 7,
+      "exit_code": 0,
+      "elapsed_seconds": 1.845
+    }
+  ],
+  "distinct_tests": 29,
+  "preflight": {
+    "test": "test_redis_stream.RedisStreamTests.test_stop_cancels_waiters_and_joins_owner",
+    "status": "passed before implementation; not counted again",
+    "sandbox_attempt": "EPERM at socket creation; rerun outside sandbox passed"
+  },
+  "resources": {
+    "services_started": [],
+    "controlled_resp_peers": "ephemeral loopback sockets, threads closed and joined by passing tests",
+    "native_drivers": "subprocess returned successfully; timeout/finally paths wait before temporary build directory cleanup",
+    "private_database_directories_created": 0,
+    "original_services": "No service lifecycle operations; no new system-wide service identity audit claimed"
+  },
+  "worktree": {
+    "modified_existing_files": [
+      "README.md",
+      "docs/CURRENT_STATUS.md",
+      "docs/DECISIONS.md",
+      "docs/PERFORMANCE_ROADMAP.md",
+      "server/logic/ngx_c_slogic.cxx",
+      "docs/REDIS_STREAM_STAGE1.md",
+      "docs/SESSION_HANDOFF.md",
+      "server/include/ngx_redis_stream.h",
+      "server/logic/ngx_redis_stream.cxx",
+      "testscript/test_redis_stream.cxx",
+      "testscript/test_redis_stream.py"
+    ],
+    "unexpected_modified_or_missing_files": [],
+    "local_config_sha256": "47824137d3869b5bd495d8cf8df4d0864e86c03c993731a95dbfb23186e39b2f",
+    "local_config_preserved": true,
+    "other_initial_files_preserved": true
+  },
+  "sha256": {
+    "README.md": "992424941fb77fe10feec16609fb419148ccd74c42682bc16deee5a2845fb277",
+    "docs/CURRENT_STATUS.md": "c1b7f350597143d2fdf10e331de5152ac99e7fd2287876b04007c54cee5414cb",
+    "docs/DECISIONS.md": "b59d76e96e384f54b542209ead7cece068a3396f7d968c3b7cd272eadf3ae7d7",
+    "docs/PERFORMANCE_ROADMAP.md": "83add94ae693b05a889def831783ef33a36883d569876a2ee7b72448fff46826",
+    "docs/REDIS_STREAM_STAGE1.md": "a04191761e58d78b66c724fd344059f451b4892ac8acc83e77fbd4591db5af27",
+    "docs/REDIS_STREAM_SUBMIT.md": "314328e6fdcbb2624e91dcfe23680ab7dd44157df60f8ed4028c3718f1b96133",
+    "docs/SESSION_HANDOFF.md": "0c07f23b2bad419a1870662939daf1c9a960e4f3981174b2d35acd1c787e0084",
+    "server/include/ngx_redis_stream.h": "ecf2efa4f42565f2da9c3d3a48712a0153c330f4a8aab5fdcddbe02f456adc73",
+    "server/logic/ngx_c_slogic.cxx": "d564b4ae810052dbdf2567b1dc3ff1c1da24ee665d250e57d5094180071259a9",
+    "server/logic/ngx_redis_stream.cxx": "5c15326c96bcb00d2562424bab12e060a21c270b5b77a3e75ba65910b1e07a37",
+    "server/nginx": "aa77e8441bfe69e61c85e3ab0a37867202b1dad8ed2f10cc2fd94a54b61fe893",
+    "server/nginx-o2": "c870391edcc6e41a9e3bc5be8d823c681ae598a5b1d54004faf696166514a609",
+    "testscript/test_redis_stream.cxx": "ff3e4511ba39c8a7b8c0ebf12351de4d16c1df8366b7ff33e9e3c309742c59b2",
+    "testscript/test_redis_stream.py": "9db085300683da5e99bf33ba650561415c49b012e757f5403df030630d3c4241"
+  },
+  "not_performed": [
+    "TCP asynchronous continuation wiring",
+    "real Redis/TCP/HTTP integration rerun",
+    "new performance measurement",
+    "deployment",
+    "model calls",
+    "index rebuild",
+    "commit or push"
+  ],
+  "limits": [
+    "Callback must not block or call Count/Stop/destroy stream on I/O owner",
+    "Capacity 128 covers Redis pending requests only; no continuation budget yet",
+    "Callback may run before Submit returns; caller must prepare owned state before submission",
+    "Callback exceptions are counted, not retried; future delivery failure must release owned TCP resources"
+  ]
+}

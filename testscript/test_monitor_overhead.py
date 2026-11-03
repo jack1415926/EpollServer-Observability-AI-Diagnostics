@@ -5,12 +5,62 @@ import socket
 import tempfile
 import threading
 import unittest
+from argparse import Namespace
 from unittest.mock import Mock, patch
 
 import benchmark_monitor_overhead as benchmark
 
 
 class MonitorOverheadTests(unittest.TestCase):
+    def test_explicit_request_budget_keeps_smoke_small_and_defaults_compatible(self):
+        for concurrency in (100,200,400):
+            args=Namespace(smoke=False,requests_per_client=500000//concurrency)
+            self.assertEqual(concurrency*benchmark.measurement_requests_per_client(args),500000)
+            args.smoke=True
+            self.assertEqual(benchmark.measurement_requests_per_client(args),100)
+        self.assertEqual(benchmark.measurement_requests_per_client(Namespace(smoke=False)),10000)
+        for value in (0,-1,True,2.5):
+            with self.assertRaises(ValueError):
+                benchmark.measurement_requests_per_client(Namespace(smoke=False,requests_per_client=value))
+
+    def test_variable_concurrency_allocation_checks_real_total_and_worker_counts(self):
+        for concurrency,counts in [(100,{'1':25,'2':25,'3':25,'4':25}),
+                                   (400,{'1':98,'2':102,'3':100,'4':100})]:
+            metadata={'load_concurrency':concurrency,'workers':[{'pid':int(pid)} for pid in counts]}
+            allocation={**benchmark.allocation_bounds(concurrency,4,2),
+                'preparation_verified_counts':counts,
+                'verified_counts':{phase:dict(counts) for phase in ('before_warmup','after_warmup','after_measurement')},
+                'workers':{pid:{'connections':n,'attempted':n*5,'successful':n*5,'failed':0,'warmup_successful':n*3} for pid,n in counts.items()}}
+            benchmark.validate_allocation(allocation,metadata,5,3,2)
+            wrong=copy.deepcopy(metadata);wrong['load_concurrency']=200
+            with self.assertRaises(ValueError):benchmark.validate_allocation(allocation,wrong,5,3,2)
+
+    def test_expanded_cpu_ranges_are_explicit_and_validated(self):
+        self.assertEqual(benchmark.cpu_range_ids('0-11'),set(range(12)))
+        self.assertEqual(benchmark.cpu_range_ids('8-11'),{8,9,10,11})
+        for value in ('3-0','bad','0-3,5-7'):
+            with self.assertRaises(ValueError):benchmark.cpu_range_ids(value)
+
+    def test_async_dispatch_samples_do_not_double_redis_requests(self):
+        worker={'timings':{stage:{'sample_count_total':24,'invalid_total':0}
+                           for stage in ('queue_wait','processing')}}
+        worker['timings']['redis_rate_limit']={'sample_count_total':12,'invalid_total':0}
+        self.assertTrue(benchmark.timing_samples_match(worker,12,True,True))
+        self.assertFalse(benchmark.timing_samples_match(worker,12,True,False))
+        worker['timings']['redis_rate_limit']['sample_count_total']=24
+        self.assertFalse(benchmark.timing_samples_match(worker,12,True,True))
+        worker['timings']['redis_rate_limit']['sample_count_total']=12
+        worker['timings']['processing']['invalid_total']=1
+        self.assertFalse(benchmark.timing_samples_match(worker,12,True,True))
+
+    def test_disabled_redis_keeps_one_dispatch_and_null_redis_samples(self):
+        worker={'timings':{stage:{'sample_count_total':10,'invalid_total':0}
+                           for stage in ('queue_wait','processing')}}
+        worker['timings']['redis_rate_limit']={'sample_count_total':None,'reason':'disabled'}
+        self.assertTrue(benchmark.timing_samples_match(worker,10,False,True))
+        worker['timings']['processing']['sample_count_total']=20
+        self.assertFalse(benchmark.timing_samples_match(worker,10,False,True))
+
     def test_range_acceptance_checks_all_phases_and_actual_request_counts(self):
         counts = {'1': 49, '2': 51, '3': 50, '4': 50}
         metadata = {'workers': [{'pid': int(pid)} for pid in counts]}

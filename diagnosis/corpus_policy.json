@@ -1,6 +1,6 @@
 {
-  "version": "send-conclusion-sync-20261101",
-  "reviewed_on": "2026-11-01",
+  "version": "docs-consolidation-20261103",
+  "reviewed_on": "2026-11-03",
   "sources": {
     "README.md": {
       "layer": "current_contract",
@@ -10,7 +10,7 @@
         "project"
       ],
       "source_quality": "project_maintained_contract",
-      "reviewed_sha256": "4e4570dd48ee72609b0dc8d7fa71f8336c8c07c0a40982924e5aa6e6040f74b5",
+      "reviewed_sha256": "7834a58ad310f41bebf259a7a6cca03ff6fe541586eb8f215824a520c7ac9ac7",
       "sections": {
         "从哪里开始": {
           "layer": "planning_progress",
@@ -30,7 +30,7 @@
         "project"
       ],
       "source_quality": "project_progress_or_proposal",
-      "reviewed_sha256": "a0ba542dce1ad7ddd6e42eba19653ddee35b4a9f345f9f2ea88b5404c384665c",
+      "reviewed_sha256": "59dbafda8aeab8b6da8a050d0a35c0f5c254d78ac65be930ca895acfe3f71188",
       "sections": {
         "阶段 5 确认范围（2026-10-25）": {
           "layer": "current_contract",
@@ -138,7 +138,7 @@
         "project"
       ],
       "source_quality": "project_case_record",
-      "reviewed_sha256": "1bbd2dd942ab9386c826cf1ff9d4cf7940384aa1a1c54c3f1e9f475ade4e0888",
+      "reviewed_sha256": "c0a287ca954f40741df80b57ff3c8b8f96be60b2e61b957cdf1daf5db2d0c079",
       "sections": {
         "2026-10-26：诊断格式契约与Recall审计": {
           "layer": "historical_case",
@@ -237,6 +237,71 @@
           "published_on": "2026-11-01"
         },
         "2026-11-01：发送空通知引起的无效I/O锁交接": {
+          "layer": "planning_progress",
+          "source_quality": "project_progress_or_proposal",
+          "published_on": "2026-11-01"
+        },
+        "2026-11-03：最高QPS测试扩展固定并发/CPU假设": {
+          "layer": "planning_progress",
+          "source_quality": "project_progress_or_proposal",
+          "published_on": "2026-11-03"
+        },
+        "2026-11-03：线程池队列自适应锁正确性通过但性能回退": {
+          "layer": "planning_progress",
+          "source_quality": "project_progress_or_proposal",
+          "published_on": "2026-11-03"
+        },
+        "2026-11-03：QPS运行器补充异步分发样本口径": {
+          "layer": "planning_progress",
+          "source_quality": "project_progress_or_proposal",
+          "published_on": "2026-11-03"
+        },
+        "2026-11-03：异步闭环测试的对端读取与分配器地址复用误判": {
+          "layer": "planning_progress",
+          "source_quality": "project_progress_or_proposal",
+          "published_on": "2026-11-03"
+        },
+        "2026-11-03：阶段一临时脚本signal.py遮蔽标准库并触发导入副作用": {
+          "layer": "planning_progress",
+          "source_quality": "project_progress_or_proposal",
+          "published_on": "2026-11-03"
+        },
+        "2026-11-02：协作限流流水线正确性通过但性能回退": {
+          "layer": "planning_progress",
+          "source_quality": "project_progress_or_proposal",
+          "published_on": "2026-11-02"
+        },
+        "2026-11-02：池筛选标志未接入实际请求量分支": {
+          "layer": "planning_progress",
+          "source_quality": "project_progress_or_proposal",
+          "published_on": "2026-11-02"
+        },
+        "2026-11-02：Redis脚本联调的启动就绪等待": {
+          "layer": "planning_progress",
+          "source_quality": "project_progress_or_proposal",
+          "published_on": "2026-11-02"
+        },
+        "2026-11-02：公共线程配置目标不能由两组平均分替代": {
+          "layer": "planning_progress",
+          "source_quality": "project_progress_or_proposal",
+          "published_on": "2026-11-02"
+        },
+        "2026-11-02：线程对照的参数生效与筛选/确认边界": {
+          "layer": "planning_progress",
+          "source_quality": "project_progress_or_proposal",
+          "published_on": "2026-11-02"
+        },
+        "2026-11-02：Worker共享I/O锁阻断无关连接": {
+          "layer": "planning_progress",
+          "source_quality": "project_progress_or_proposal",
+          "published_on": "2026-11-02"
+        },
+        "2026-11-01：直接发送回退的后续定位": {
+          "layer": "planning_progress",
+          "source_quality": "project_progress_or_proposal",
+          "published_on": "2026-11-01"
+        },
+        "2026-11-01：直接发送减少交接但吞吐回退（候选已撤回）": {
           "layer": "planning_progress",
           "source_quality": "project_progress_or_proposal",
           "published_on": "2026-11-01"
@@ -638,7 +703,7 @@
         "project"
       ],
       "source_quality": "upstream_progress_or_proposal",
-      "reviewed_sha256": "708c01950c700818e42e5a89aa150769775829555d03d8d3f1df986b9868067b",
+      "reviewed_sha256": "2435901f8cca0a7f9283d2d968eb4f5e541b2ddfc8b1e0651a3ba07522dc2b51",
       "sections": {
         "已完成验证": {
           "layer": "historical_case",
@@ -998,7 +1063,7 @@
         "diagnosis"
       ],
       "source_quality": "project_maintained_contract",
-      "reviewed_sha256": "6d6508753f85e1cc4cec7fcc711b1415d06e0e6b74096a9f6959472e13f1d924",
+      "reviewed_sha256": "57787185d9b1ddf5884af826fd36116fe6b9f0b53e312aa04b686cc983743f49",
       "sections": {
         "验证入口": {
           "layer": "planning_progress",
@@ -1011,6 +1076,22 @@
         "Redis计时增量验收": {
           "layer": "planning_progress",
           "source_quality": "project_progress_or_proposal"
+        },
+        "当前Redis计时边界": {
+          "layer": "current_contract",
+          "source_quality": "project_maintained_contract",
+          "published_on": "2026-11-03"
+        },
+        "Redis限流客户端调用耗时（2026-11-01增量）": {
+          "layer": "historical_case",
+          "source_quality": "project_case_record",
+          "published_on": "2026-11-01",
+          "superseded_by": [
+            {
+              "path": "docs/T7_REQUEST_TIMINGS.md",
+              "heading": "当前Redis计时边界"
+            }
+          ]
         }
       }
     }

@@ -1,0 +1,1 @@
+这是一轮已撤回的Ping限流流水线试验，不是产品默认能力。`trial.patch`保存最终实测候选及原生故障测试；应用前应在隔离副本核对P2b基线源码哈希，再执行 `git apply --unidiff-zero --check trial.patch` 和 `git apply --unidiff-zero trial.patch`。随后按主交付文档构建/验证，避免覆盖本机nginx.conf。补丁保持业务线程等待准入，使用协作批处理，不是端到端异步。原始二进制、配置和日志仅在忽略的artifacts目录。

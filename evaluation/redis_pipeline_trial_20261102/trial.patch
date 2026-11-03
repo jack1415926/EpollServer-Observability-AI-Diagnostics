@@ -1,0 +1,468 @@
+--- /dev/null
++++ b/server/include/ngx_redis_pipeline.h
+@@ -0,0 +1,57 @@
++#ifndef NGX_REDIS_PIPELINE_H
++#define NGX_REDIS_PIPELINE_H
++
++#include <array>
++#include <chrono>
++#include <condition_variable>
++#include <deque>
++#include <exception>
++#include <mutex>
++#include <string>
++
++struct redisContext;
++
++// Callers keep their request alive until its reply or deadline; no background task owns a connection object.
++class CRedisRateLimitPipeline {
++public:
++    struct Overloaded {};
++    CRedisRateLimitPipeline(std::string script, std::string sha, std::string window,
++                           int port = 6379, std::size_t capacity = 128,
++                           std::chrono::milliseconds timeout = std::chrono::milliseconds(5000));
++    ~CRedisRateLimitPipeline();
++    long long Count(const std::string &key);
++
++private:
++    using Clock = std::chrono::steady_clock;
++    struct Request {
++        enum State { queued, in_flight, done } state = queued;
++        const std::string &key;
++        Clock::time_point deadline;
++        long long value = 0;
++        bool resolved = false;
++        std::exception_ptr error;
++        Request(const std::string &key, Clock::time_point deadline) : key(key), deadline(deadline) {}
++    };
++    static constexpr std::size_t kBatch = 32;
++    void Execute(const std::array<Request *, kBatch> &batch, std::size_t count) noexcept;
++    void Connect(Clock::time_point deadline);
++    void Wait(short events, Clock::time_point deadline);
++    void Flush(Clock::time_point deadline);
++    void LoadScript(Clock::time_point deadline);
++    void Append(const Request &request);
++    void Reset() noexcept;
++
++    const std::string m_script, m_window;
++    std::string m_sha;
++    const int m_port;
++    const std::size_t m_capacity;
++    const std::chrono::milliseconds m_timeout;
++    const std::exception_ptr m_deadlineError;
++    std::mutex m_mutex;
++    std::condition_variable m_changed;
++    std::deque<Request *> m_queue;
++    std::size_t m_pending = 0;
++    bool m_busy = false;
++    redisContext *m_context = nullptr; // only the elected batch leader accesses this socket
++};
++#endif
+--- /dev/null
++++ b/server/logic/ngx_redis_pipeline.cxx
+@@ -0,0 +1,176 @@
++#include "ngx_redis_pipeline.h"
++#include <sw/redis++/errors.h>
++#include <hiredis/hiredis.h>
++#include <algorithm>
++#include <cerrno>
++#include <cstring>
++#include <memory>
++#include <poll.h>
++#include <stdexcept>
++#include <sys/socket.h>
++
++namespace {
++using Clock = std::chrono::steady_clock;
++using Reply = std::unique_ptr<redisReply, decltype(&freeReplyObject)>;
++void CheckDeadline(Clock::time_point deadline) {
++    if (Clock::now() >= deadline) throw sw::redis::Error("Redis pipeline deadline exceeded");
++}
++Reply ReadReply(redisContext *context, Clock::time_point deadline) {
++    while (true) {
++        CheckDeadline(deadline);
++        void *raw = nullptr;
++        if (redisGetReplyFromReader(context, &raw) != REDIS_OK) throw sw::redis::Error(context->errstr);
++        if (raw) return Reply(static_cast<redisReply *>(raw), freeReplyObject);
++        auto remaining = std::chrono::duration_cast<std::chrono::milliseconds>(deadline - Clock::now()).count();
++        pollfd fd{context->fd, POLLIN, 0};
++        int result = poll(&fd, 1, static_cast<int>(std::max<long long>(1, remaining)));
++        if (result < 0 && errno == EINTR) continue;
++        if (result == 0) continue;
++        if (result < 0 || !(fd.revents & POLLIN)) throw sw::redis::Error("Redis pipeline read failed");
++        if (redisBufferRead(context) != REDIS_OK) throw sw::redis::Error(context->errstr);
++    }
++}
++}
++
++CRedisRateLimitPipeline::CRedisRateLimitPipeline(std::string script, std::string sha, std::string window,
++        int port, std::size_t capacity, std::chrono::milliseconds timeout)
++    : m_script(std::move(script)), m_window(std::move(window)), m_sha(std::move(sha)),
++      m_port(port), m_capacity(capacity), m_timeout(timeout),
++      m_deadlineError(std::make_exception_ptr(sw::redis::Error("Redis pipeline queue deadline exceeded"))) {
++    if (capacity == 0 || timeout.count() <= 0 || port <= 0 || port > 65535)
++        throw std::invalid_argument("invalid Redis pipeline limits");
++}
++
++CRedisRateLimitPipeline::~CRedisRateLimitPipeline() { Reset(); }
++
++long long CRedisRateLimitPipeline::Count(const std::string &key) {
++    Request request(key, Clock::now() + m_timeout);
++    std::array<Request *, kBatch> batch{};
++    std::unique_lock<std::mutex> lock(m_mutex);
++    if (m_pending >= m_capacity) throw Overloaded{};
++    m_queue.push_back(&request);
++    ++m_pending;
++    while (request.state != Request::done) {
++        if (request.state == Request::queued && Clock::now() >= request.deadline) {
++            m_queue.erase(std::find(m_queue.begin(), m_queue.end(), &request));
++            --m_pending;
++            std::rethrow_exception(m_deadlineError);
++        }
++        if (!m_busy) {
++            m_busy = true;
++            std::size_t count = 0;
++            while (count < kBatch && !m_queue.empty()) {
++                Request *next = m_queue.front(); m_queue.pop_front();
++                if (Clock::now() >= next->deadline) {
++                    next->error = m_deadlineError; next->state = Request::done; --m_pending;
++                } else {
++                    next->state = Request::in_flight; batch[count++] = next;
++                }
++            }
++            lock.unlock();
++            if (count) Execute(batch, count);
++            lock.lock();
++            for (std::size_t i = 0; i < count; ++i) { batch[i]->state = Request::done; --m_pending; }
++            m_busy = false;
++            m_changed.notify_all();
++        } else if (request.state == Request::queued) {
++            m_changed.wait_until(lock, request.deadline);
++        } else {
++            m_changed.wait(lock); // in-flight stack requests remain alive until the leader finishes
++        }
++    }
++    if (request.error) std::rethrow_exception(request.error);
++    return request.value;
++}
++
++void CRedisRateLimitPipeline::Wait(short events, Clock::time_point deadline) {
++    while (true) {
++        CheckDeadline(deadline);
++        auto ms = std::chrono::duration_cast<std::chrono::milliseconds>(deadline - Clock::now()).count();
++        pollfd fd{m_context->fd, events, 0};
++        int result = poll(&fd, 1, static_cast<int>(std::max<long long>(1, ms)));
++        if (result < 0 && errno == EINTR) continue;
++        if (result == 0) continue;
++        if (result < 0 || !(fd.revents & events)) throw sw::redis::Error("Redis pipeline socket failed");
++        return;
++    }
++}
++
++void CRedisRateLimitPipeline::Connect(Clock::time_point deadline) {
++    if (m_context) return;
++    m_context = redisConnectNonBlock("127.0.0.1", m_port);
++    if (!m_context) throw sw::redis::Error("Redis pipeline connection allocation failed");
++    if (m_context->err) throw sw::redis::Error(m_context->errstr);
++    Wait(POLLOUT, deadline);
++    int error = 0; socklen_t length = sizeof(error);
++    if (getsockopt(m_context->fd, SOL_SOCKET, SO_ERROR, &error, &length) != 0 || error)
++        throw sw::redis::Error("Redis pipeline connect failed");
++}
++
++void CRedisRateLimitPipeline::Flush(Clock::time_point deadline) {
++    int done = 0;
++    while (!done) {
++        CheckDeadline(deadline);
++        if (redisBufferWrite(m_context, &done) != REDIS_OK) throw sw::redis::Error(m_context->errstr);
++        if (!done) Wait(POLLOUT, deadline);
++    }
++}
++
++void CRedisRateLimitPipeline::LoadScript(Clock::time_point deadline) {
++    if (redisAppendCommand(m_context, "SCRIPT LOAD %b", m_script.data(), m_script.size()) != REDIS_OK)
++        throw sw::redis::Error(m_context->errstr);
++    Flush(deadline);
++    auto reply = ReadReply(m_context, deadline);
++    if (reply->type != REDIS_REPLY_STRING || reply->len != 40)
++        throw sw::redis::Error("Redis pipeline SCRIPT LOAD reply invalid");
++    std::string sha(reply->str, reply->len);
++    if (!m_sha.empty() && sha != m_sha) throw sw::redis::Error("Redis pipeline script SHA mismatch");
++    m_sha = std::move(sha);
++}
++
++void CRedisRateLimitPipeline::Append(const Request &request) {
++    if (redisAppendCommand(m_context, "EVALSHA %b 1 %b %b", m_sha.data(), m_sha.size(),
++            request.key.data(), request.key.size(), m_window.data(), m_window.size()) != REDIS_OK)
++        throw sw::redis::Error(m_context->errstr);
++}
++
++void CRedisRateLimitPipeline::Reset() noexcept {
++    if (m_context) redisFree(m_context);
++    m_context = nullptr;
++}
++
++void CRedisRateLimitPipeline::Execute(const std::array<Request *, kBatch> &batch, std::size_t count) noexcept {
++    auto deadline = batch[0]->deadline;
++    for (std::size_t i = 1; i < count; ++i) deadline = std::min(deadline, batch[i]->deadline);
++    try {
++        Connect(deadline);
++        if (m_sha.empty()) LoadScript(deadline);
++        for (std::size_t i = 0; i < count; ++i) Append(*batch[i]);
++        Flush(deadline);
++        std::array<Request *, kBatch> missing{}; std::size_t missingCount = 0;
++        auto resolve = [](Request &request, const redisReply &reply) {
++            if (reply.type == REDIS_REPLY_INTEGER) request.value = reply.integer;
++            else request.error = std::make_exception_ptr(sw::redis::Error(reply.type == REDIS_REPLY_ERROR
++                ? std::string(reply.str, reply.len) : "Redis pipeline integer reply expected"));
++            request.resolved = true;
++        };
++        for (std::size_t i = 0; i < count; ++i) {
++            auto reply = ReadReply(m_context, deadline);
++            if (reply->type == REDIS_REPLY_ERROR && reply->len >= 9 && std::strncmp(reply->str, "NOSCRIPT ", 9) == 0)
++                missing[missingCount++] = batch[i];
++            else resolve(*batch[i], *reply);
++        }
++        if (missingCount) {
++            LoadScript(deadline);
++            for (std::size_t i = 0; i < missingCount; ++i) Append(*missing[i]);
++            Flush(deadline);
++            for (std::size_t i = 0; i < missingCount; ++i) {
++                auto reply = ReadReply(m_context, deadline); resolve(*missing[i], *reply);
++            }
++        }
++    } catch (...) {
++        const auto error = std::current_exception();
++        for (std::size_t i = 0; i < count; ++i) if (!batch[i]->resolved) batch[i]->error = error;
++        Reset(); // an unknown I/O outcome is never retried, and unread replies never enter a later batch
++    }
++}
+--- a/server/include/ngx_c_slogic.h
++++ b/server/include/ngx_c_slogic.h
+@@ -7,0 +8 @@
++#include <memory>
+@@ -11,0 +13 @@
++class CRedisRateLimitPipeline;
+@@ -54,0 +57 @@
++    std::unique_ptr<CRedisRateLimitPipeline> m_redisPipeline;
+--- a/server/logic/ngx_c_slogic.cxx
++++ b/server/logic/ngx_c_slogic.cxx
+@@ -32,0 +33 @@
++#include "ngx_redis_pipeline.h"
+@@ -128,0 +130 @@
++    m_redisPipeline.reset();
+@@ -181,0 +184,4 @@
++        if (p_config->GetIntDefault("RedisRateLimitPipelineEnable", 0) != 0) {
++            m_redisPipeline.reset(new CRedisRateLimitPipeline(kRateLimitScript, m_redisRateLimitSha, m_redisRateLimitWindowArg));
++            ngx_log_error_core(NGX_LOG_NOTICE,0,"Worker %P Redis限流流水线启用（仅Ping），待处理上限128，单批上限32", ngx_pid);
++        }
+@@ -215,0 +222 @@
++    m_redisPipeline.reset();
+@@ -289 +296,2 @@
+-    current_count = RedisRateLimitCount(redis_key);
++    current_count = m_redisPipeline && imsgCode == _CMD_PING
++        ? m_redisPipeline->Count(redis_key) : RedisRateLimitCount(redis_key);
+@@ -301,0 +310,3 @@
++    catch(const CRedisRateLimitPipeline::Overloaded &){
++        return; // local admission capacity is full: reject this request rather than bypassing the limiter
++    }
+--- /dev/null
++++ b/testscript/test_redis_pipeline.cxx
+@@ -0,0 +1,39 @@
++#include "ngx_redis_pipeline.h"
++#include <sw/redis++/errors.h>
++#include <atomic>
++#include <cassert>
++#include <chrono>
++#include <iostream>
++#include <thread>
++#include <vector>
++
++int main(int argc, char **argv) {
++    assert(argc == 3);
++    const int port = std::stoi(argv[1]); const std::string mode = argv[2];
++    const bool overload = mode == "overload", deadline = mode == "deadline";
++    const int count = (mode == "one" || mode == "missing" || mode == "twice_missing" || mode == "wrongtype") ? 1 : 48;
++    CRedisRateLimitPipeline pipeline("return 1", std::string(40, 'a'), "60", port,
++        overload ? 2 : 128, std::chrono::milliseconds(deadline ? 80 : 2000));
++    std::atomic<int> ready{0}, ok{0}, errors{0}, full{0};std::atomic<bool> start{false};
++    const auto before = std::chrono::steady_clock::now();
++    std::vector<std::thread> threads;
++    for(int i=0;i<count;++i)threads.emplace_back([&,i]{
++        ++ready;while(!start.load())std::this_thread::yield();
++        try {
++            auto value=pipeline.Count("key:"+std::to_string(i));
++            assert(value==i+100);++ok;
++        } catch(const CRedisRateLimitPipeline::Overloaded &) {++full;}
++        catch(const sw::redis::Error &) {++errors;}
++    });
++    while(ready.load()!=count)std::this_thread::yield();
++    start=true;
++    for(auto &thread:threads)thread.join();
++    const auto ms=std::chrono::duration_cast<std::chrono::milliseconds>(std::chrono::steady_clock::now()-before).count();
++    if(deadline)assert(ok==0 && errors==count && full==0 && ms<1000);
++    else if(overload)assert(ok>0 && full>0 && ok+full==count && errors==0);
++    else if(mode=="twice_missing" || mode=="wrongtype")assert(ok==0 && errors==1 && full==0);
++    else if(mode=="partial")assert(ok>0 && errors>0 && full==0 && ok+errors==count);
++    else if(mode=="mixed_error")assert(ok==36 && errors==12 && full==0);
++    else assert(ok==count && errors==0 && full==0);
++    std::cout<<"{\"ok\":"<<ok<<",\"errors\":"<<errors<<",\"overloaded\":"<<full<<",\"elapsed_ms\":"<<ms<<"}\n";
++}
+--- /dev/null
++++ b/testscript/test_redis_pipeline.py
+@@ -0,0 +1,122 @@
++"""Exercise real hiredis I/O and admission queue against an owned controllable RESP peer."""
++from contextlib import contextmanager
++from pathlib import Path
++import json
++import socket
++import subprocess
++import tempfile
++import threading
++import time
++import unittest
++
++ROOT=Path(__file__).resolve().parents[1]
++
++
++class RedisPipelineTests(unittest.TestCase):
++    @classmethod
++    def setUpClass(cls):
++        cls.directory=tempfile.TemporaryDirectory(prefix='epoll-pipeline-test-')
++        cls.addClassCleanup(cls.directory.cleanup);cls.binary=Path(cls.directory.name)/'pipeline'
++        subprocess.run(['g++','-std=c++17','-O2','-g','-pthread','-Wall','-Wextra','-Werror',
++            '-I'+str(ROOT/'server/include'),str(ROOT/'testscript/test_redis_pipeline.cxx'),
++            str(ROOT/'server/logic/ngx_redis_pipeline.cxx'),'-L/usr/local/lib','-lhiredis',
++            '-Wl,-rpath,/usr/local/lib','-o',str(cls.binary)],check=True,capture_output=True,timeout=30)
++
++    @contextmanager
++    def peer(self, mode):
++        listener=socket.socket();listener.bind(('127.0.0.1',0));listener.listen();listener.settimeout(.1)
++        port=listener.getsockname()[1];stop=threading.Event();commands=[];connections=[];failures=[]
++        def serve():
++            attempts=0;loads=0;key_attempts={}
++            while not stop.is_set():
++                try:client,_=listener.accept()
++                except socket.timeout:continue
++                except OSError:return
++                connections.append(client);client.settimeout(.1)
++                try:
++                    with client.makefile('rb') as reader:
++                        while not stop.is_set():
++                            line=reader.readline()
++                            if not line:break
++                            if not line.startswith(b'*'):raise ValueError('invalid request array')
++                            parts=[]
++                            for _ in range(int(line[1:])):
++                                length=int(reader.readline()[1:]);value=reader.read(length)
++                                if reader.read(2)!=b'\r\n':raise ValueError('invalid bulk terminator')
++                                parts.append(value)
++                            commands.append(parts)
++                            if parts[:2]==[b'SCRIPT',b'LOAD']:
++                                loads+=1;client.sendall(b'$40\r\n'+b'a'*40+b'\r\n');continue
++                            if parts[0]!=b'EVALSHA':raise ValueError('unexpected command')
++                            attempts+=1
++                            key=parts[3];key_attempts[key]=key_attempts.get(key,0)+1
++                            if mode=='deadline':time.sleep(.15);continue
++                            if mode=='partial' and attempts==3:client.close();break
++                            if attempts==1 and mode in ('overload','normal','partial'):time.sleep(.08)
++                            if mode=='twice_missing' or (mode=='missing' and loads==0) or (
++                                    mode=='mixed' and int(key.split(b':')[1])%2==0 and key_attempts[key]==1):
++                                result=b'-NOSCRIPT No matching script\r\n'
++                            elif mode=='wrongtype' or (mode=='mixed_error' and int(key.split(b':')[1])%4==0):result=b'-WRONGTYPE incompatible key\r\n'
++                            else:result=b':'+str(int(parts[3].split(b':')[1])+100).encode()+b'\r\n'
++                            if mode=='fragmented':
++                                for byte in result:client.sendall(bytes([byte]))
++                            else:client.sendall(result)
++                except (OSError,TimeoutError):pass
++                except Exception as error:failures.append(error)
++                finally:client.close()
++        thread=threading.Thread(target=serve);thread.start()
++        try:yield port,commands
++        finally:
++            stop.set();listener.close()
++            for client in connections:
++                try:client.shutdown(socket.SHUT_RDWR)
++                except OSError:pass
++                client.close()
++            thread.join(timeout=3)
++            self.assertFalse(thread.is_alive(),'owned RESP peer did not stop')
++            self.assertFalse(failures,failures)
++
++    def run_mode(self, mode):
++        with self.peer(mode) as (port,commands):
++            run=subprocess.run([str(self.binary),str(port),mode],capture_output=True,text=True,timeout=8)
++            self.assertEqual(run.returncode,0,run.stderr)
++            data=json.loads(run.stdout)
++        return data,commands
++
++    def test_concurrent_results_stay_with_their_keys(self):
++        data,commands=self.run_mode('normal');self.assertEqual(data['ok'],48)
++        self.assertEqual(len(commands),48)
++
++    def test_fragmented_replies(self):self.run_mode('fragmented')
++
++    def test_no_script_loads_once_and_retries_only_once(self):
++        data,commands=self.run_mode('missing');self.assertEqual(data['ok'],1)
++        self.assertEqual([c[0] for c in commands],[b'EVALSHA',b'SCRIPT',b'EVALSHA'])
++        _,commands=self.run_mode('twice_missing')
++        self.assertEqual([c[0] for c in commands],[b'EVALSHA',b'SCRIPT',b'EVALSHA'])
++
++    def test_non_noscript_error_not_retried(self):
++        _,commands=self.run_mode('wrongtype');self.assertEqual(len(commands),1)
++
++    def test_mixed_noscript_retries_only_missing_keys(self):
++        data,commands=self.run_mode('mixed');self.assertEqual(data['ok'],48)
++        keys=[c[3] for c in commands if c[0]==b'EVALSHA']
++        for i in range(48):self.assertEqual(keys.count(f'key:{i}'.encode()),2 if i%2==0 else 1)
++
++    def test_one_command_error_does_not_fail_other_results(self):
++        data,commands=self.run_mode('mixed_error');self.assertEqual(data['errors'],12)
++        self.assertEqual(len(commands),48)
++
++    def test_overflow_rejected_before_backend(self):
++        data,commands=self.run_mode('overload')
++        self.assertGreater(data['overloaded'],0);self.assertEqual(len(commands),data['ok'])
++
++    def test_deadline_removes_queued_requests_and_terminates_leader(self):
++        data,commands=self.run_mode('deadline')
++        self.assertEqual(data['errors'],48);self.assertLess(len(commands),48)
++
++    def test_partial_success_is_not_replayed_after_disconnect(self):
++        data,commands=self.run_mode('partial')
++        keys=[c[3] for c in commands if c[0]==b'EVALSHA']
++        self.assertEqual(len(keys),len(set(keys)))
++        self.assertGreater(data['ok'],0);self.assertGreater(data['errors'],0)
+--- a/testscript/test_redis_script_live.py
++++ b/testscript/test_redis_script_live.py
+@@ -25,0 +26 @@
++    parser.add_argument('--pipeline', action='store_true', help='exercise bounded pipeline admission instead of the default synchronous path')
+@@ -72 +73,2 @@
+-            'RedisRateLimitMaxRequests': limit, 'Sock_FloodAttackKickEnable': 0}
++            'RedisRateLimitMaxRequests': limit, 'Sock_FloodAttackKickEnable': 0,
++            'RedisRateLimitPipelineEnable': int(args.pipeline)}
+--- a/testscript/test_redis_timing_live.py
++++ b/testscript/test_redis_timing_live.py
+@@ -30,0 +31 @@
++    parser.add_argument('--pipeline', action='store_true', help='validate timing of bounded pipeline admission')
+@@ -56 +57,2 @@
+-                'RedisRateLimitEnable':int(enabled),'RedisRateLimitMaxRequests':100000000,'Sock_FloodAttackKickEnable':0}
++                'RedisRateLimitEnable':int(enabled),'RedisRateLimitMaxRequests':100000000,'Sock_FloodAttackKickEnable':0,
++                'RedisRateLimitPipelineEnable':int(args.pipeline)}
+--- a/testscript/benchmark_monitor_overhead.py
++++ b/testscript/benchmark_monitor_overhead.py
+@@ -394 +394 @@
+-        if getattr(args, 'pool_sizes', None):
++        if getattr(args, 'redis_limit_comparison', False):
+@@ -396 +395,0 @@
+-            require(re.findall(r'Redis池大小=(\d+)', text) == [str(pool_size)] * 4, 'configured Redis pool size not observed in Workers')
+@@ -398,2 +396,0 @@
+-            require(all((0 < n <= pool_size) if redis_enabled else n == 0 for n in counts.values()),
+-                    'actual Redis connections outside configured pool bound')
+@@ -400,0 +398,6 @@
++            metadata['observed_pipeline_workers'] = [int(pid) for pid in re.findall(r'Worker (\d+) Redis限流流水线启用', text)]
++            require(set(metadata['observed_pipeline_workers']).issubset(set(workers)), 'unexpected pipeline Worker identity')
++            if getattr(args, 'pool_sizes', None):
++                require(re.findall(r'Redis池大小=(\d+)', text) == [str(pool_size)] * 4, 'configured Redis pool size not observed in Workers')
++                require(all((0 < n <= pool_size) if redis_enabled else n == 0 for n in counts.values()),
++                        'actual Redis connections outside configured pool bound')

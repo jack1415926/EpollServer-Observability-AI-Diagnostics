@@ -1,0 +1,2784 @@
+{
+  "date": "2026-11-03",
+  "head": "6b48a85ed4ea206a8e0137fb30caa281f6dee268",
+  "scope": "maximum observed successful closed-loop Ping throughput on this VM with colocated load generator; not an absolute server ceiling",
+  "fixed": {
+    "workers": 4,
+    "business_threads": 120,
+    "redis_pool_size": 10,
+    "monitor": "full",
+    "client_processes": 6,
+    "warmup_per_client": 500,
+    "balance_tolerance_percent": 2,
+    "latency_sample_every": 100,
+    "client_pipeline_depth": 1
+  },
+  "cpu_layouts": [
+    {
+      "server": "0-3",
+      "client": "4-11",
+      "overlap": false
+    },
+    {
+      "server": "0-7",
+      "client": "8-11",
+      "overlap": false
+    },
+    {
+      "server": "0-11",
+      "client": "4-11",
+      "overlap": true
+    }
+  ],
+  "selected": {
+    "base_ping": {
+      "condition": {
+        "mode": "base_ping",
+        "concurrency": 200,
+        "server_cpus": "0-7",
+        "client_cpus": "8-11",
+        "server_cpu_count": 8
+      },
+      "screen_qps": 197715.138,
+      "screen_directory": "15-screen-base_ping-c200-cpu8-redis_off"
+    },
+    "redis_async": {
+      "condition": {
+        "mode": "redis_async",
+        "concurrency": 400,
+        "server_cpus": "0-11",
+        "client_cpus": "4-11",
+        "server_cpu_count": 12
+      },
+      "screen_qps": 128839.753,
+      "screen_directory": "22-screen-redis_async-c400-cpu12-redis_on"
+    }
+  },
+  "groups": {
+    "base_ping": {
+      "condition": {
+        "mode": "base_ping",
+        "concurrency": 200,
+        "server_cpus": "0-7",
+        "client_cpus": "8-11",
+        "server_cpu_count": 8
+      },
+      "rounds": 3,
+      "successful": 6000000,
+      "failed": 0,
+      "not_attempted": 0,
+      "median_qps": 196621.982,
+      "max_confirmation_qps": 196987.512,
+      "qps_range": [
+        196056.494,
+        196987.512
+      ],
+      "median_p95_ms": 2.09,
+      "median_p99_ms": 3.083,
+      "median_worker_cpu_percent": 588.07,
+      "median_client_cpu_percent": 365.44,
+      "median_redis_cpu_percent": 0.21
+    },
+    "redis_async": {
+      "condition": {
+        "mode": "redis_async",
+        "concurrency": 400,
+        "server_cpus": "0-11",
+        "client_cpus": "4-11",
+        "server_cpu_count": 12
+      },
+      "rounds": 3,
+      "successful": 6000000,
+      "failed": 0,
+      "not_attempted": 0,
+      "median_qps": 130609.157,
+      "max_confirmation_qps": 132372.368,
+      "qps_range": [
+        129590.296,
+        132372.368
+      ],
+      "median_p95_ms": 4.597,
+      "median_p99_ms": 5.795,
+      "median_worker_cpu_percent": 630.39,
+      "median_client_cpu_percent": 319.91,
+      "median_redis_cpu_percent": 34.48
+    }
+  },
+  "screen": [
+    {
+      "directory": "05-screen-base_ping-c100-cpu4-redis_off",
+      "stage": "screen",
+      "condition": {
+        "mode": "base_ping",
+        "concurrency": 100,
+        "server_cpus": "0-3",
+        "client_cpus": "4-11",
+        "server_cpu_count": 4
+      },
+      "qps": 130662.61,
+      "successful": 500000,
+      "failed": 0,
+      "not_attempted": 0,
+      "p95_ms": 1.24,
+      "p99_ms": 1.666,
+      "worker_cpu_percent": 399.58,
+      "client_cpu_percent": 395.6,
+      "redis_cpu_percent": 0.33,
+      "resource_intervals": 6,
+      "client_start_skew_ms": 9.611113000573823,
+      "observed_worker_cpu_sets": {
+        "33245": [
+          0,
+          1,
+          2,
+          3
+        ],
+        "33246": [
+          0,
+          1,
+          2,
+          3
+        ],
+        "33247": [
+          0,
+          1,
+          2,
+          3
+        ],
+        "33248": [
+          0,
+          1,
+          2,
+          3
+        ]
+      },
+      "observed_worker_threads": {
+        "33245": 125,
+        "33246": 125,
+        "33247": 125,
+        "33248": 125
+      },
+      "observed_redis_connections": {
+        "33245": 0,
+        "33246": 0,
+        "33247": 0,
+        "33248": 0
+      }
+    },
+    {
+      "directory": "06-screen-base_ping-c200-cpu4-redis_off",
+      "stage": "screen",
+      "condition": {
+        "mode": "base_ping",
+        "concurrency": 200,
+        "server_cpus": "0-3",
+        "client_cpus": "4-11",
+        "server_cpu_count": 4
+      },
+      "qps": 138233.36,
+      "successful": 500000,
+      "failed": 0,
+      "not_attempted": 0,
+      "p95_ms": 2.286,
+      "p99_ms": 3.099,
+      "worker_cpu_percent": 395.49,
+      "client_cpu_percent": 461.26,
+      "redis_cpu_percent": 0.0,
+      "resource_intervals": 7,
+      "client_start_skew_ms": 28.508188001069357,
+      "observed_worker_cpu_sets": {
+        "33931": [
+          0,
+          1,
+          2,
+          3
+        ],
+        "33932": [
+          0,
+          1,
+          2,
+          3
+        ],
+        "33933": [
+          0,
+          1,
+          2,
+          3
+        ],
+        "33934": [
+          0,
+          1,
+          2,
+          3
+        ]
+      },
+      "observed_worker_threads": {
+        "33931": 125,
+        "33932": 125,
+        "33933": 125,
+        "33934": 125
+      },
+      "observed_redis_connections": {
+        "33931": 0,
+        "33932": 0,
+        "33933": 0,
+        "33934": 0
+      }
+    },
+    {
+      "directory": "07-screen-base_ping-c400-cpu4-redis_off",
+      "stage": "screen",
+      "condition": {
+        "mode": "base_ping",
+        "concurrency": 400,
+        "server_cpus": "0-3",
+        "client_cpus": "4-11",
+        "server_cpu_count": 4
+      },
+      "qps": 135421.702,
+      "successful": 500000,
+      "failed": 0,
+      "not_attempted": 0,
+      "p95_ms": 5.003,
+      "p99_ms": 6.581,
+      "worker_cpu_percent": 389.72,
+      "client_cpu_percent": 518.52,
+      "redis_cpu_percent": 0.0,
+      "resource_intervals": 6,
+      "client_start_skew_ms": 161.79716099941288,
+      "observed_worker_cpu_sets": {
+        "34715": [
+          0,
+          1,
+          2,
+          3
+        ],
+        "34716": [
+          0,
+          1,
+          2,
+          3
+        ],
+        "34717": [
+          0,
+          1,
+          2,
+          3
+        ],
+        "34718": [
+          0,
+          1,
+          2,
+          3
+        ]
+      },
+      "observed_worker_threads": {
+        "34715": 125,
+        "34716": 125,
+        "34717": 125,
+        "34718": 125
+      },
+      "observed_redis_connections": {
+        "34715": 0,
+        "34716": 0,
+        "34717": 0,
+        "34718": 0
+      }
+    },
+    {
+      "directory": "08-screen-redis_async-c100-cpu4-redis_on",
+      "stage": "screen",
+      "condition": {
+        "mode": "redis_async",
+        "concurrency": 100,
+        "server_cpus": "0-3",
+        "client_cpus": "4-11",
+        "server_cpu_count": 4
+      },
+      "qps": 68471.839,
+      "successful": 500000,
+      "failed": 0,
+      "not_attempted": 0,
+      "p95_ms": 2.312,
+      "p99_ms": 2.922,
+      "worker_cpu_percent": 381.41,
+      "client_cpu_percent": 221.81,
+      "redis_cpu_percent": 40.86,
+      "resource_intervals": 14,
+      "client_start_skew_ms": 8.636386999569368,
+      "observed_worker_cpu_sets": {
+        "35700": [
+          0,
+          1,
+          2,
+          3
+        ],
+        "35701": [
+          0,
+          1,
+          2,
+          3
+        ],
+        "35702": [
+          0,
+          1,
+          2,
+          3
+        ],
+        "35703": [
+          0,
+          1,
+          2,
+          3
+        ]
+      },
+      "observed_worker_threads": {
+        "35700": 126,
+        "35701": 126,
+        "35702": 126,
+        "35703": 126
+      },
+      "observed_redis_connections": {
+        "35700": 2,
+        "35701": 2,
+        "35702": 2,
+        "35703": 2
+      }
+    },
+    {
+      "directory": "09-screen-redis_async-c200-cpu4-redis_on",
+      "stage": "screen",
+      "condition": {
+        "mode": "redis_async",
+        "concurrency": 200,
+        "server_cpus": "0-3",
+        "client_cpus": "4-11",
+        "server_cpu_count": 4
+      },
+      "qps": 76483.237,
+      "successful": 500000,
+      "failed": 0,
+      "not_attempted": 0,
+      "p95_ms": 3.867,
+      "p99_ms": 4.768,
+      "worker_cpu_percent": 393.83,
+      "client_cpu_percent": 252.38,
+      "redis_cpu_percent": 42.17,
+      "resource_intervals": 12,
+      "client_start_skew_ms": 20.94248399953358,
+      "observed_worker_cpu_sets": {
+        "36393": [
+          0,
+          1,
+          2,
+          3
+        ],
+        "36394": [
+          0,
+          1,
+          2,
+          3
+        ],
+        "36395": [
+          0,
+          1,
+          2,
+          3
+        ],
+        "36396": [
+          0,
+          1,
+          2,
+          3
+        ]
+      },
+      "observed_worker_threads": {
+        "36393": 126,
+        "36394": 126,
+        "36395": 126,
+        "36396": 126
+      },
+      "observed_redis_connections": {
+        "36393": 2,
+        "36394": 2,
+        "36395": 2,
+        "36396": 2
+      }
+    },
+    {
+      "directory": "10-screen-redis_async-c400-cpu4-redis_on",
+      "stage": "screen",
+      "condition": {
+        "mode": "redis_async",
+        "concurrency": 400,
+        "server_cpus": "0-3",
+        "client_cpus": "4-11",
+        "server_cpu_count": 4
+      },
+      "qps": 75743.313,
+      "successful": 500000,
+      "failed": 0,
+      "not_attempted": 0,
+      "p95_ms": 7.662,
+      "p99_ms": 8.904,
+      "worker_cpu_percent": 378.61,
+      "client_cpu_percent": 266.87,
+      "redis_cpu_percent": 39.38,
+      "resource_intervals": 13,
+      "client_start_skew_ms": 45.380913999906625,
+      "observed_worker_cpu_sets": {
+        "37180": [
+          0,
+          1,
+          2,
+          3
+        ],
+        "37181": [
+          0,
+          1,
+          2,
+          3
+        ],
+        "37182": [
+          0,
+          1,
+          2,
+          3
+        ],
+        "37183": [
+          0,
+          1,
+          2,
+          3
+        ]
+      },
+      "observed_worker_threads": {
+        "37180": 126,
+        "37181": 126,
+        "37182": 126,
+        "37183": 126
+      },
+      "observed_redis_connections": {
+        "37180": 2,
+        "37181": 2,
+        "37182": 2,
+        "37183": 2
+      }
+    },
+    {
+      "directory": "11-screen-redis_async-c400-cpu8-redis_on",
+      "stage": "screen",
+      "condition": {
+        "mode": "redis_async",
+        "concurrency": 400,
+        "server_cpus": "0-7",
+        "client_cpus": "8-11",
+        "server_cpu_count": 8
+      },
+      "qps": 126669.223,
+      "successful": 500000,
+      "failed": 0,
+      "not_attempted": 0,
+      "p95_ms": 4.861,
+      "p99_ms": 6.499,
+      "worker_cpu_percent": 633.9,
+      "client_cpu_percent": 288.29,
+      "redis_cpu_percent": 33.2,
+      "resource_intervals": 7,
+      "client_start_skew_ms": 43.22432600019965,
+      "observed_worker_cpu_sets": {
+        "38171": [
+          0,
+          1,
+          2,
+          3,
+          4,
+          5,
+          6,
+          7
+        ],
+        "38172": [
+          0,
+          1,
+          2,
+          3,
+          4,
+          5,
+          6,
+          7
+        ],
+        "38173": [
+          0,
+          1,
+          2,
+          3,
+          4,
+          5,
+          6,
+          7
+        ],
+        "38174": [
+          0,
+          1,
+          2,
+          3,
+          4,
+          5,
+          6,
+          7
+        ]
+      },
+      "observed_worker_threads": {
+        "38171": 126,
+        "38172": 126,
+        "38173": 126,
+        "38174": 126
+      },
+      "observed_redis_connections": {
+        "38171": 2,
+        "38172": 2,
+        "38173": 2,
+        "38174": 2
+      }
+    },
+    {
+      "directory": "12-screen-redis_async-c200-cpu8-redis_on",
+      "stage": "screen",
+      "condition": {
+        "mode": "redis_async",
+        "concurrency": 200,
+        "server_cpus": "0-7",
+        "client_cpus": "8-11",
+        "server_cpu_count": 8
+      },
+      "qps": 117242.738,
+      "successful": 500000,
+      "failed": 0,
+      "not_attempted": 0,
+      "p95_ms": 2.739,
+      "p99_ms": 3.639,
+      "worker_cpu_percent": 598.73,
+      "client_cpu_percent": 256.6,
+      "redis_cpu_percent": 35.52,
+      "resource_intervals": 7,
+      "client_start_skew_ms": 21.78763899974001,
+      "observed_worker_cpu_sets": {
+        "39180": [
+          0,
+          1,
+          2,
+          3,
+          4,
+          5,
+          6,
+          7
+        ],
+        "39181": [
+          0,
+          1,
+          2,
+          3,
+          4,
+          5,
+          6,
+          7
+        ],
+        "39182": [
+          0,
+          1,
+          2,
+          3,
+          4,
+          5,
+          6,
+          7
+        ],
+        "39183": [
+          0,
+          1,
+          2,
+          3,
+          4,
+          5,
+          6,
+          7
+        ]
+      },
+      "observed_worker_threads": {
+        "39180": 126,
+        "39181": 126,
+        "39182": 126,
+        "39183": 126
+      },
+      "observed_redis_connections": {
+        "39180": 2,
+        "39181": 2,
+        "39182": 2,
+        "39183": 2
+      }
+    },
+    {
+      "directory": "13-screen-redis_async-c100-cpu8-redis_on",
+      "stage": "screen",
+      "condition": {
+        "mode": "redis_async",
+        "concurrency": 100,
+        "server_cpus": "0-7",
+        "client_cpus": "8-11",
+        "server_cpu_count": 8
+      },
+      "qps": 95074.691,
+      "successful": 500000,
+      "failed": 0,
+      "not_attempted": 0,
+      "p95_ms": 1.742,
+      "p99_ms": 2.274,
+      "worker_cpu_percent": 529.58,
+      "client_cpu_percent": 213.98,
+      "redis_cpu_percent": 40.28,
+      "resource_intervals": 9,
+      "client_start_skew_ms": 8.656760999656399,
+      "observed_worker_cpu_sets": {
+        "39968": [
+          0,
+          1,
+          2,
+          3,
+          4,
+          5,
+          6,
+          7
+        ],
+        "39969": [
+          0,
+          1,
+          2,
+          3,
+          4,
+          5,
+          6,
+          7
+        ],
+        "39970": [
+          0,
+          1,
+          2,
+          3,
+          4,
+          5,
+          6,
+          7
+        ],
+        "39971": [
+          0,
+          1,
+          2,
+          3,
+          4,
+          5,
+          6,
+          7
+        ]
+      },
+      "observed_worker_threads": {
+        "39968": 126,
+        "39969": 126,
+        "39970": 126,
+        "39971": 126
+      },
+      "observed_redis_connections": {
+        "39968": 2,
+        "39969": 2,
+        "39970": 2,
+        "39971": 2
+      }
+    },
+    {
+      "directory": "14-screen-base_ping-c400-cpu8-redis_off",
+      "stage": "screen",
+      "condition": {
+        "mode": "base_ping",
+        "concurrency": 400,
+        "server_cpus": "0-7",
+        "client_cpus": "8-11",
+        "server_cpu_count": 8
+      },
+      "qps": 191208.652,
+      "successful": 500000,
+      "failed": 0,
+      "not_attempted": 0,
+      "p95_ms": 4.16,
+      "p99_ms": 7.12,
+      "worker_cpu_percent": 581.44,
+      "client_cpu_percent": 379.01,
+      "redis_cpu_percent": 0.0,
+      "resource_intervals": 4,
+      "client_start_skew_ms": 83.72287300153403,
+      "observed_worker_cpu_sets": {
+        "40657": [
+          0,
+          1,
+          2,
+          3,
+          4,
+          5,
+          6,
+          7
+        ],
+        "40658": [
+          0,
+          1,
+          2,
+          3,
+          4,
+          5,
+          6,
+          7
+        ],
+        "40659": [
+          0,
+          1,
+          2,
+          3,
+          4,
+          5,
+          6,
+          7
+        ],
+        "40660": [
+          0,
+          1,
+          2,
+          3,
+          4,
+          5,
+          6,
+          7
+        ]
+      },
+      "observed_worker_threads": {
+        "40657": 125,
+        "40658": 125,
+        "40659": 125,
+        "40660": 125
+      },
+      "observed_redis_connections": {
+        "40657": 0,
+        "40658": 0,
+        "40659": 0,
+        "40660": 0
+      }
+    },
+    {
+      "directory": "15-screen-base_ping-c200-cpu8-redis_off",
+      "stage": "screen",
+      "condition": {
+        "mode": "base_ping",
+        "concurrency": 200,
+        "server_cpus": "0-7",
+        "client_cpus": "8-11",
+        "server_cpu_count": 8
+      },
+      "qps": 197715.138,
+      "successful": 500000,
+      "failed": 0,
+      "not_attempted": 0,
+      "p95_ms": 1.978,
+      "p99_ms": 2.874,
+      "worker_cpu_percent": 596.55,
+      "client_cpu_percent": 368.56,
+      "redis_cpu_percent": 0.0,
+      "resource_intervals": 4,
+      "client_start_skew_ms": 33.59362999981386,
+      "observed_worker_cpu_sets": {
+        "41640": [
+          0,
+          1,
+          2,
+          3,
+          4,
+          5,
+          6,
+          7
+        ],
+        "41641": [
+          0,
+          1,
+          2,
+          3,
+          4,
+          5,
+          6,
+          7
+        ],
+        "41642": [
+          0,
+          1,
+          2,
+          3,
+          4,
+          5,
+          6,
+          7
+        ],
+        "41643": [
+          0,
+          1,
+          2,
+          3,
+          4,
+          5,
+          6,
+          7
+        ]
+      },
+      "observed_worker_threads": {
+        "41640": 125,
+        "41641": 125,
+        "41642": 125,
+        "41643": 125
+      },
+      "observed_redis_connections": {
+        "41640": 0,
+        "41641": 0,
+        "41642": 0,
+        "41643": 0
+      }
+    },
+    {
+      "directory": "16-screen-base_ping-c100-cpu8-redis_off",
+      "stage": "screen",
+      "condition": {
+        "mode": "base_ping",
+        "concurrency": 100,
+        "server_cpus": "0-7",
+        "client_cpus": "8-11",
+        "server_cpu_count": 8
+      },
+      "qps": 186208.953,
+      "successful": 500000,
+      "failed": 0,
+      "not_attempted": 0,
+      "p95_ms": 1.068,
+      "p99_ms": 1.52,
+      "worker_cpu_percent": 567.15,
+      "client_cpu_percent": 338.6,
+      "redis_cpu_percent": 0.0,
+      "resource_intervals": 4,
+      "client_start_skew_ms": 11.930631000723224,
+      "observed_worker_cpu_sets": {
+        "42423": [
+          0,
+          1,
+          2,
+          3,
+          4,
+          5,
+          6,
+          7
+        ],
+        "42424": [
+          0,
+          1,
+          2,
+          3,
+          4,
+          5,
+          6,
+          7
+        ],
+        "42425": [
+          0,
+          1,
+          2,
+          3,
+          4,
+          5,
+          6,
+          7
+        ],
+        "42426": [
+          0,
+          1,
+          2,
+          3,
+          4,
+          5,
+          6,
+          7
+        ]
+      },
+      "observed_worker_threads": {
+        "42423": 125,
+        "42424": 125,
+        "42425": 125,
+        "42426": 125
+      },
+      "observed_redis_connections": {
+        "42423": 0,
+        "42424": 0,
+        "42425": 0,
+        "42426": 0
+      }
+    },
+    {
+      "directory": "17-screen-base_ping-c100-cpu12-redis_off",
+      "stage": "screen",
+      "condition": {
+        "mode": "base_ping",
+        "concurrency": 100,
+        "server_cpus": "0-11",
+        "client_cpus": "4-11",
+        "server_cpu_count": 12
+      },
+      "qps": 175097.136,
+      "successful": 500000,
+      "failed": 0,
+      "not_attempted": 0,
+      "p95_ms": 1.082,
+      "p99_ms": 1.47,
+      "worker_cpu_percent": 529.14,
+      "client_cpu_percent": 398.33,
+      "redis_cpu_percent": 0.8,
+      "resource_intervals": 5,
+      "client_start_skew_ms": 9.856247001152951,
+      "observed_worker_cpu_sets": {
+        "43107": [
+          0,
+          1,
+          2,
+          3,
+          4,
+          5,
+          6,
+          7,
+          8,
+          9,
+          10,
+          11
+        ],
+        "43108": [
+          0,
+          1,
+          2,
+          3,
+          4,
+          5,
+          6,
+          7,
+          8,
+          9,
+          10,
+          11
+        ],
+        "43109": [
+          0,
+          1,
+          2,
+          3,
+          4,
+          5,
+          6,
+          7,
+          8,
+          9,
+          10,
+          11
+        ],
+        "43110": [
+          0,
+          1,
+          2,
+          3,
+          4,
+          5,
+          6,
+          7,
+          8,
+          9,
+          10,
+          11
+        ]
+      },
+      "observed_worker_threads": {
+        "43107": 125,
+        "43108": 125,
+        "43109": 125,
+        "43110": 125
+      },
+      "observed_redis_connections": {
+        "43107": 0,
+        "43108": 0,
+        "43109": 0,
+        "43110": 0
+      }
+    },
+    {
+      "directory": "18-screen-base_ping-c200-cpu12-redis_off",
+      "stage": "screen",
+      "condition": {
+        "mode": "base_ping",
+        "concurrency": 200,
+        "server_cpus": "0-11",
+        "client_cpus": "4-11",
+        "server_cpu_count": 12
+      },
+      "qps": 177606.923,
+      "successful": 500000,
+      "failed": 0,
+      "not_attempted": 0,
+      "p95_ms": 2.054,
+      "p99_ms": 2.843,
+      "worker_cpu_percent": 529.15,
+      "client_cpu_percent": 435.43,
+      "redis_cpu_percent": 0.0,
+      "resource_intervals": 5,
+      "client_start_skew_ms": 30.4139159998158,
+      "observed_worker_cpu_sets": {
+        "43790": [
+          0,
+          1,
+          2,
+          3,
+          4,
+          5,
+          6,
+          7,
+          8,
+          9,
+          10,
+          11
+        ],
+        "43791": [
+          0,
+          1,
+          2,
+          3,
+          4,
+          5,
+          6,
+          7,
+          8,
+          9,
+          10,
+          11
+        ],
+        "43792": [
+          0,
+          1,
+          2,
+          3,
+          4,
+          5,
+          6,
+          7,
+          8,
+          9,
+          10,
+          11
+        ],
+        "43793": [
+          0,
+          1,
+          2,
+          3,
+          4,
+          5,
+          6,
+          7,
+          8,
+          9,
+          10,
+          11
+        ]
+      },
+      "observed_worker_threads": {
+        "43790": 125,
+        "43791": 125,
+        "43792": 125,
+        "43793": 125
+      },
+      "observed_redis_connections": {
+        "43790": 0,
+        "43791": 0,
+        "43792": 0,
+        "43793": 0
+      }
+    },
+    {
+      "directory": "19-screen-base_ping-c400-cpu12-redis_off",
+      "stage": "screen",
+      "condition": {
+        "mode": "base_ping",
+        "concurrency": 400,
+        "server_cpus": "0-11",
+        "client_cpus": "4-11",
+        "server_cpu_count": 12
+      },
+      "qps": 160725.639,
+      "successful": 500000,
+      "failed": 0,
+      "not_attempted": 0,
+      "p95_ms": 4.488,
+      "p99_ms": 6.414,
+      "worker_cpu_percent": 492.7,
+      "client_cpu_percent": 507.44,
+      "redis_cpu_percent": 0.0,
+      "resource_intervals": 5,
+      "client_start_skew_ms": 186.11600800068118,
+      "observed_worker_cpu_sets": {
+        "44574": [
+          0,
+          1,
+          2,
+          3,
+          4,
+          5,
+          6,
+          7,
+          8,
+          9,
+          10,
+          11
+        ],
+        "44575": [
+          0,
+          1,
+          2,
+          3,
+          4,
+          5,
+          6,
+          7,
+          8,
+          9,
+          10,
+          11
+        ],
+        "44576": [
+          0,
+          1,
+          2,
+          3,
+          4,
+          5,
+          6,
+          7,
+          8,
+          9,
+          10,
+          11
+        ],
+        "44577": [
+          0,
+          1,
+          2,
+          3,
+          4,
+          5,
+          6,
+          7,
+          8,
+          9,
+          10,
+          11
+        ]
+      },
+      "observed_worker_threads": {
+        "44574": 125,
+        "44575": 125,
+        "44576": 125,
+        "44577": 125
+      },
+      "observed_redis_connections": {
+        "44574": 0,
+        "44575": 0,
+        "44576": 0,
+        "44577": 0
+      }
+    },
+    {
+      "directory": "20-screen-redis_async-c100-cpu12-redis_on",
+      "stage": "screen",
+      "condition": {
+        "mode": "redis_async",
+        "concurrency": 100,
+        "server_cpus": "0-11",
+        "client_cpus": "4-11",
+        "server_cpu_count": 12
+      },
+      "qps": 97848.014,
+      "successful": 500000,
+      "failed": 0,
+      "not_attempted": 0,
+      "p95_ms": 1.681,
+      "p99_ms": 2.245,
+      "worker_cpu_percent": 553.11,
+      "client_cpu_percent": 238.62,
+      "redis_cpu_percent": 41.36,
+      "resource_intervals": 9,
+      "client_start_skew_ms": 9.189107000565855,
+      "observed_worker_cpu_sets": {
+        "45561": [
+          0,
+          1,
+          2,
+          3,
+          4,
+          5,
+          6,
+          7,
+          8,
+          9,
+          10,
+          11
+        ],
+        "45562": [
+          0,
+          1,
+          2,
+          3,
+          4,
+          5,
+          6,
+          7,
+          8,
+          9,
+          10,
+          11
+        ],
+        "45563": [
+          0,
+          1,
+          2,
+          3,
+          4,
+          5,
+          6,
+          7,
+          8,
+          9,
+          10,
+          11
+        ],
+        "45564": [
+          0,
+          1,
+          2,
+          3,
+          4,
+          5,
+          6,
+          7,
+          8,
+          9,
+          10,
+          11
+        ]
+      },
+      "observed_worker_threads": {
+        "45561": 126,
+        "45562": 126,
+        "45563": 126,
+        "45564": 126
+      },
+      "observed_redis_connections": {
+        "45561": 2,
+        "45562": 2,
+        "45563": 2,
+        "45564": 2
+      }
+    },
+    {
+      "directory": "21-screen-redis_async-c200-cpu12-redis_on",
+      "stage": "screen",
+      "condition": {
+        "mode": "redis_async",
+        "concurrency": 200,
+        "server_cpus": "0-11",
+        "client_cpus": "4-11",
+        "server_cpu_count": 12
+      },
+      "qps": 121397.459,
+      "successful": 500000,
+      "failed": 0,
+      "not_attempted": 0,
+      "p95_ms": 2.669,
+      "p99_ms": 3.483,
+      "worker_cpu_percent": 620.57,
+      "client_cpu_percent": 282.1,
+      "redis_cpu_percent": 36.85,
+      "resource_intervals": 7,
+      "client_start_skew_ms": 24.9870869993174,
+      "observed_worker_cpu_sets": {
+        "46250": [
+          0,
+          1,
+          2,
+          3,
+          4,
+          5,
+          6,
+          7,
+          8,
+          9,
+          10,
+          11
+        ],
+        "46251": [
+          0,
+          1,
+          2,
+          3,
+          4,
+          5,
+          6,
+          7,
+          8,
+          9,
+          10,
+          11
+        ],
+        "46252": [
+          0,
+          1,
+          2,
+          3,
+          4,
+          5,
+          6,
+          7,
+          8,
+          9,
+          10,
+          11
+        ],
+        "46253": [
+          0,
+          1,
+          2,
+          3,
+          4,
+          5,
+          6,
+          7,
+          8,
+          9,
+          10,
+          11
+        ]
+      },
+      "observed_worker_threads": {
+        "46250": 126,
+        "46251": 126,
+        "46252": 126,
+        "46253": 126
+      },
+      "observed_redis_connections": {
+        "46250": 2,
+        "46251": 2,
+        "46252": 2,
+        "46253": 2
+      }
+    },
+    {
+      "directory": "22-screen-redis_async-c400-cpu12-redis_on",
+      "stage": "screen",
+      "condition": {
+        "mode": "redis_async",
+        "concurrency": 400,
+        "server_cpus": "0-11",
+        "client_cpus": "4-11",
+        "server_cpu_count": 12
+      },
+      "qps": 128839.753,
+      "successful": 500000,
+      "failed": 0,
+      "not_attempted": 0,
+      "p95_ms": 4.644,
+      "p99_ms": 5.919,
+      "worker_cpu_percent": 638.85,
+      "client_cpu_percent": 314.92,
+      "redis_cpu_percent": 34.71,
+      "resource_intervals": 7,
+      "client_start_skew_ms": 94.57185000064783,
+      "observed_worker_cpu_sets": {
+        "47039": [
+          0,
+          1,
+          2,
+          3,
+          4,
+          5,
+          6,
+          7,
+          8,
+          9,
+          10,
+          11
+        ],
+        "47040": [
+          0,
+          1,
+          2,
+          3,
+          4,
+          5,
+          6,
+          7,
+          8,
+          9,
+          10,
+          11
+        ],
+        "47041": [
+          0,
+          1,
+          2,
+          3,
+          4,
+          5,
+          6,
+          7,
+          8,
+          9,
+          10,
+          11
+        ],
+        "47042": [
+          0,
+          1,
+          2,
+          3,
+          4,
+          5,
+          6,
+          7,
+          8,
+          9,
+          10,
+          11
+        ]
+      },
+      "observed_worker_threads": {
+        "47039": 126,
+        "47040": 126,
+        "47041": 126,
+        "47042": 126
+      },
+      "observed_redis_connections": {
+        "47039": 2,
+        "47040": 2,
+        "47041": 2,
+        "47042": 2
+      }
+    }
+  ],
+  "confirmation": [
+    {
+      "directory": "23-confirmation-base_ping-c200-cpu8-redis_off",
+      "stage": "confirmation",
+      "condition": {
+        "mode": "base_ping",
+        "concurrency": 200,
+        "server_cpus": "0-7",
+        "client_cpus": "8-11",
+        "server_cpu_count": 8
+      },
+      "qps": 196621.982,
+      "successful": 2000000,
+      "failed": 0,
+      "not_attempted": 0,
+      "p95_ms": 2.097,
+      "p99_ms": 3.089,
+      "worker_cpu_percent": 586.09,
+      "client_cpu_percent": 364.76,
+      "redis_cpu_percent": 0.1,
+      "resource_intervals": 19,
+      "client_start_skew_ms": 25.84627500073111,
+      "observed_worker_cpu_sets": {
+        "48027": [
+          0,
+          1,
+          2,
+          3,
+          4,
+          5,
+          6,
+          7
+        ],
+        "48028": [
+          0,
+          1,
+          2,
+          3,
+          4,
+          5,
+          6,
+          7
+        ],
+        "48029": [
+          0,
+          1,
+          2,
+          3,
+          4,
+          5,
+          6,
+          7
+        ],
+        "48030": [
+          0,
+          1,
+          2,
+          3,
+          4,
+          5,
+          6,
+          7
+        ]
+      },
+      "observed_worker_threads": {
+        "48027": 125,
+        "48028": 125,
+        "48029": 125,
+        "48030": 125
+      },
+      "observed_redis_connections": {
+        "48027": 0,
+        "48028": 0,
+        "48029": 0,
+        "48030": 0
+      }
+    },
+    {
+      "directory": "24-confirmation-redis_async-c400-cpu12-redis_on",
+      "stage": "confirmation",
+      "condition": {
+        "mode": "redis_async",
+        "concurrency": 400,
+        "server_cpus": "0-11",
+        "client_cpus": "4-11",
+        "server_cpu_count": 12
+      },
+      "qps": 130609.157,
+      "successful": 2000000,
+      "failed": 0,
+      "not_attempted": 0,
+      "p95_ms": 4.597,
+      "p99_ms": 5.795,
+      "worker_cpu_percent": 615.49,
+      "client_cpu_percent": 315.39,
+      "redis_cpu_percent": 33.12,
+      "resource_intervals": 31,
+      "client_start_skew_ms": 87.97040899844433,
+      "observed_worker_cpu_sets": {
+        "48826": [
+          0,
+          1,
+          2,
+          3,
+          4,
+          5,
+          6,
+          7,
+          8,
+          9,
+          10,
+          11
+        ],
+        "48827": [
+          0,
+          1,
+          2,
+          3,
+          4,
+          5,
+          6,
+          7,
+          8,
+          9,
+          10,
+          11
+        ],
+        "48828": [
+          0,
+          1,
+          2,
+          3,
+          4,
+          5,
+          6,
+          7,
+          8,
+          9,
+          10,
+          11
+        ],
+        "48829": [
+          0,
+          1,
+          2,
+          3,
+          4,
+          5,
+          6,
+          7,
+          8,
+          9,
+          10,
+          11
+        ]
+      },
+      "observed_worker_threads": {
+        "48826": 126,
+        "48827": 126,
+        "48828": 126,
+        "48829": 126
+      },
+      "observed_redis_connections": {
+        "48826": 2,
+        "48827": 2,
+        "48828": 2,
+        "48829": 2
+      }
+    },
+    {
+      "directory": "25-confirmation-redis_async-c400-cpu12-redis_on",
+      "stage": "confirmation",
+      "condition": {
+        "mode": "redis_async",
+        "concurrency": 400,
+        "server_cpus": "0-11",
+        "client_cpus": "4-11",
+        "server_cpu_count": 12
+      },
+      "qps": 132372.368,
+      "successful": 2000000,
+      "failed": 0,
+      "not_attempted": 0,
+      "p95_ms": 4.524,
+      "p99_ms": 5.693,
+      "worker_cpu_percent": 634.15,
+      "client_cpu_percent": 323.19,
+      "redis_cpu_percent": 34.53,
+      "resource_intervals": 29,
+      "client_start_skew_ms": 87.5240080004005,
+      "observed_worker_cpu_sets": {
+        "49820": [
+          0,
+          1,
+          2,
+          3,
+          4,
+          5,
+          6,
+          7,
+          8,
+          9,
+          10,
+          11
+        ],
+        "49821": [
+          0,
+          1,
+          2,
+          3,
+          4,
+          5,
+          6,
+          7,
+          8,
+          9,
+          10,
+          11
+        ],
+        "49822": [
+          0,
+          1,
+          2,
+          3,
+          4,
+          5,
+          6,
+          7,
+          8,
+          9,
+          10,
+          11
+        ],
+        "49823": [
+          0,
+          1,
+          2,
+          3,
+          4,
+          5,
+          6,
+          7,
+          8,
+          9,
+          10,
+          11
+        ]
+      },
+      "observed_worker_threads": {
+        "49820": 126,
+        "49821": 126,
+        "49822": 126,
+        "49823": 126
+      },
+      "observed_redis_connections": {
+        "49820": 2,
+        "49821": 2,
+        "49822": 2,
+        "49823": 2
+      }
+    },
+    {
+      "directory": "26-confirmation-base_ping-c200-cpu8-redis_off",
+      "stage": "confirmation",
+      "condition": {
+        "mode": "base_ping",
+        "concurrency": 200,
+        "server_cpus": "0-7",
+        "client_cpus": "8-11",
+        "server_cpu_count": 8
+      },
+      "qps": 196056.494,
+      "successful": 2000000,
+      "failed": 0,
+      "not_attempted": 0,
+      "p95_ms": 2.09,
+      "p99_ms": 3.083,
+      "worker_cpu_percent": 588.07,
+      "client_cpu_percent": 365.44,
+      "redis_cpu_percent": 0.21,
+      "resource_intervals": 19,
+      "client_start_skew_ms": 33.87424500033376,
+      "observed_worker_cpu_sets": {
+        "50814": [
+          0,
+          1,
+          2,
+          3,
+          4,
+          5,
+          6,
+          7
+        ],
+        "50815": [
+          0,
+          1,
+          2,
+          3,
+          4,
+          5,
+          6,
+          7
+        ],
+        "50816": [
+          0,
+          1,
+          2,
+          3,
+          4,
+          5,
+          6,
+          7
+        ],
+        "50817": [
+          0,
+          1,
+          2,
+          3,
+          4,
+          5,
+          6,
+          7
+        ]
+      },
+      "observed_worker_threads": {
+        "50814": 125,
+        "50815": 125,
+        "50816": 125,
+        "50817": 125
+      },
+      "observed_redis_connections": {
+        "50814": 0,
+        "50815": 0,
+        "50816": 0,
+        "50817": 0
+      }
+    },
+    {
+      "directory": "27-confirmation-base_ping-c200-cpu8-redis_off",
+      "stage": "confirmation",
+      "condition": {
+        "mode": "base_ping",
+        "concurrency": 200,
+        "server_cpus": "0-7",
+        "client_cpus": "8-11",
+        "server_cpu_count": 8
+      },
+      "qps": 196987.512,
+      "successful": 2000000,
+      "failed": 0,
+      "not_attempted": 0,
+      "p95_ms": 2.071,
+      "p99_ms": 3.008,
+      "worker_cpu_percent": 589.73,
+      "client_cpu_percent": 365.97,
+      "redis_cpu_percent": 0.21,
+      "resource_intervals": 19,
+      "client_start_skew_ms": 34.00487400176644,
+      "observed_worker_cpu_sets": {
+        "51598": [
+          0,
+          1,
+          2,
+          3,
+          4,
+          5,
+          6,
+          7
+        ],
+        "51599": [
+          0,
+          1,
+          2,
+          3,
+          4,
+          5,
+          6,
+          7
+        ],
+        "51600": [
+          0,
+          1,
+          2,
+          3,
+          4,
+          5,
+          6,
+          7
+        ],
+        "51601": [
+          0,
+          1,
+          2,
+          3,
+          4,
+          5,
+          6,
+          7
+        ]
+      },
+      "observed_worker_threads": {
+        "51598": 125,
+        "51599": 125,
+        "51600": 125,
+        "51601": 125
+      },
+      "observed_redis_connections": {
+        "51598": 0,
+        "51599": 0,
+        "51600": 0,
+        "51601": 0
+      }
+    },
+    {
+      "directory": "28-confirmation-redis_async-c400-cpu12-redis_on",
+      "stage": "confirmation",
+      "condition": {
+        "mode": "redis_async",
+        "concurrency": 400,
+        "server_cpus": "0-11",
+        "client_cpus": "4-11",
+        "server_cpu_count": 12
+      },
+      "qps": 129590.296,
+      "successful": 2000000,
+      "failed": 0,
+      "not_attempted": 0,
+      "p95_ms": 4.674,
+      "p99_ms": 5.917,
+      "worker_cpu_percent": 630.39,
+      "client_cpu_percent": 319.91,
+      "redis_cpu_percent": 34.48,
+      "resource_intervals": 30,
+      "client_start_skew_ms": 75.08344599955308,
+      "observed_worker_cpu_sets": {
+        "52386": [
+          0,
+          1,
+          2,
+          3,
+          4,
+          5,
+          6,
+          7,
+          8,
+          9,
+          10,
+          11
+        ],
+        "52387": [
+          0,
+          1,
+          2,
+          3,
+          4,
+          5,
+          6,
+          7,
+          8,
+          9,
+          10,
+          11
+        ],
+        "52388": [
+          0,
+          1,
+          2,
+          3,
+          4,
+          5,
+          6,
+          7,
+          8,
+          9,
+          10,
+          11
+        ],
+        "52389": [
+          0,
+          1,
+          2,
+          3,
+          4,
+          5,
+          6,
+          7,
+          8,
+          9,
+          10,
+          11
+        ]
+      },
+      "observed_worker_threads": {
+        "52386": 126,
+        "52387": 126,
+        "52388": 126,
+        "52389": 126
+      },
+      "observed_redis_connections": {
+        "52386": 2,
+        "52387": 2,
+        "52388": 2,
+        "52389": 2
+      }
+    }
+  ],
+  "preflight": [
+    {
+      "directory": "01-preflight-base_ping-c100-cpu4-redis_off",
+      "stage": "preflight",
+      "condition": {
+        "mode": "base_ping",
+        "concurrency": 100,
+        "server_cpus": "0-3",
+        "client_cpus": "4-11",
+        "server_cpu_count": 4
+      },
+      "qps": 75882.965,
+      "successful": 10000,
+      "failed": 0,
+      "not_attempted": 0,
+      "p95_ms": 1.672,
+      "p99_ms": 2.09,
+      "worker_cpu_percent": null,
+      "client_cpu_percent": null,
+      "redis_cpu_percent": null,
+      "resource_intervals": 0,
+      "client_start_skew_ms": 9.612870000637486,
+      "observed_worker_cpu_sets": {
+        "29903": [
+          0,
+          1,
+          2,
+          3
+        ],
+        "29904": [
+          0,
+          1,
+          2,
+          3
+        ],
+        "29905": [
+          0,
+          1,
+          2,
+          3
+        ],
+        "29906": [
+          0,
+          1,
+          2,
+          3
+        ]
+      },
+      "observed_worker_threads": {
+        "29903": 125,
+        "29904": 125,
+        "29905": 125,
+        "29906": 125
+      },
+      "observed_redis_connections": {
+        "29903": 0,
+        "29904": 0,
+        "29905": 0,
+        "29906": 0
+      }
+    },
+    {
+      "directory": "02-preflight-redis_async-c400-cpu4-redis_on",
+      "stage": "preflight",
+      "condition": {
+        "mode": "redis_async",
+        "concurrency": 400,
+        "server_cpus": "0-3",
+        "client_cpus": "4-11",
+        "server_cpu_count": 4
+      },
+      "qps": 65504.095,
+      "successful": 40000,
+      "failed": 0,
+      "not_attempted": 0,
+      "p95_ms": 8.965,
+      "p99_ms": 10.825,
+      "worker_cpu_percent": null,
+      "client_cpu_percent": null,
+      "redis_cpu_percent": null,
+      "resource_intervals": 0,
+      "client_start_skew_ms": 51.26244600069185,
+      "observed_worker_cpu_sets": {
+        "30589": [
+          0,
+          1,
+          2,
+          3
+        ],
+        "30590": [
+          0,
+          1,
+          2,
+          3
+        ],
+        "30591": [
+          0,
+          1,
+          2,
+          3
+        ],
+        "30592": [
+          0,
+          1,
+          2,
+          3
+        ]
+      },
+      "observed_worker_threads": {
+        "30589": 126,
+        "30590": 126,
+        "30591": 126,
+        "30592": 126
+      },
+      "observed_redis_connections": {
+        "30589": 2,
+        "30590": 2,
+        "30591": 2,
+        "30592": 2
+      }
+    },
+    {
+      "directory": "03-preflight-base_ping-c400-cpu12-redis_off",
+      "stage": "preflight",
+      "condition": {
+        "mode": "base_ping",
+        "concurrency": 400,
+        "server_cpus": "0-11",
+        "client_cpus": "4-11",
+        "server_cpu_count": 12
+      },
+      "qps": 90464.854,
+      "successful": 40000,
+      "failed": 0,
+      "not_attempted": 0,
+      "p95_ms": 3.815,
+      "p99_ms": 5.919,
+      "worker_cpu_percent": null,
+      "client_cpu_percent": null,
+      "redis_cpu_percent": null,
+      "resource_intervals": 0,
+      "client_start_skew_ms": 136.8618519991287,
+      "observed_worker_cpu_sets": {
+        "31577": [
+          0,
+          1,
+          2,
+          3,
+          4,
+          5,
+          6,
+          7,
+          8,
+          9,
+          10,
+          11
+        ],
+        "31578": [
+          0,
+          1,
+          2,
+          3,
+          4,
+          5,
+          6,
+          7,
+          8,
+          9,
+          10,
+          11
+        ],
+        "31579": [
+          0,
+          1,
+          2,
+          3,
+          4,
+          5,
+          6,
+          7,
+          8,
+          9,
+          10,
+          11
+        ],
+        "31580": [
+          0,
+          1,
+          2,
+          3,
+          4,
+          5,
+          6,
+          7,
+          8,
+          9,
+          10,
+          11
+        ]
+      },
+      "observed_worker_threads": {
+        "31577": 125,
+        "31578": 125,
+        "31579": 125,
+        "31580": 125
+      },
+      "observed_redis_connections": {
+        "31577": 0,
+        "31578": 0,
+        "31579": 0,
+        "31580": 0
+      }
+    },
+    {
+      "directory": "04-preflight-redis_async-c100-cpu12-redis_on",
+      "stage": "preflight",
+      "condition": {
+        "mode": "redis_async",
+        "concurrency": 100,
+        "server_cpus": "0-11",
+        "client_cpus": "4-11",
+        "server_cpu_count": 12
+      },
+      "qps": 78829.855,
+      "successful": 10000,
+      "failed": 0,
+      "not_attempted": 0,
+      "p95_ms": 1.424,
+      "p99_ms": 1.767,
+      "worker_cpu_percent": null,
+      "client_cpu_percent": null,
+      "redis_cpu_percent": null,
+      "resource_intervals": 0,
+      "client_start_skew_ms": 9.625017000871594,
+      "observed_worker_cpu_sets": {
+        "32559": [
+          0,
+          1,
+          2,
+          3,
+          4,
+          5,
+          6,
+          7,
+          8,
+          9,
+          10,
+          11
+        ],
+        "32560": [
+          0,
+          1,
+          2,
+          3,
+          4,
+          5,
+          6,
+          7,
+          8,
+          9,
+          10,
+          11
+        ],
+        "32561": [
+          0,
+          1,
+          2,
+          3,
+          4,
+          5,
+          6,
+          7,
+          8,
+          9,
+          10,
+          11
+        ],
+        "32562": [
+          0,
+          1,
+          2,
+          3,
+          4,
+          5,
+          6,
+          7,
+          8,
+          9,
+          10,
+          11
+        ]
+      },
+      "observed_worker_threads": {
+        "32559": 126,
+        "32560": 126,
+        "32561": 126,
+        "32562": 126
+      },
+      "observed_redis_connections": {
+        "32559": 2,
+        "32560": 2,
+        "32561": 2,
+        "32562": 2
+      }
+    }
+  ],
+  "request_totals": {
+    "measured_by_stage": {
+      "preflight": 100000,
+      "screen": 9000000,
+      "confirmation": 12000000
+    },
+    "warmup_by_stage": {
+      "preflight": 50000,
+      "screen": 2100000,
+      "confirmation": 900000
+    },
+    "total_measured": 21100000,
+    "total_warmup": 3050000,
+    "failed": 0,
+    "not_attempted": 0
+  },
+  "runner_regressions": {
+    "tests": 41,
+    "passed": true,
+    "log_sha256": "8a935ed93a835ac96f96e496a260a4ef92d4cf76cce42b7cd942323f574cbd0d"
+  },
+  "resources": {
+    "confirmed": true,
+    "saved_pid_start_ticks_records_checked": 170,
+    "ports": [
+      6379,
+      18080,
+      32889,
+      34279,
+      34571,
+      35225,
+      35439,
+      36659,
+      36823,
+      36885,
+      39145,
+      40411,
+      41651,
+      46281,
+      47445,
+      48359,
+      48749,
+      49819,
+      50069,
+      50211,
+      50877,
+      51363,
+      52695,
+      52799,
+      54037,
+      54485,
+      55681,
+      56787,
+      57227,
+      57495,
+      58711
+    ],
+    "private_mysql_directories_removed": 1,
+    "copied_configs_remaining": 0,
+    "original_service_identities_preserved": true
+  },
+  "original_services": {
+    "2317": {
+      "comm": "mysqld",
+      "start_ticks": 1051
+    }
+  },
+  "product_source_unchanged": true,
+  "o0_o2_unchanged": true,
+  "local_config_preserved": true,
+  "other_initial_worktree_files_preserved": true,
+  "reports": [
+    {
+      "directory": "01-preflight-base_ping-c100-cpu4-redis_off",
+      "stage": "preflight",
+      "condition": {
+        "mode": "base_ping",
+        "concurrency": 100,
+        "server_cpus": "0-3",
+        "client_cpus": "4-11",
+        "server_cpu_count": 4
+      },
+      "report_sha256": "1b7cda15765f073094874f26896a1299b27635666eeb4f421954c5a0fdc6e0f8",
+      "resources_sha256": "0a0400ce4f54b756615ccd1558f96d65e1669c3c8e182aab65d2f06e4f013276",
+      "context_sha256": "c1398cea495341affd1b364a2702aaa3897a467bbdabcf754fcedd26d2a31963"
+    },
+    {
+      "directory": "02-preflight-redis_async-c400-cpu4-redis_on",
+      "stage": "preflight",
+      "condition": {
+        "mode": "redis_async",
+        "concurrency": 400,
+        "server_cpus": "0-3",
+        "client_cpus": "4-11",
+        "server_cpu_count": 4
+      },
+      "report_sha256": "2c85da8208cff82b3a5aca5b16fa3f35b7e04c169b9618eee7d22f4507ddabb5",
+      "resources_sha256": "e66421356960d44c2e41d8f87f2211ece9560bf3bd0709e21a88148b2732bdb5",
+      "context_sha256": "6815610aaa5ef32faa8df0653d42e30685f94f26819e997b85b9bdb13ebeaef1"
+    },
+    {
+      "directory": "03-preflight-base_ping-c400-cpu12-redis_off",
+      "stage": "preflight",
+      "condition": {
+        "mode": "base_ping",
+        "concurrency": 400,
+        "server_cpus": "0-11",
+        "client_cpus": "4-11",
+        "server_cpu_count": 12
+      },
+      "report_sha256": "d2a0b2f1f0fc1e3c07e74af50e847afe93c4c0988fe32ecb78b2159c355c1b1b",
+      "resources_sha256": "6cc9b4749659f9781347ff4ee431e0cda504ef07a667687353e596e697e41260",
+      "context_sha256": "b9a02d0497cb2327ad353c4bb034a76213dfe1b968a084f1144fc78ea16d7b0b"
+    },
+    {
+      "directory": "04-preflight-redis_async-c100-cpu12-redis_on",
+      "stage": "preflight",
+      "condition": {
+        "mode": "redis_async",
+        "concurrency": 100,
+        "server_cpus": "0-11",
+        "client_cpus": "4-11",
+        "server_cpu_count": 12
+      },
+      "report_sha256": "bd704cec872adfde40bea0e782b54208acac97bfab5766efd0b74dd59c286965",
+      "resources_sha256": "cfb1d6c120867b889e5a2c355d70192dfcf7236043e134b1e156f2cb5cb203c8",
+      "context_sha256": "cfa0c09951fef09ebd2de2bf0eaec276b9101a2f26798363ca475652e06484bf"
+    },
+    {
+      "directory": "05-screen-base_ping-c100-cpu4-redis_off",
+      "stage": "screen",
+      "condition": {
+        "mode": "base_ping",
+        "concurrency": 100,
+        "server_cpus": "0-3",
+        "client_cpus": "4-11",
+        "server_cpu_count": 4
+      },
+      "report_sha256": "e552cc1bbb6e260bd7d88cfc8ef2c55163176bff314111ff8ea821998937b453",
+      "resources_sha256": "ebc751d907eab9d0820d87162359d8dbe8440e5516ee3ee9ca706f23c0f70c72",
+      "context_sha256": "badcac8d5a8a5ee72aa5e8450c5860b30881d38a57139725379d426daf6e8cc9"
+    },
+    {
+      "directory": "06-screen-base_ping-c200-cpu4-redis_off",
+      "stage": "screen",
+      "condition": {
+        "mode": "base_ping",
+        "concurrency": 200,
+        "server_cpus": "0-3",
+        "client_cpus": "4-11",
+        "server_cpu_count": 4
+      },
+      "report_sha256": "b27cb73f662290afe1fc83e123dee34371565e7257826d78fcf31e4be97f0cd0",
+      "resources_sha256": "7a7df7975b61ecf1a18a7e8ea77438f1526a012eacdc9a7970888df3dee2eb34",
+      "context_sha256": "95c502bc05dd1e597e2613a51ffc7d8510c668c034039cdb04ee88d1e2f9c83e"
+    },
+    {
+      "directory": "07-screen-base_ping-c400-cpu4-redis_off",
+      "stage": "screen",
+      "condition": {
+        "mode": "base_ping",
+        "concurrency": 400,
+        "server_cpus": "0-3",
+        "client_cpus": "4-11",
+        "server_cpu_count": 4
+      },
+      "report_sha256": "3520d2b4530da2873f0e821ec30270580c4c2500c7bca1b3bfd2944baa7ed1b7",
+      "resources_sha256": "6cc4902f42f7f79d7e95ca8eb22093835ab9def28b1a58fe19f228192f46a805",
+      "context_sha256": "3883eb9c2122456acb20c5b26ed2252848c00176fc93512d2acc901f639456e8"
+    },
+    {
+      "directory": "08-screen-redis_async-c100-cpu4-redis_on",
+      "stage": "screen",
+      "condition": {
+        "mode": "redis_async",
+        "concurrency": 100,
+        "server_cpus": "0-3",
+        "client_cpus": "4-11",
+        "server_cpu_count": 4
+      },
+      "report_sha256": "62a8abddc52ecfedee9c845a8883f44dd3a6b7e6d6ed46eb0c7b8fe94da1bcf3",
+      "resources_sha256": "9c4726ada129bc94e3234a6df4aeef0433eab55a5ebcbac0e1962040b4f6b755",
+      "context_sha256": "3124abc16453536aeae26f84f1dc6c7801806643b79664192cc8f2e47d7bd18b"
+    },
+    {
+      "directory": "09-screen-redis_async-c200-cpu4-redis_on",
+      "stage": "screen",
+      "condition": {
+        "mode": "redis_async",
+        "concurrency": 200,
+        "server_cpus": "0-3",
+        "client_cpus": "4-11",
+        "server_cpu_count": 4
+      },
+      "report_sha256": "0316d2f74d5850e3796a2557363e45bf43711a155d3430366fc295b94dff6760",
+      "resources_sha256": "48392d1cb2b1fc4b6e5193abad7de5fd5c25e5f3b47033b51cc84f96aed66889",
+      "context_sha256": "e34dbd52ebd778dc9d3b9384833aa743414005c8e8663c880afedad7dd36eb7f"
+    },
+    {
+      "directory": "10-screen-redis_async-c400-cpu4-redis_on",
+      "stage": "screen",
+      "condition": {
+        "mode": "redis_async",
+        "concurrency": 400,
+        "server_cpus": "0-3",
+        "client_cpus": "4-11",
+        "server_cpu_count": 4
+      },
+      "report_sha256": "afbfda04a8a96d7874a66d0f36ed927df2f06ab773974b4a627e0f1f1777cebd",
+      "resources_sha256": "74fa2486e7312eb630820c209d906d25ef1926b7d7625f8a1a141a584796a156",
+      "context_sha256": "e6866700a9f73bfac2c12d3261ad758c28d407577617776cf638bfff2b1e444d"
+    },
+    {
+      "directory": "11-screen-redis_async-c400-cpu8-redis_on",
+      "stage": "screen",
+      "condition": {
+        "mode": "redis_async",
+        "concurrency": 400,
+        "server_cpus": "0-7",
+        "client_cpus": "8-11",
+        "server_cpu_count": 8
+      },
+      "report_sha256": "749492275b20f051202583b275a4fc4a9f07e130a5d0cf6a12093b08472acf75",
+      "resources_sha256": "73c51cda9ef2390e89a735ebaa06b5e9fd756dc68ecbb89e0c2381e64256164d",
+      "context_sha256": "21a71b2e5caa3241deec6a8124aa0462de4298294f1611059a9b86bf4313f670"
+    },
+    {
+      "directory": "12-screen-redis_async-c200-cpu8-redis_on",
+      "stage": "screen",
+      "condition": {
+        "mode": "redis_async",
+        "concurrency": 200,
+        "server_cpus": "0-7",
+        "client_cpus": "8-11",
+        "server_cpu_count": 8
+      },
+      "report_sha256": "4ecf798eab5a10afe4b2fc937b9d01ce632eef27f3f0cfc06633a1395d2d80fd",
+      "resources_sha256": "8d55bfcf61dbee070ae298109f0759a99063fc498bc6c3af1c724f133da16ade",
+      "context_sha256": "c79c075a7dd93bb8bb89bc7aae3bac6dd1151b0a7ca87ef2133c9e8f02ceafce"
+    },
+    {
+      "directory": "13-screen-redis_async-c100-cpu8-redis_on",
+      "stage": "screen",
+      "condition": {
+        "mode": "redis_async",
+        "concurrency": 100,
+        "server_cpus": "0-7",
+        "client_cpus": "8-11",
+        "server_cpu_count": 8
+      },
+      "report_sha256": "e892e35133c69c34f2152da0c5e66ad33e219b370e1d877e93cf958b4ef1e9cb",
+      "resources_sha256": "68aa62913c0432c1c337e36199ba1519d413e082948c48e107a15fdd93526217",
+      "context_sha256": "07def3354e9b4c30b2b1c5447e18848d1a15c82a9d5300ef5da69f47ac5a4354"
+    },
+    {
+      "directory": "14-screen-base_ping-c400-cpu8-redis_off",
+      "stage": "screen",
+      "condition": {
+        "mode": "base_ping",
+        "concurrency": 400,
+        "server_cpus": "0-7",
+        "client_cpus": "8-11",
+        "server_cpu_count": 8
+      },
+      "report_sha256": "93693d4893cfbdf64e0219a2017ed96bb406007770bd02271dfbbde4aaaeb361",
+      "resources_sha256": "1560586f211c4d5eca88a6b3c13e05ca2b062e515e23c1a26ce48b2db8432a47",
+      "context_sha256": "5c213b8d38fcc9d10f89ecee36614964dff3bbb88c202893d7d1ae9b1af642bd"
+    },
+    {
+      "directory": "15-screen-base_ping-c200-cpu8-redis_off",
+      "stage": "screen",
+      "condition": {
+        "mode": "base_ping",
+        "concurrency": 200,
+        "server_cpus": "0-7",
+        "client_cpus": "8-11",
+        "server_cpu_count": 8
+      },
+      "report_sha256": "0bac014217c653615845817cd22d88254fc8d35755aeb998c35e95fb5ef3178f",
+      "resources_sha256": "0e73f9acf4edd8089eae980f1e8410db35879162116872b22be1513984ae572c",
+      "context_sha256": "71867cce55534bf3205b5a73b33eab94070a45d74efbb4602ce9d5d70de8fd45"
+    },
+    {
+      "directory": "16-screen-base_ping-c100-cpu8-redis_off",
+      "stage": "screen",
+      "condition": {
+        "mode": "base_ping",
+        "concurrency": 100,
+        "server_cpus": "0-7",
+        "client_cpus": "8-11",
+        "server_cpu_count": 8
+      },
+      "report_sha256": "50ee35a6d9e78611578c941424251222d0d5f2e8555018f5ab560c1ce7b27cd1",
+      "resources_sha256": "8476f296e1ccbf8611efbeeda2c59bebed12d535c127ce1a054278c81ac7dd1f",
+      "context_sha256": "cf444c9e07afe4a5294460136f0858b2d8ef79b31eacd54b56433886ed697df5"
+    },
+    {
+      "directory": "17-screen-base_ping-c100-cpu12-redis_off",
+      "stage": "screen",
+      "condition": {
+        "mode": "base_ping",
+        "concurrency": 100,
+        "server_cpus": "0-11",
+        "client_cpus": "4-11",
+        "server_cpu_count": 12
+      },
+      "report_sha256": "ff369c0866da9c8d6d348aa8a0b13bef7d21558960c9169a6e9769fea3fbb56b",
+      "resources_sha256": "26b50e75b519b91ebbf1eb7e80c980ace19c1d0b2e0e9aa15f78f69556f59607",
+      "context_sha256": "e9317fd63fb52a41219227dc751e8945812a9e637859358629ce7a79cdbb4627"
+    },
+    {
+      "directory": "18-screen-base_ping-c200-cpu12-redis_off",
+      "stage": "screen",
+      "condition": {
+        "mode": "base_ping",
+        "concurrency": 200,
+        "server_cpus": "0-11",
+        "client_cpus": "4-11",
+        "server_cpu_count": 12
+      },
+      "report_sha256": "5c2c2caad384fe0ef958c40730830bbffc3e011caa55c3f2671bdb8154f870ba",
+      "resources_sha256": "3f078cf6865243fe2bffcd22d5368a959bec19793e47d4fd3d099703fb06cb30",
+      "context_sha256": "d8ce3fc2e7125aa0267ac45c5f168b9ce257e4098685652757bbaccdc5c4654b"
+    },
+    {
+      "directory": "19-screen-base_ping-c400-cpu12-redis_off",
+      "stage": "screen",
+      "condition": {
+        "mode": "base_ping",
+        "concurrency": 400,
+        "server_cpus": "0-11",
+        "client_cpus": "4-11",
+        "server_cpu_count": 12
+      },
+      "report_sha256": "a2f2d491c30488aa79fc3d66914029c22d308f0b4ef7553bb7f2e1e86a2e2256",
+      "resources_sha256": "02ce41dc5a191334e1e635e373bc34e4f29612bb759ae68fe02434f9dd16b611",
+      "context_sha256": "2437c99825522e29a967e5f58447891e9ea48b47c9fc6f75f6dbb8b56933eaa5"
+    },
+    {
+      "directory": "20-screen-redis_async-c100-cpu12-redis_on",
+      "stage": "screen",
+      "condition": {
+        "mode": "redis_async",
+        "concurrency": 100,
+        "server_cpus": "0-11",
+        "client_cpus": "4-11",
+        "server_cpu_count": 12
+      },
+      "report_sha256": "ff4bdcc40a441e6d3d2ae71df6270e7a407299bc4ee7d09f325204bd898e3195",
+      "resources_sha256": "5bbf7a26e785eb0129d3df34815e76adf2aa03091e523bffd22538cd346db125",
+      "context_sha256": "96ed4f7e3d2e14096fd02370f4a030702d1ee2619e4ca75413c64c3c75c035ed"
+    },
+    {
+      "directory": "21-screen-redis_async-c200-cpu12-redis_on",
+      "stage": "screen",
+      "condition": {
+        "mode": "redis_async",
+        "concurrency": 200,
+        "server_cpus": "0-11",
+        "client_cpus": "4-11",
+        "server_cpu_count": 12
+      },
+      "report_sha256": "c7dd483fab9841c5e22096bcf2ee93b6e7e9fd0832fbc7f393b16d8f04a0de32",
+      "resources_sha256": "046347b653626f39f9ba73788274ebdea0080bcc7c0e33b86336c50574ac6416",
+      "context_sha256": "82a373a22d136c32450ec328ce17e29711d547f7c76287ad8a776041b29ee557"
+    },
+    {
+      "directory": "22-screen-redis_async-c400-cpu12-redis_on",
+      "stage": "screen",
+      "condition": {
+        "mode": "redis_async",
+        "concurrency": 400,
+        "server_cpus": "0-11",
+        "client_cpus": "4-11",
+        "server_cpu_count": 12
+      },
+      "report_sha256": "b28650b41a0b461ea10b335b8299bc80d808ef58038bc4151a9624f5b7adf8a5",
+      "resources_sha256": "34169507bf6b25a56b22c71a14ece609071a37acdf5fc3a95328c4a90826aa68",
+      "context_sha256": "547599e87ccaec566ed4b3c52f967818daf8670a38e6deffd836b735da7d73d4"
+    },
+    {
+      "directory": "23-confirmation-base_ping-c200-cpu8-redis_off",
+      "stage": "confirmation",
+      "condition": {
+        "mode": "base_ping",
+        "concurrency": 200,
+        "server_cpus": "0-7",
+        "client_cpus": "8-11",
+        "server_cpu_count": 8
+      },
+      "report_sha256": "b0307de85fbf5c4f267cd779222d8f96561a64540459b3a085e54d42e029ce03",
+      "resources_sha256": "c9fc7e2a23c6cec60fb22cdff5e816d10adf8481e3e8c16b831fab528c48d695",
+      "context_sha256": "50496de5445a1701f2528ac0df2575da6167eaa78add88121fde08a3f27c272d"
+    },
+    {
+      "directory": "24-confirmation-redis_async-c400-cpu12-redis_on",
+      "stage": "confirmation",
+      "condition": {
+        "mode": "redis_async",
+        "concurrency": 400,
+        "server_cpus": "0-11",
+        "client_cpus": "4-11",
+        "server_cpu_count": 12
+      },
+      "report_sha256": "d5f8a55c9895d24c731cb6081e770e13c95f161088ef76b81bb3f111bc0318fc",
+      "resources_sha256": "c33486b69af490f6c693d079dc5021075934873042f33d5185050405e04a59a8",
+      "context_sha256": "af88efa5ae5f11cb9573febcf0dfc278ffddd76a9f3e884283dc7e861494514e"
+    },
+    {
+      "directory": "25-confirmation-redis_async-c400-cpu12-redis_on",
+      "stage": "confirmation",
+      "condition": {
+        "mode": "redis_async",
+        "concurrency": 400,
+        "server_cpus": "0-11",
+        "client_cpus": "4-11",
+        "server_cpu_count": 12
+      },
+      "report_sha256": "b93e20309472f6997d868c3cca0e5140e725226d09c6b9af3cc167ccf8c0cf03",
+      "resources_sha256": "0e3472195620de340a02520bb6ee86345f0ed6695bdabc1e676461a6240f1249",
+      "context_sha256": "6e83c56e9b4674c55fae833d8c2780eb498b23d242406f29b0e71f5a0344b0e8"
+    },
+    {
+      "directory": "26-confirmation-base_ping-c200-cpu8-redis_off",
+      "stage": "confirmation",
+      "condition": {
+        "mode": "base_ping",
+        "concurrency": 200,
+        "server_cpus": "0-7",
+        "client_cpus": "8-11",
+        "server_cpu_count": 8
+      },
+      "report_sha256": "250ab36e2f033062e149dd746c287c10f748a6caaaf92a01d039c4d16c4b786a",
+      "resources_sha256": "cf45a29a785547cb97cb9f320aab2170f507e1c2e0cb861bd6f9dcc4c2a61654",
+      "context_sha256": "0bc3c4a4f47e6940e1a002fd6ba1be0c4ec9b6239786c36a5edfb5bb6aa7e9d4"
+    },
+    {
+      "directory": "27-confirmation-base_ping-c200-cpu8-redis_off",
+      "stage": "confirmation",
+      "condition": {
+        "mode": "base_ping",
+        "concurrency": 200,
+        "server_cpus": "0-7",
+        "client_cpus": "8-11",
+        "server_cpu_count": 8
+      },
+      "report_sha256": "89861429964aed7cd8eb662116eceedb521e63a35a22aebe7071e2e10c8149d3",
+      "resources_sha256": "6f7ab0794a14c8a0cc10e50e8b1c92be9d7c0c12a5e4e53df1777216f14dc86e",
+      "context_sha256": "10553ac4fc74635e3b8b291ccdba50e3b39a339747600218bfa7aacc205d73f0"
+    },
+    {
+      "directory": "28-confirmation-redis_async-c400-cpu12-redis_on",
+      "stage": "confirmation",
+      "condition": {
+        "mode": "redis_async",
+        "concurrency": 400,
+        "server_cpus": "0-11",
+        "client_cpus": "4-11",
+        "server_cpu_count": 12
+      },
+      "report_sha256": "7b4cd081226c897c935e210139ba694ec3c59a9e3f0f26e40eeecfca2e60604c",
+      "resources_sha256": "5c00bbad1c10be148c50450489b5fa3f3d1fd450150def04d9296139e8849cb9",
+      "context_sha256": "9bf2be711f5a8ab4dce414c11312732c852bf20165c22a15a9b5089cf48eaf04"
+    }
+  ],
+  "sha256": {
+    "binary_o2": "9c9c666a4199a4a462b47d4c23668b96a6177a00c6db35bd5e6f99b24cff623d",
+    "binary_o0": "11f18080380b53cfbbb4ffe729a6ba2a6fc75657beb9353fceadb9aaa587b3fc",
+    "local_config": "47824137d3869b5bd495d8cf8df4d0864e86c03c993731a95dbfb23186e39b2f",
+    "benchmark_runner": "05c5fc895af8c060efef935d8fdf13cf35c584fe9d481de1e9df4cffffed7570",
+    "runner_tests": "f700e0ffc1382ec8a6083d762801b0ac369d1447545dce5ad1f1d894c9f4afea",
+    "trial_runner": "8badcd51c5bc1c39516505b69954cd380abe1773aff21673ad3b2f7680b4fa68",
+    "analysis_script": "6deb562af338eecbe23a45aadd4a8273da0211ee2c044d6ee5195e8e4e8ae013",
+    "plan": "0a525144ae008be85cef1e7cf0f945bb664084800230dc67a9b1e2dadf3ce9da",
+    "capacity_doc": "5fb9471633fdaf3613f97e3c8db3bba6806e6d5cb5244c51c6cabf129520a4a4"
+  },
+  "limits": [
+    "Bounded 18-case screen with fixed 4 Workers and 120 business threads; not all tunable configurations",
+    "Colocated clients, dependencies and VM CPUs; not a physically isolated server ceiling",
+    "Client CPU allocation differs across layouts; no code-gain or strict single-factor scaling claim",
+    "No client request pipelining; one outstanding request per connection",
+    "Base-Ping generator used about 3.65 of its 4 allowed CPUs; possible generator constraint, not proven unique bottleneck",
+    "Only Ping tested; no database business-throughput claim"
+  ],
+  "not_performed": [
+    "product changes",
+    "adaptive mutex changes",
+    "Worker/thread sweeps",
+    "remote load generator",
+    "client pipelining",
+    "deployment",
+    "model calls",
+    "index rebuild",
+    "commit/push"
+  ]
+}

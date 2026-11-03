@@ -215,6 +215,7 @@ static void ngx_worker_process_cycle(int inum,const char *pprocname)
 
     g_socket.StopReceiving();
     snapshots.Stop(); // join before any sampled objects are torn down
+    g_socket.StopAsyncPing(); // cancel/join Redis callbacks while the continuation queue is alive
     g_threadpool.StopAll(); // drain accepted jobs; backend pools are still alive
     if (!g_socket.DrainSendQueue(5000))
         ngx_log_error_core(NGX_LOG_WARN, 0, "Worker send drain timed out; dropping pending responses");

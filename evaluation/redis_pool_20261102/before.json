@@ -1,0 +1,13 @@
+{
+  "binary_sha256": "3816ebf3a304a3b863d753f8089736b53a5d13cbf2aeec8c60263c9626cb122f",
+  "config_sha256": "47824137d3869b5bd495d8cf8df4d0864e86c03c993731a95dbfb23186e39b2f",
+  "redis_library_sha256": "9b62eae4d1872a69a7fad8d2a68b26577c9aac3ca94fdd1fb89d671179384fd5",
+  "fixed": {
+    "worker_threads": 120,
+    "workers": 4,
+    "redis_pool_size": 10,
+    "service_cpus": "0-3",
+    "client_cpus": "4-11"
+  },
+  "user_context": "User confirms host game caused prior high variation; game was closed for independent retest and next P2b work."
+}

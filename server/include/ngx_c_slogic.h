@@ -4,10 +4,13 @@
 
 #include <sw/redis++/redis++.h>
 #include <stdint.h>
+#include <mutex>
+#include <memory>
 #include <sys/socket.h>
 #include "ngx_c_socket.h"
 #include "ngx_request_timings.h"
 
+class CRedisRateLimitStream;
 class CLogicSocket : public CSocekt   //继承自父类CScoekt
 {
 public:
@@ -36,8 +39,19 @@ public:
 
 public:
 	virtual void threadRecvProcFunc(char *pMsgBuf);
+    bool TryAsyncPing(char *buffer); // true consumes the buffer, including local rejection
+    void StopAsyncPing(); // close submission gate and join callbacks before StopAll
 
 private:
+    struct AsyncPing;
+    void ResumeAsyncPing(const std::shared_ptr<AsyncPing> &request);
+    bool m_asyncPingEnabled = false;
+    std::atomic<bool> m_asyncPingStopping{false};
+    std::mutex m_asyncSubmitMutex;
+    std::atomic<unsigned> m_asyncPingPending{0};
+    static constexpr unsigned MaxAsyncPings = 128;
+	void LoadRedisRateLimitScript();
+	long long RedisRateLimitCount(const std::string &key);
 	void SendGetUserInfoResponse(LPSTRUC_MSG_HEADER header, int result, int64_t userId, const char *username);
 	//新增：redis-plus-plus连接池连接池对象指针;
 	sw::redis::Redis *m_pRedis = nullptr;
@@ -46,5 +60,9 @@ private:
     CTimingHistogram m_redisRateLimitTiming;
 	int m_redisRateLimitWindowSec = 60;
 	int m_redisRateLimitMaxRequests = 20;
+    std::string m_redisRateLimitWindowArg;
+    std::string m_redisRateLimitSha;
+    std::once_flag m_redisRateLimitScriptOnce;
+    std::unique_ptr<CRedisRateLimitStream> m_redisStream;
 };
 #endif

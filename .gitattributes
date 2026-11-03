@@ -1,0 +1,2 @@
+# Historical trial patches retain original source whitespace and recorded hashes.
+evaluation/**/trial.patch -whitespace

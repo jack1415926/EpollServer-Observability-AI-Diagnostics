@@ -45,10 +45,12 @@ def sha(path):
     return hashlib.sha256(path.read_bytes()).hexdigest()
 
 
-def configure(source, port, mode, redis_enabled=True, worker_threads=120):
+def configure(source, port, mode, redis_enabled=True, worker_threads=120, redis_pool_size=10):
     require(worker_threads > 0, 'worker threads must be positive')
+    require(redis_pool_size > 0, 'Redis pool size must be positive')
     overrides = {'WorkerProcesses': 4, 'ProcMsgRecvWorkThreadCount': worker_threads,
-                 'MysqlPoolSize': 16, 'worker_connections': 10000, 'RedisRateLimitEnable': int(redis_enabled)}
+                 'MysqlPoolSize': 16, 'worker_connections': 10000, 'RedisRateLimitEnable': int(redis_enabled),
+                 'RedisPoolSize': redis_pool_size}
     lines = []
     for line in configuration(source, port, mode != 'off').splitlines():
         match = re.match(r'\s*([A-Za-z0-9_]+)\s*=', line)
@@ -127,6 +129,37 @@ def thread_comparison_order(counts, screen=False):
     return order
 
 
+def measurement_requests_per_client(args):
+    explicit = getattr(args, 'requests_per_client', None)
+    if explicit is not None:
+        require(isinstance(explicit, int) and not isinstance(explicit, bool) and explicit > 0,
+                'requests per client must be a positive integer')
+        if not args.smoke:
+            return explicit
+    screen = getattr(args, 'thread_screen', False) or getattr(args, 'pool_screen', False)
+    return 100 if args.smoke else 5000 if screen else 10000
+
+
+def cpu_range_ids(value):
+    first, last = map(int, value.split('-'))
+    require(0 <= first <= last, 'invalid CPU range')
+    return set(range(first, last + 1))
+
+
+def timing_samples_match(worker, requests, redis_enabled, async_ping=False):
+    timings = worker['timings']
+    dispatches = requests * (2 if redis_enabled and async_ping else 1)
+    if any(timings[stage]['sample_count_total'] != dispatches or timings[stage]['invalid_total'] != 0
+           for stage in ('queue_wait', 'processing')):
+        return False
+    redis = timings['redis_rate_limit']
+    if redis_enabled:
+        return redis['sample_count_total'] == requests and redis['invalid_total'] == 0
+    require(redis['reason'] == 'disabled' and redis['sample_count_total'] is None,
+            'Redis disabled condition still publishes timing samples')
+    return True
+
+
 def free_tcp_port():
     # Match INADDR_ANY; stay below the normal ephemeral range used by outbound clients.
     for port in TCP_PORTS:
@@ -141,6 +174,20 @@ def closed(port):
     with socket.socket() as sock:
         sock.settimeout(0.2)
         return sock.connect_ex(('127.0.0.1', port)) != 0
+
+
+def redis_connection_counts(workers):
+    inodes = {line.split()[9] for line in Path('/proc/net/tcp').read_text().splitlines()[1:]
+              if line.split()[2] == '0100007F:18EB' and line.split()[3] == '01'}
+    counts = {}
+    for pid in workers:
+        sockets = set()
+        for fd in Path(f'/proc/{pid}/fd').iterdir():
+            try: target = os.readlink(fd)
+            except FileNotFoundError: continue
+            if target.startswith('socket:['): sockets.add(target[8:-1])
+        counts[str(pid)] = len(sockets & inodes)
+    return counts
 
 
 def stop_owned(process, ports, config=None):
@@ -183,7 +230,8 @@ def exploration_summary(runs):
 
 
 def validate_allocation(allocation, metadata, count, warmup, tolerance):
-    bounds = allocation_bounds(200, 4, tolerance)
+    concurrency = metadata.get('load_concurrency', 200)
+    bounds = allocation_bounds(concurrency, len(metadata['workers']), tolerance)
     require(all(allocation.get(k) == v for k, v in bounds.items()), 'allocation bounds mismatch')
     expected = {str(w['pid']) for w in metadata['workers']}
     verified = allocation['verified_counts']
@@ -191,7 +239,7 @@ def validate_allocation(allocation, metadata, count, warmup, tolerance):
             'missing allocation verification phase')
     prepared = allocation['preparation_verified_counts']
     for counts in [prepared, *verified.values()]:
-        require(set(counts) == expected and sum(counts.values()) == 200 and
+        require(set(counts) == expected and sum(counts.values()) == concurrency and
                 all(bounds['min_connections_per_worker'] <= n <= bounds['max_connections_per_worker']
                     for n in counts.values()) and counts == prepared, 'balanced allocation changed or outside range')
     require(set(allocation['workers']) == expected, 'per-Worker request identities mismatch')
@@ -203,7 +251,7 @@ def validate_allocation(allocation, metadata, count, warmup, tolerance):
 
 
 def poll_monitor(port, process, database, client_cpus, stopped, records, errors, state, mode='full'):
-    # Pin this polling thread away from the four TCP/monitor CPUs.
+    # Match the load generator; expanded-CPU tests may deliberately overlap TCP CPUs.
     os.sched_setaffinity(0, client_cpus)
     previous, before = {}, time.monotonic()
     while not stopped.is_set():
@@ -233,6 +281,14 @@ def poll_monitor(port, process, database, client_cpus, stopped, records, errors,
 
 
 def run_round(args, root, index, mode, environment, database, redis_enabled=True):
+    concurrency = getattr(args, 'load_concurrency', 200)
+    client_processes = getattr(args, 'client_processes', 6)
+    server_cpus = getattr(args, 'server_cpus', '0-3')
+    client_cpus = getattr(args, 'client_cpus', '4-11')
+    server_ids, client_ids = cpu_range_ids(server_cpus), cpu_range_ids(client_cpus)
+    require(0 < concurrency <= 2000 and 0 < client_processes <= concurrency, 'invalid load dimensions')
+    require((server_ids | client_ids) <= os.sched_getaffinity(0), 'requested CPUs are not available')
+    allocation_bounds(concurrency, 4, args.balance_tolerance_percent)
     label = ('redis_on' if redis_enabled else 'redis_off') if getattr(args, 'redis_limit_comparison', False) else mode
     if getattr(args, 'optimization', None): label = args.optimization + '-' + label
     directory = root / f'{index:02d}-{label}'
@@ -242,7 +298,8 @@ def run_round(args, root, index, mode, environment, database, redis_enabled=True
         http_port = free_port()
     config = directory / 'nginx.conf'
     worker_threads = getattr(args, 'worker_threads', 120)
-    config.write_text(configure(args.binary.with_name('nginx.conf').read_text(), port, mode, redis_enabled, worker_threads))
+    pool_size = getattr(args, 'redis_pool_size', 10)
+    config.write_text(configure(args.binary.with_name('nginx.conf').read_text(), port, mode, redis_enabled, worker_threads, pool_size))
     config.chmod(0o600)
     write(directory/'startup.json', {'tcp_port':port, 'http_port':http_port, 'binary_sha256':sha(args.binary)})
     records, errors, results, state = [], [], {}, {'phase': 'startup'}
@@ -250,7 +307,7 @@ def run_round(args, root, index, mode, environment, database, redis_enabled=True
     monitor = None
     with ExitStack() as cleanup:
         console = cleanup.enter_context((directory / 'tcp.log').open('wb'))
-        tcp = start_process_group(['taskset', '-c', '0-3', str(args.binary)], cwd=directory,
+        tcp = start_process_group(['taskset', '-c', server_cpus, str(args.binary)], cwd=directory,
                                   stdout=console, stderr=subprocess.STDOUT)
         cleanup.callback(stop_owned, tcp, [port], config)
         def ready():
@@ -260,25 +317,31 @@ def run_round(args, root, index, mode, environment, database, redis_enabled=True
         wait_for(ready, timeout=30)
         workers = children(tcp.pid)
         require(len(workers) == 4, 'expected four owned Workers')
-        metadata = {'worker_threads': worker_threads, 'mode': mode, 'optimization': getattr(args, 'optimization', None), 'binary_sha256': sha(args.binary), 'redis_rate_limit_enabled': redis_enabled, 'tcp_port': port, 'master_pid': tcp.pid, 'master_start_ticks': identity(tcp.pid),
+        metadata = {'worker_threads': worker_threads, 'redis_pool_size': pool_size, 'mode': mode, 'optimization': getattr(args, 'optimization', None), 'binary_sha256': sha(args.binary), 'redis_rate_limit_enabled': redis_enabled, 'tcp_port': port, 'master_pid': tcp.pid, 'master_start_ticks': identity(tcp.pid),
                     'workers': [{'pid': pid, 'start_ticks': identity(pid)} for pid in workers],
-                    'server_cpus': '0-3', 'client_cpus': '4-11', 'monitor_cpus': '0-3' if has_monitor else None,
+                    'server_cpus': server_cpus, 'client_cpus': client_cpus, 'monitor_cpus': server_cpus if has_monitor else None,
+                    'load_concurrency': concurrency, 'client_processes': client_processes,
                     'monitor_db_enabled': mode in ('events', 'full'), 'http_polling': mode == 'full',
                     'monitor_pid': None, 'commands': {}}
+        observed_affinity = {str(pid): sorted(os.sched_getaffinity(pid)) for pid in workers}
+        require(all(set(ids) == server_ids for ids in observed_affinity.values()), 'actual Worker CPU set mismatch')
+        metadata['observed_worker_cpu_sets'] = observed_affinity
         if mode != 'off':
             def publishers_ready():
                 samples = [json.loads(p.read_text()) for p in (directory / 'metrics').glob('worker-*.json')]
                 return len(samples) == 4 and all(s['sequence'] >= 2 for s in samples)
             wait_for(publishers_ready, timeout=10)
-        if getattr(args, 'thread_counts', None):
+        expected_threads = getattr(args, 'expected_worker_total_threads', None)
+        if getattr(args, 'thread_counts', None) or expected_threads is not None:
             totals = {str(pid): int(next(line.split()[1] for line in Path(f'/proc/{pid}/status').read_text().splitlines()
                                         if line.startswith('Threads:'))) for pid in workers}
-            require(all(total == worker_threads + 5 for total in totals.values()), 'actual Worker thread count mismatch')
+            require(all(total == (expected_threads if expected_threads is not None else worker_threads + 5)
+                        for total in totals.values()), 'actual Worker thread count mismatch')
             metadata['observed_worker_total_threads'] = totals
         if has_monitor:
             manifest = next((directory / 'metrics').glob('master-*.json'))
             output = cleanup.enter_context((directory / 'http.log').open('wb'))
-            monitor = start_process_group(['taskset', '-c', '0-3', str(args.monitor), str(manifest), str(http_port)],
+            monitor = start_process_group(['taskset', '-c', server_cpus, str(args.monitor), str(manifest), str(http_port)],
                                           cwd=directory, env=monitor_environment(environment, mode), stdout=output, stderr=subprocess.STDOUT)
             cleanup.callback(stop_owned, monitor, [http_port])
             metadata.update(monitor_pid=monitor.pid, monitor_start_ticks=identity(monitor.pid), http_port=http_port)
@@ -298,7 +361,7 @@ def run_round(args, root, index, mode, environment, database, redis_enabled=True
                 write(directory / 'import-readback.json', stored)
         if mode == 'full' or args.explore or args.balanced:
             stopped = threading.Event()
-            thread = threading.Thread(target=poll_monitor, args=(http_port, monitor, database, range(4, 12), stopped, records, errors, state, mode))
+            thread = threading.Thread(target=poll_monitor, args=(http_port, monitor, database, client_ids, stopped, records, errors, state, mode))
             def stop_polling():
                 stopped.set()
                 thread.join(timeout=12)
@@ -307,13 +370,13 @@ def run_round(args, root, index, mode, environment, database, redis_enabled=True
                       'measured_process_summary': process_summary([r for r in records if r['phase'] == 'measured'])})
             cleanup.callback(stop_polling)
             thread.start()
-        phases = [('measured', 100 if args.smoke else 5000 if getattr(args, 'thread_screen', False) else 10000)] if args.balanced else [
+        phases = [('measured', measurement_requests_per_client(args))] if args.balanced else [
             ('warmup', 50 if args.smoke else 500), ('measured', 100 if args.smoke else 10000)]
         allocation = None
         for phase, count in phases:
             state['phase'] = phase
-            load = ['taskset', '-c', '4-11', sys.executable, str(ROOT / 'testscript/tcp_stress_test.py'),
-                    '--port', str(port), '--timeout', '5', '--concurrency', '200', '--processes', '6',
+            load = ['taskset', '-c', client_cpus, sys.executable, str(ROOT / 'testscript/tcp_stress_test.py'),
+                    '--port', str(port), '--timeout', '5', '--concurrency', str(concurrency), '--processes', str(client_processes),
                     '--requests-per-client', str(count), '--source-ip', '127.0.3.1', '--receive-mode', 'into',
                     '--validation-mode', 'strict', '--socket-mode', 'kernel-timeout', '--latency-mode', 'sampled',
                     '--latency-sample-every', '100', '--label', f'{index}-{mode}-{phase}', '--build-mode', 'debug',
@@ -332,7 +395,7 @@ def run_round(args, root, index, mode, environment, database, redis_enabled=True
                 run_process_group(command, stdout=output, stderr=subprocess.STDOUT, timeout=300)
             raw = json.loads((directory / f'{phase}.json').read_text())
             result = raw['result']
-            require(result['successful'] == 200 * count and result['failed'] == result['not_attempted'] == 0,
+            require(result['successful'] == concurrency * count and result['failed'] == result['not_attempted'] == 0,
                     f'request failures: {directory}/{phase}.json')
             require(not errors, f'monitor polling errors: {errors}')
             results[phase] = result
@@ -354,14 +417,8 @@ def run_round(args, root, index, mode, environment, database, redis_enabled=True
                     observed = observe_monitor(http_port, mode)
                     for worker in observed['workers']['data']['workers']:
                         n = allocation['workers'][str(worker['pid'])]['successful'] + allocation['workers'][str(worker['pid'])]['warmup_successful']
-                        timings = worker['timings']
-                        if any(timings[stage]['sample_count_total'] != n for stage in ('queue_wait', 'processing')): return None
-                        redis = timings['redis_rate_limit']
-                        if redis_enabled:
-                            if redis['sample_count_total'] != n or redis['invalid_total'] != 0: return None
-                        else:
-                            require(redis['reason'] == 'disabled' and redis['sample_count_total'] is None,
-                                    'Redis disabled condition still publishes timing samples')
+                        if not timing_samples_match(worker, n, redis_enabled, getattr(args, 'redis_async_ping', False)):
+                            return None
                     return observed
                 write(directory / 'monitor-after.json', wait_for(counters_ready))
             else:
@@ -369,12 +426,27 @@ def run_round(args, root, index, mode, environment, database, redis_enabled=True
         if mode == 'full':
             require(records and all(w['resources']['cpu_percent'] is not None
                     for w in records[-1]['responses']['workers']['data']['workers']), 'no usable CPU/RSS monitoring sample')
+        if getattr(args, 'pool_sizes', None):
+            text = (directory/'server.log').read_text(errors='replace')
+            require(re.findall(r'Redis池大小=(\d+)', text) == [str(pool_size)] * 4, 'configured Redis pool size not observed in Workers')
+            counts = redis_connection_counts(workers)
+            require(all((0 < n <= pool_size) if redis_enabled else n == 0 for n in counts.values()),
+                    'actual Redis connections outside configured pool bound')
+            metadata['observed_redis_connections'] = counts
+            write(directory/'context.json', metadata)
+        if getattr(args, 'expected_redis_connections', None) is not None:
+            counts = redis_connection_counts(workers)
+            require(all(n == args.expected_redis_connections for n in counts.values()),
+                    'actual Redis connections mismatch frozen mode')
+            metadata['observed_redis_connections'] = counts
+            metadata['redis_async_ping'] = getattr(args, 'redis_async_ping', False)
+            write(directory/'context.json', metadata)
         tcp.send_signal(signal.SIGTERM)
         require(tcp.wait(timeout=30) == 0, 'TCP normal shutdown failed')
     require(all(not Path(f'/proc/{pid}').exists() for pid in workers), 'owned Worker remains after cleanup')
     write(directory / 'cleanup.json', {'confirmed': True, 'tcp_port_closed': closed(port),
                                       'config_removed': not config.exists(), 'worker_pids': workers})
-    measured = {'worker_threads': worker_threads, 'mode': mode, 'optimization': getattr(args, 'optimization', None), 'redis_rate_limit_enabled': redis_enabled, 'directory': directory.name, **results['measured']}
+    measured = {'worker_threads': worker_threads, 'redis_pool_size': pool_size, 'mode': mode, 'optimization': getattr(args, 'optimization', None), 'redis_rate_limit_enabled': redis_enabled, 'directory': directory.name, **results['measured']}
     if allocation is not None:
         measured['worker_load'] = allocation['workers']
     print(f"PASS {directory.name}: QPS={measured['qps']}, P95={measured['latency_ms']['p95']} ms; cleanup confirmed", flush=True)
@@ -401,21 +473,33 @@ def main():
     parser.add_argument('--worker-threads', type=int, default=120, help='business threads per Worker; default preserves historical runs')
     parser.add_argument('--thread-counts', type=int, nargs='+', help='compare business thread counts using one frozen binary')
     parser.add_argument('--thread-screen', action='store_true', help='one million requests per thread/Redis condition; exploration only')
+    parser.add_argument('--redis-pool-size', type=int, default=10, help='Redis connections per Worker; default preserves existing runs')
+    parser.add_argument('--pool-sizes', type=int, nargs='+', help='compare Redis pool sizes using one frozen binary and fixed business threads')
+    parser.add_argument('--pool-screen', action='store_true', help='one million requests per pool/Redis condition; exploration only')
     args = parser.parse_args()
     require(args.worker_threads > 0, 'worker threads must be positive')
+    require(args.redis_pool_size > 0, 'Redis pool size must be positive')
+    require(not (args.pool_sizes and args.thread_counts), 'cannot change pools and threads in the same comparison')
+    require(not args.pool_screen or args.pool_sizes, '--pool-screen requires --pool-sizes')
+    require(not args.pool_sizes or (args.redis_limit_comparison and not args.candidate_binary and not args.o2_binary),
+            'pool comparison requires Redis comparison and cannot mix binary comparisons')
+    require(not args.pool_screen or not args.resume, 'cannot resume a pool screen')
     require(not args.thread_screen or args.thread_counts, '--thread-screen requires --thread-counts')
     require(not args.thread_counts or (args.redis_limit_comparison and not args.candidate_binary and not args.o2_binary),
             'thread comparison requires Redis comparison and cannot mix binary comparisons')
     require(not args.thread_screen or not args.resume, 'cannot resume a thread screen')
-    thread_order = thread_comparison_order(args.thread_counts, args.thread_screen) if args.thread_counts else None
+    counts = args.pool_sizes or args.thread_counts
+    count_prefix = 'pool' if args.pool_sizes else 'threads'
+    screen_only = args.pool_screen or args.thread_screen
+    configuration_order = thread_comparison_order(counts, screen_only) if counts else None
     require(not (args.candidate_binary and args.o2_binary), 'choose --candidate-binary or --o2-binary')
-    args.comparison_labels = tuple(f'threads_{n}' for n in args.thread_counts) if args.thread_counts else ('baseline','candidate') if args.candidate_binary else ('O0','O2')
+    args.comparison_labels = tuple(f'{count_prefix}_{n}' for n in counts) if counts else ('baseline','candidate') if args.candidate_binary else ('O0','O2')
     if args.candidate_binary: args.o2_binary = args.candidate_binary
     require(args.balanced or args.balance_tolerance_percent == 0, 'balance tolerance requires --balanced')
     if args.balanced:
         allocation_bounds(200, 4, args.balance_tolerance_percent)
     require(not args.redis_limit_comparison or (args.balanced and not args.explore), 'Redis comparison requires --balanced and no --explore')
-    require(not args.resume or args.o2_binary or args.thread_counts, '--resume requires binary or thread comparison')
+    require(not args.resume or args.o2_binary or counts, '--resume requires binary, thread or pool comparison')
     require(not args.o2_binary or args.redis_limit_comparison, '--o2-binary requires --redis-limit-comparison')
     order = ('full',) * (2 if args.smoke else 6) if args.redis_limit_comparison else (args.explore or (ORDER[:3] if args.smoke else ORDER))
     scope = ('exploratory_smoke' if args.smoke else 'exploratory_decomposition') if args.explore else ('smoke' if args.smoke else 'formal')
@@ -427,10 +511,11 @@ def main():
         scope = ('implementation_comparison_smoke' if args.smoke else 'implementation_comparison_formal') if args.candidate_binary else ('optimization_comparison_smoke' if args.smoke else 'optimization_comparison_formal')
         order = ('full',) * (4 if args.smoke else 12)
         args.o2_binary = args.o2_binary.resolve(strict=True)
-    if thread_order:
-        if args.smoke: thread_order = thread_comparison_order(args.thread_counts, True)
-        scope = 'thread_comparison_smoke' if args.smoke else 'thread_screen' if args.thread_screen else 'thread_comparison_formal'
-        order = ('full',) * len(thread_order)
+    if configuration_order:
+        if args.smoke: configuration_order = thread_comparison_order(counts, True)
+        kind = 'pool' if args.pool_sizes else 'thread'
+        scope = kind+'_comparison_smoke' if args.smoke else kind+'_screen' if screen_only else kind+'_comparison_formal'
+        order = ('full',) * len(configuration_order)
     for key in ('binary', 'monitor', 'report'):
         setattr(args, key, getattr(args, key).resolve(strict=True))
     require(not args.o2_binary or args.o2_binary.parent == args.binary.parent, 'both builds must share the same local configuration directory')
@@ -445,24 +530,31 @@ def main():
         require(not args.smoke, 'cannot resume a smoke comparison')
         root = args.resume.resolve(strict=True)
         previous = json.loads((root/'manifest.json').read_text())
-        require(previous['scope'] == scope and (previous.get('thread_order') == [list(x) for x in thread_order] if thread_order else
+        require(previous['scope'] == scope and (previous.get('pool_order' if args.pool_sizes else 'thread_order') == [list(x) for x in configuration_order] if configuration_order else
                 previous['optimization_order'] == [list(x) for x in OPTIMIZATION_ORDER]), 'resume order/scope mismatch')
+        if args.pool_sizes:
+            require(previous['worker_threads'] == args.worker_threads and
+                    previous['local_config_sha256'] == sha(args.binary.with_name('nginx.conf')),
+                    'pool resume fixed threads/config changed')
         for name, expected in previous['hashes'].items():
             if name == str(Path(__file__).resolve().relative_to(ROOT)): continue
             require(sha(ROOT/name) == expected, 'resume frozen input changed: '+name)
         require(not (root/'resume-owned-services.json').exists(), 'a resume session already has evidence; inspect before another resume')
         prior_runs = json.loads((root/'runs.json').read_text())
-        require(0 < len(prior_runs) < (len(thread_order) if thread_order else 12), 'no partial comparison to resume')
+        require(0 < len(prior_runs) < (len(configuration_order) if configuration_order else 12), 'no partial comparison to resume')
         for index, run in enumerate(prior_runs):
-            level, flag = thread_order[index] if thread_order else OPTIMIZATION_ORDER[index]
-            label = f'threads_{level}' if thread_order else args.comparison_labels[1 if level==2 else 0]
+            level, flag = configuration_order[index] if configuration_order else OPTIMIZATION_ORDER[index]
+            label = f'{count_prefix}_{level}' if configuration_order else args.comparison_labels[1 if level==2 else 0]
             require(run['optimization'] == label and run['redis_rate_limit_enabled'] == flag and
                     run['successful'] == 2000000 and run['failed'] == run['not_attempted'] == 0,
                     'invalid completed resume round')
+            if args.pool_sizes:
+                require(run['redis_pool_size'] == level and run['worker_threads'] == args.worker_threads,
+                        'completed pool round configuration mismatch')
             require(json.loads((root/run['directory']/'cleanup.json').read_text())['confirmed'], 'completed round cleanup unconfirmed')
         args.resume_start_index = len(prior_runs) + 1
-        level, flag = thread_order[len(prior_runs)] if thread_order else OPTIMIZATION_ORDER[len(prior_runs)]
-        label = f'threads_{level}' if thread_order else args.comparison_labels[1 if level==2 else 0]
+        level, flag = configuration_order[len(prior_runs)] if configuration_order else OPTIMIZATION_ORDER[len(prior_runs)]
+        label = f'{count_prefix}_{level}' if configuration_order else args.comparison_labels[1 if level==2 else 0]
         failed = root/f'{args.resume_start_index:02d}-{label}-redis_{"on" if flag else "off"}'
         if failed.exists():
             require(not (failed/'measured.json').exists(), 'failed round has workload output; inspect before resuming')
@@ -485,14 +577,16 @@ def main():
           'hashes': {str(p.relative_to(ROOT)) if p.is_relative_to(ROOT) else str(p): sha(p) for p in files},
           'local_config_sha256': local_config_hash, 'affinity': sorted(os.sched_getaffinity(0)),
           'worker_threads': args.worker_threads, 'thread_counts': args.thread_counts,
-          'thread_order': thread_order, 'screen_only': args.thread_screen,
-          'measured_requests_per_round': 20000 if args.smoke else 1000000 if args.thread_screen else 2000000,
+          'redis_pool_size': args.redis_pool_size, 'pool_sizes': args.pool_sizes,
+          'thread_order': configuration_order if args.thread_counts else None,
+          'pool_order': configuration_order if args.pool_sizes else None, 'screen_only': screen_only,
+          'measured_requests_per_round': 200 * measurement_requests_per_client(args),
           'balanced': args.balanced,
           'allocation_bounds': allocation_bounds(200, 4, args.balance_tolerance_percent) if args.balanced else None,
           'meminfo_before': Path('/proc/meminfo').read_text(), 'order': list(order),
-          'redis_rate_limit_order': [flag for _,flag in thread_order] if thread_order else [flag for _,flag in OPTIMIZATION_ORDER[:len(order)]] if args.o2_binary else list(REDIS_ORDER[:len(order)]) if args.redis_limit_comparison else None,
+          'redis_rate_limit_order': [flag for _,flag in configuration_order] if configuration_order else [flag for _,flag in OPTIMIZATION_ORDER[:len(order)]] if args.o2_binary else list(REDIS_ORDER[:len(order)]) if args.redis_limit_comparison else None,
           'optimization_order': list(OPTIMIZATION_ORDER[:len(order)]) if args.o2_binary else None,
-          'comparison_labels': args.comparison_labels if args.o2_binary or thread_order else None,
+          'comparison_labels': args.comparison_labels if args.o2_binary or configuration_order else None,
           'targets': None if args.explore or args.redis_limit_comparison else {'qps_drop_percent_max': 5, 'sampled_p95_increase_percent_max': 10, 'request_failures': 0},
           'mode_features': {mode: {'monitor': mode in ('collector', 'events', 'full'),
                                   'monitor_db_enabled': mode in ('events', 'full'),
@@ -529,10 +623,11 @@ def main():
             if index <= completed: continue
             require(redis.poll() is None and database.process.poll() is None, 'owned dependency exited')
             round_args = argparse.Namespace(**vars(args))
-            if thread_order:
-                count, redis_enabled = thread_order[index - 1]
-                round_args.worker_threads = count
-                round_args.optimization = f'threads_{count}'
+            if configuration_order:
+                count, redis_enabled = configuration_order[index - 1]
+                if args.pool_sizes: round_args.redis_pool_size = count
+                else: round_args.worker_threads = count
+                round_args.optimization = f'{count_prefix}_{count}'
             elif args.o2_binary:
                 level, redis_enabled = OPTIMIZATION_ORDER[index - 1]
                 round_args.binary = args.o2_binary if level == 2 else args.binary
@@ -546,8 +641,8 @@ def main():
             'private database port/directory cleanup incomplete')
     summary = {'scope': scope, 'runs': runs, 'cleanup_confirmed': True,
                'local_config_unchanged': True,
-               'groups': None if args.smoke else (summarize_optimization(runs,args.comparison_labels, 1 if args.thread_screen else 3,
-                   1000000 if args.thread_screen else 2000000) if thread_order else summarize_optimization(runs,args.comparison_labels) if args.o2_binary else summarize_redis(runs) if args.redis_limit_comparison else
+               'groups': None if args.smoke else (summarize_optimization(runs,args.comparison_labels, 1 if screen_only else 3,
+                   1000000 if screen_only else 2000000) if configuration_order else summarize_optimization(runs,args.comparison_labels) if args.o2_binary else summarize_redis(runs) if args.redis_limit_comparison else
                    exploration_summary(runs) if args.explore else summarize(runs))}
     write(root / 'summary.json', summary)
     print(json.dumps({k: v for k, v in summary.items() if k != 'runs'}, indent=2), flush=True)

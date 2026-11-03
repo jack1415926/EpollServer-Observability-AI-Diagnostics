@@ -1,0 +1,21 @@
+{
+  "binary_hashes": {
+    "baseline": "0d65bd53778afe7be9c55d04b87328966629f2011725994706de793058ff8f96",
+    "candidate": "33aae92769a40cbd03c972e1b1dd96773c5f4009bb33b75460142b2ecd41f7d6"
+  },
+  "private_config_sha256": "d144bc0752a1fca50ada3e688d3555bb4048d4aa8d0405880dbf9d40919ea0a2",
+  "fixed": {
+    "business_threads": 120,
+    "workers": 4,
+    "redis_pool_size": 10,
+    "server_cpus": "0-3",
+    "client_cpus": "4-11",
+    "connections": 200,
+    "tolerance_percent": 2
+  },
+  "candidate_enable": "Private config pipeline=1; old baseline ignores this unknown key. Product default remains 0. No extra helper threads.",
+  "method": "Existing 12 interleaved rounds, baseline/candidate x Redis off/on, three each; 2M measurement +100k warmup per round.",
+  "decision_rule": "Keep candidate only with zero failures, Redis-on median QPS >=105% baseline and P95 <=105%, Redis-off QPS >=95% and P95 <=110%. Otherwise withdraw prototype; no parameter sweep or favorable reruns.",
+  "prior_candidate_sha256": "355a8408934f66608d317422f3f512b5c177b74854461d225695f633cdfa62a7",
+  "candidate_scope": "Only Ping uses pipeline; all other commands keep the prior synchronous limiter. Final smoke validates current binary; earlier all-Ping functional evidence retained with prior binary hash."
+}

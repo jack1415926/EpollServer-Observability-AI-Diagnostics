@@ -1,19 +1,21 @@
 # T7 排队与线程处理耗时
 
-2026-11-01。沿用WorkerSnapshotEnable，在原线程池记录两段服务端耗时，接入快照、HTTP、Worker页面与原诊断工具。
+实现始于2026-11-01，当前契约同步至2026-11-03。沿用WorkerSnapshotEnable，在原线程池记录耗时，接入快照、HTTP、Worker页面与原诊断工具；历史验收保持当批口径。
 
 ## 计时位置和统计
 
 | 阶段 | 起止位置 | 样本范围 |
 |---|---|---|
 | queue_wait | 通过队列准入检查、持锁准备入队，到消费者出队并解锁后开始业务分发 | 成功出队、分发已返回且取得有效时钟的任务 |
-| processing | 调用threadRecvProcFunc前，到该调用正常返回 | 整个线程分发过程，含CRC/身份校验、Redis限流及具体处理函数；提前拒绝也可形成样本 |
+| processing | 线程池一次分发开始到正常返回；普通报文调用threadRecvProcFunc，异步Ping执行初始提交或续处理 | 分发片段；同步路径含校验/准入/handler，异步两次分发之间的Redis等待不计入；提前拒绝也可形成样本 |
 
 使用CLOCK_MONOTONIC纳秒时间，避免墙钟调整。每个排队项增加一个64位入队时刻，TCP线协议和内部消息头不变。开关在线程启动前配置；关闭时不读取计时时钟。时钟失败、起止倒序的样本进入invalid_total，单独说明覆盖缺口。
 
 每段使用16个固定桶、独立relaxed原子累计。有限上界（微秒）为`1,5,10,25,50,100,250,500,1000,2500,5000,10000,50000,100000,1000000`，最后一桶为超过1秒。桶互斥，边界值落入对应有限桶；计时记录不新增锁或动态分配。结束计时后才更新两个直方图，统计操作位于处理区间之外；未返回的在途任务暂不入桶。两段独立采样，计时缺失或窗口边界可能使样本数不同。
 
 线程处理样本覆盖整次业务分发，和仅统计具体处理函数返回的completed_total是不同口径。它也不同于客户端往返延迟；发送队列与网络返回尚未计入这两段。
+
+2026-11-03新增默认关闭的[异步Ping](REDIS_ASYNC_PING.md)：processing/queue_wait仍按每次线程池分发采样，一个成功异步请求通常有提交与续处理两份样本，中间Redis等待不在processing中。redis_rate_limit覆盖提交前到I/O完成的跨线程区间，Completed仍只在最终handler返回后加一次。不能将processing降低直接解释为端到端延迟改善；历史同步版本的样本数与结果保持原口径。
 
 ## 数据契约
 
@@ -71,6 +73,14 @@ node testscript/test_diagnosis_render.js
 页面独立回放该真实HTTP窗口，验证P95上界及n=1200、390px窄屏、键盘横滚与断开清空；页面宽度和文档宽度均为390px。axe扫描0违规、1项对比度待人工核对，沿用既有表格样式并结合截图检查。临时TCP/HTTP、页面夹具和浏览器已退出，相关端口释放、临时配置删除；原MySQL及本机nginx.conf保持。脱敏结果及来源哈希见[验收摘要](../evaluation/request_timings_20261101/acceptance.json)。
 
 本批完成分阶段计时功能验证；新增插桩开销按后续同口径对照量化，既有性能结果保留原版本。
+
+## 当前Redis计时边界
+
+同步路径记录RedisRateLimitCount（EVALSHA及必要脚本恢复）或Count的客户端调用开始到返回/抛异常，包含池等待、通信和Redis执行，是本次processing的一部分。异步Ping记录提交前到I/O完成的跨线程区间，覆盖等待；结果回业务队列后的等待/handler不在该Redis区间，中间Redis等待也不在processing内。本地容量拒绝不冒充后端错误或成功样本。
+
+redis_rate_limit是聚合客户端区间，不等于Redis服务端内部耗时，不区分成功与异常样本。沿用WorkerSnapshotEnable及RedisRateLimitEnable；关闭为disabled、旧版缺失为unsupported、字段非法为invalid_timings，数值为null，仅重建该阶段基线，不破坏原排队/处理统计。各阶段P95不能相加或相减，也不能由异步processing缩短推断端到端变快。
+
+以下2026-11-01的eval()描述和验收属于当时同步实现；当前调用与异步寿命以本节及[Redis异步契约](REDIS_ASYNC_PING.md)为准。
 
 ## Redis限流客户端调用耗时（2026-11-01增量）
 

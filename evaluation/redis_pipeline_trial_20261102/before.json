@@ -1,0 +1,13 @@
+{
+  "binary_sha256": "0d65bd53778afe7be9c55d04b87328966629f2011725994706de793058ff8f96",
+  "local_config_sha256": "47824137d3869b5bd495d8cf8df4d0864e86c03c993731a95dbfb23186e39b2f",
+  "fixed": {
+    "business_threads": 120,
+    "workers": 4,
+    "redis_pool_size": 10,
+    "service_cpus": "0-3",
+    "client_cpus": "4-11"
+  },
+  "candidate": "bounded cooperative batching, max32 commands per batch, capacity128, immediate drain/no coalescing delay, five-second command deadline, no extra worker threads",
+  "policy": "Reject local overflow before business; preserve Redis-error fail-open; retry only NOSCRIPT once; no retry ambiguous I/O; reply mapped per request"
+}

@@ -1,0 +1,674 @@
+{
+  "date": "2026-11-03",
+  "head": "6b48a85ed4ea206a8e0137fb30caa281f6dee268",
+  "scope": "select one lock by sampling; bounded adaptive threadpool queue trial; withdrawn",
+  "selection": {
+    "selected": "CThreadPool::m_pthreadMutex",
+    "rejected_for_first_trial": "m_sendMessageQueueMutex",
+    "measurement_scope": "1/64 sampled explicit pthread_mutex_lock acquisitions per thread; Worker lifetime including warmup and shutdown; excludes condition sleep and implicit reacquisition",
+    "probe_validation": "Real contended lock and 100ms condition wait: contention detected, sleep excluded, histogram counts consistent",
+    "sampled_contention_percent": {
+      "send": 0.5585938642412189,
+      "receive": 3.090470794898898
+    },
+    "sampled_hold_p95_upper_ns": {
+      "send": 500,
+      "receive": 500
+    },
+    "sampled_wait_p99_upper_ns": {
+      "send": 500,
+      "receive": 1000
+    },
+    "notes": [
+      "Samples perturb acquisition and add a trylock; these percentages are diagnostic, not uninstrumented exact contention rates",
+      "No instrumented throughput is used as the comparison baseline",
+      "Only one selected mutex and default glibc spin policy will be tried"
+    ]
+  },
+  "sampled_lock_distributions": {
+    "send": {
+      "calls": 2173579,
+      "samples": 34193,
+      "busy": 191,
+      "errors": 0,
+      "cond_release": 0,
+      "wait_ns": 3508483,
+      "hold_ns": 3619241,
+      "max_hold_ns": 17699,
+      "wait_hist": [
+        31225,
+        2229,
+        596,
+        104,
+        21,
+        0,
+        3,
+        10,
+        1,
+        3,
+        1,
+        0,
+        0
+      ],
+      "wait_p50_upper_ns": 100,
+      "wait_p95_upper_ns": 250,
+      "wait_p99_upper_ns": 500,
+      "hold_hist": [
+        21512,
+        9811,
+        2575,
+        288,
+        3,
+        1,
+        1,
+        2,
+        0,
+        0,
+        0,
+        0,
+        0
+      ],
+      "hold_p50_upper_ns": 100,
+      "hold_p95_upper_ns": 500,
+      "hold_p99_upper_ns": 500,
+      "busy_sample_percent": 0.5585938642412189,
+      "mean_wait_ns": 102.60822390547773,
+      "mean_hold_ns": 105.8474249115316
+    },
+    "receive": {
+      "calls": 8400484,
+      "samples": 131501,
+      "busy": 4064,
+      "errors": 0,
+      "cond_release": 33480,
+      "wait_ns": 51601859,
+      "hold_ns": 20089469,
+      "max_hold_ns": 617071,
+      "wait_hist": [
+        113783,
+        13847,
+        1665,
+        1280,
+        291,
+        3,
+        102,
+        229,
+        104,
+        86,
+        110,
+        1,
+        0
+      ],
+      "wait_p50_upper_ns": 100,
+      "wait_p95_upper_ns": 250,
+      "wait_p99_upper_ns": 1000,
+      "hold_hist": [
+        72921,
+        42684,
+        13343,
+        2287,
+        145,
+        33,
+        26,
+        33,
+        12,
+        13,
+        4,
+        0,
+        0
+      ],
+      "hold_p50_upper_ns": 100,
+      "hold_p95_upper_ns": 500,
+      "hold_p99_upper_ns": 1000,
+      "busy_sample_percent": 3.090470794898898,
+      "mean_wait_ns": 392.4065900639539,
+      "mean_hold_ns": 152.77046562383555
+    }
+  },
+  "decision_before_comparison": {
+    "selected_lock": "CThreadPool::m_pthreadMutex",
+    "reason": "sampled contention 3.09%, hold P95 <=500ns; more sampled wait than send queue 0.56%",
+    "change": "only static initializer PTHREAD_MUTEX_INITIALIZER -> PTHREAD_ADAPTIVE_MUTEX_INITIALIZER_NP",
+    "fixed": "O2; Redis stream+async enabled; 4 Workers; 120 business threads; 200 balanced connections; original CPU sets; full monitor",
+    "comparison_order": [
+      "baseline",
+      "candidate",
+      "candidate",
+      "baseline",
+      "baseline",
+      "candidate"
+    ],
+    "measurement_requests_per_round": 2000000,
+    "warmup_requests_per_round": 100000,
+    "maximum_measured_rounds": 6,
+    "acceptance": {
+      "median_qps_ratio_min": 1.02,
+      "median_p95_ratio_max": 1.05,
+      "median_p99_ratio_max": 1.05,
+      "median_worker_cpu_per_request_ratio_max": 1.02,
+      "failed": 0,
+      "not_attempted": 0
+    },
+    "on_failure": "restore exact pre-trial initializer and O0/O2 build; do not tune spin count or try another lock",
+    "glibc": "glibc 2.43"
+  },
+  "frozen_builds": {
+    "baseline": {
+      "binary": "/home/yzy/epoll-observability/artifacts/adaptive-mutex-20261103/binaries/baseline/nginx-o2",
+      "binary_sha256": "9c9c666a4199a4a462b47d4c23668b96a6177a00c6db35bd5e6f99b24cff623d",
+      "config_sha256": "a08e4c629ec68c22353d935a39a47f0e6dea40fc261f3e49cf3b6e056315b144",
+      "threadpool_mutex_kind": 0
+    },
+    "candidate": {
+      "binary": "/home/yzy/epoll-observability/artifacts/adaptive-mutex-20261103/binaries/candidate/nginx-o2",
+      "binary_sha256": "7c72de108d177dde3fc7e39c75d2db3d2ed463cf57b1620f4b5ee27d6dcf1b4d",
+      "config_sha256": "a08e4c629ec68c22353d935a39a47f0e6dea40fc261f3e49cf3b6e056315b144",
+      "threadpool_mutex_kind": 3
+    }
+  },
+  "comparison": {
+    "rows": [
+      {
+        "directory": "03-measured_baseline-redis_on",
+        "variant": "baseline",
+        "qps": 73271.28,
+        "p95_ms": 4.084,
+        "p99_ms": 4.935,
+        "worker_cpu_percent": 392.44,
+        "estimated_worker_cpu_us_per_request": 53.55986684004974,
+        "complete_resource_intervals": 53
+      },
+      {
+        "directory": "04-measured_candidate-redis_on",
+        "variant": "candidate",
+        "qps": 72768.815,
+        "p95_ms": 4.113,
+        "p99_ms": 4.957,
+        "worker_cpu_percent": 393.29,
+        "estimated_worker_cpu_us_per_request": 54.046503299524666,
+        "complete_resource_intervals": 53
+      },
+      {
+        "directory": "05-measured_candidate-redis_on",
+        "variant": "candidate",
+        "qps": 72135.295,
+        "p95_ms": 4.271,
+        "p99_ms": 5.138,
+        "worker_cpu_percent": 387.98,
+        "estimated_worker_cpu_us_per_request": 53.78504378473811,
+        "complete_resource_intervals": 54
+      },
+      {
+        "directory": "06-measured_baseline-redis_on",
+        "variant": "baseline",
+        "qps": 73930.07,
+        "p95_ms": 4.007,
+        "p99_ms": 4.848,
+        "worker_cpu_percent": 395.86,
+        "estimated_worker_cpu_us_per_request": 53.54519480368407,
+        "complete_resource_intervals": 53
+      },
+      {
+        "directory": "07-measured_baseline-redis_on",
+        "variant": "baseline",
+        "qps": 74020.907,
+        "p95_ms": 3.924,
+        "p99_ms": 4.709,
+        "worker_cpu_percent": 395.75,
+        "estimated_worker_cpu_us_per_request": 53.46462452831062,
+        "complete_resource_intervals": 53
+      },
+      {
+        "directory": "08-measured_candidate-redis_on",
+        "variant": "candidate",
+        "qps": 72178.314,
+        "p95_ms": 4.241,
+        "p99_ms": 5.146,
+        "worker_cpu_percent": 387.36,
+        "estimated_worker_cpu_us_per_request": 53.66708898187896,
+        "complete_resource_intervals": 54
+      }
+    ],
+    "groups": {
+      "baseline": {
+        "qps": {
+          "median": 73930.07,
+          "range": [
+            73271.28,
+            74020.907
+          ]
+        },
+        "p95_ms": {
+          "median": 4.007,
+          "range": [
+            3.924,
+            4.084
+          ]
+        },
+        "p99_ms": {
+          "median": 4.848,
+          "range": [
+            4.709,
+            4.935
+          ]
+        },
+        "worker_cpu_percent": {
+          "median": 395.75,
+          "range": [
+            392.44,
+            395.86
+          ]
+        },
+        "estimated_worker_cpu_us_per_request": {
+          "median": 53.54519480368407,
+          "range": [
+            53.46462452831062,
+            53.55986684004974
+          ]
+        }
+      },
+      "candidate": {
+        "qps": {
+          "median": 72178.314,
+          "range": [
+            72135.295,
+            72768.815
+          ]
+        },
+        "p95_ms": {
+          "median": 4.241,
+          "range": [
+            4.113,
+            4.271
+          ]
+        },
+        "p99_ms": {
+          "median": 5.138,
+          "range": [
+            4.957,
+            5.146
+          ]
+        },
+        "worker_cpu_percent": {
+          "median": 387.98,
+          "range": [
+            387.36,
+            393.29
+          ]
+        },
+        "estimated_worker_cpu_us_per_request": {
+          "median": 53.78504378473811,
+          "range": [
+            53.66708898187896,
+            54.046503299524666
+          ]
+        }
+      }
+    },
+    "change_percent": {
+      "qps": -2.3694769935967974,
+      "p95_ms": 5.83978038432742,
+      "p99_ms": 5.9818481848184835,
+      "worker_cpu_percent": -1.9633607075173698,
+      "estimated_worker_cpu_us_per_request": 0.44793745159283915
+    },
+    "frozen_gate": {
+      "median_qps_ratio_min": 1.02,
+      "median_p95_ratio_max": 1.05,
+      "median_p99_ratio_max": 1.05,
+      "median_worker_cpu_per_request_ratio_max": 1.02,
+      "failed": 0,
+      "not_attempted": 0
+    },
+    "checks": {
+      "qps": false,
+      "p95": false,
+      "p99": false,
+      "cpu_per_request": true
+    },
+    "accepted": false,
+    "resource_scope": "Only complete 0.5s resource intervals wholly within client measurement window; CPU/request is sampling estimate",
+    "sampling_injected": false
+  },
+  "runs": [
+    {
+      "directory": "01-smoke_baseline-redis_on",
+      "stage": "smoke",
+      "variant": "baseline",
+      "qps": 58800.179,
+      "latency_ms": {
+        "sample_count": 200,
+        "mean": 1.887,
+        "p50": 1.539,
+        "p95": 4.388,
+        "p99": 5.861,
+        "max": 6.093
+      },
+      "successful": 20000,
+      "failed": 0,
+      "not_attempted": 0,
+      "report_sha256": "1bf8abd5cf81edff7762c91c38d9c362f3fbe853b20dd0f61c2c946293a2b689",
+      "resource_sha256": "be9b6b608df825f07596137ad366e3b64a383a266ff2638dd445107e8febefe0",
+      "worker_threads": {
+        "21538": 126,
+        "21539": 126,
+        "21540": 126,
+        "21541": 126
+      },
+      "redis_connections": {
+        "21538": 2,
+        "21539": 2,
+        "21540": 2,
+        "21541": 2
+      }
+    },
+    {
+      "directory": "02-smoke_candidate-redis_on",
+      "stage": "smoke",
+      "variant": "candidate",
+      "qps": 61161.52,
+      "latency_ms": {
+        "sample_count": 200,
+        "mean": 1.562,
+        "p50": 1.425,
+        "p95": 3.243,
+        "p99": 3.921,
+        "max": 4.664
+      },
+      "successful": 20000,
+      "failed": 0,
+      "not_attempted": 0,
+      "report_sha256": "0960b76927da7ad5cc14d2577ffcec248975bdf7842ce7336003e73518ac2077",
+      "resource_sha256": "5f2bf033d42bd04e2011e5a4dabddcb70e23fea43ab40e35f66c842851c07fa9",
+      "worker_threads": {
+        "22325": 126,
+        "22326": 126,
+        "22327": 126,
+        "22328": 126
+      },
+      "redis_connections": {
+        "22325": 2,
+        "22326": 2,
+        "22327": 2,
+        "22328": 2
+      }
+    },
+    {
+      "directory": "03-measured_baseline-redis_on",
+      "stage": "measured",
+      "variant": "baseline",
+      "qps": 73271.28,
+      "latency_ms": {
+        "sample_count": 20000,
+        "mean": 2.66,
+        "p50": 2.605,
+        "p95": 4.084,
+        "p99": 4.935,
+        "max": 8.759
+      },
+      "successful": 2000000,
+      "failed": 0,
+      "not_attempted": 0,
+      "report_sha256": "2c9824b88af7de1c9ccf919e073017b68d0a6819c056f23f9b058ed1feeb9ea0",
+      "resource_sha256": "385c5840ce122f7973bc1d2a83e62f29e838e774ad04fb5cdd4bc19016560d70",
+      "worker_threads": {
+        "23112": 126,
+        "23113": 126,
+        "23114": 126,
+        "23115": 126
+      },
+      "redis_connections": {
+        "23112": 2,
+        "23113": 2,
+        "23114": 2,
+        "23115": 2
+      }
+    },
+    {
+      "directory": "04-measured_candidate-redis_on",
+      "stage": "measured",
+      "variant": "candidate",
+      "qps": 72768.815,
+      "latency_ms": {
+        "sample_count": 20000,
+        "mean": 2.683,
+        "p50": 2.619,
+        "p95": 4.113,
+        "p99": 4.957,
+        "max": 8.153
+      },
+      "successful": 2000000,
+      "failed": 0,
+      "not_attempted": 0,
+      "report_sha256": "0de78382febfd3f7594ed9dce47cc6a2323853398088a6158bc302249e8f87c5",
+      "resource_sha256": "4d9acc0429a204d04a748afb8517c3bfd400b15f02983ea5e6a1d31a53a77da2",
+      "worker_threads": {
+        "23911": 126,
+        "23912": 126,
+        "23913": 126,
+        "23914": 126
+      },
+      "redis_connections": {
+        "23911": 2,
+        "23912": 2,
+        "23913": 2,
+        "23914": 2
+      }
+    },
+    {
+      "directory": "05-measured_candidate-redis_on",
+      "stage": "measured",
+      "variant": "candidate",
+      "qps": 72135.295,
+      "latency_ms": {
+        "sample_count": 20000,
+        "mean": 2.723,
+        "p50": 2.646,
+        "p95": 4.271,
+        "p99": 5.138,
+        "max": 7.841
+      },
+      "successful": 2000000,
+      "failed": 0,
+      "not_attempted": 0,
+      "report_sha256": "07f0ed6d3323bd5f327c74c959c735448844dc9aa00b4166dcfc42bd380b4680",
+      "resource_sha256": "e8292de3dc36365a1cc1c171c28bbcea5d826414069a00987096a403e7a8e9fc",
+      "worker_threads": {
+        "24722": 126,
+        "24723": 126,
+        "24724": 126,
+        "24725": 126
+      },
+      "redis_connections": {
+        "24722": 2,
+        "24723": 2,
+        "24724": 2,
+        "24725": 2
+      }
+    },
+    {
+      "directory": "06-measured_baseline-redis_on",
+      "stage": "measured",
+      "variant": "baseline",
+      "qps": 73930.07,
+      "latency_ms": {
+        "sample_count": 20000,
+        "mean": 2.672,
+        "p50": 2.626,
+        "p95": 4.007,
+        "p99": 4.848,
+        "max": 9.215
+      },
+      "successful": 2000000,
+      "failed": 0,
+      "not_attempted": 0,
+      "report_sha256": "656b5e4127438c68306591a5ce1cb0f98cbf09a01965b80c7b2392eccf93f978",
+      "resource_sha256": "55ad992fb9ec66ca200cf89c3835c08b41c7f9fcaafee9580158fa2d9b2cc766",
+      "worker_threads": {
+        "25534": 126,
+        "25535": 126,
+        "25536": 126,
+        "25537": 126
+      },
+      "redis_connections": {
+        "25534": 2,
+        "25535": 2,
+        "25536": 2,
+        "25537": 2
+      }
+    },
+    {
+      "directory": "07-measured_baseline-redis_on",
+      "stage": "measured",
+      "variant": "baseline",
+      "qps": 74020.907,
+      "latency_ms": {
+        "sample_count": 20000,
+        "mean": 2.648,
+        "p50": 2.611,
+        "p95": 3.924,
+        "p99": 4.709,
+        "max": 7.057
+      },
+      "successful": 2000000,
+      "failed": 0,
+      "not_attempted": 0,
+      "report_sha256": "c17951e249adbcbbf8c3b3ff9130e410c289121837748cf581aaaf5998a550ac",
+      "resource_sha256": "5362a78b79169724ab2003a75fe614d74a4ac666ea69fc6a81ac523d5b811422",
+      "worker_threads": {
+        "26336": 126,
+        "26337": 126,
+        "26338": 126,
+        "26339": 126
+      },
+      "redis_connections": {
+        "26336": 2,
+        "26337": 2,
+        "26338": 2,
+        "26339": 2
+      }
+    },
+    {
+      "directory": "08-measured_candidate-redis_on",
+      "stage": "measured",
+      "variant": "candidate",
+      "qps": 72178.314,
+      "latency_ms": {
+        "sample_count": 20000,
+        "mean": 2.691,
+        "p50": 2.608,
+        "p95": 4.241,
+        "p99": 5.146,
+        "max": 8.598
+      },
+      "successful": 2000000,
+      "failed": 0,
+      "not_attempted": 0,
+      "report_sha256": "9ede5213a7d2425b5ac2f9897b3cf6d740b87640bdd8168edce62239fb70b540",
+      "resource_sha256": "08dff8fe4d20f9cba0daf841399bcca793981f17bb4928cdebacaaa8b5e918e8",
+      "worker_threads": {
+        "27130": 126,
+        "27131": 126,
+        "27132": 126,
+        "27133": 126
+      },
+      "redis_connections": {
+        "27130": 2,
+        "27131": 2,
+        "27132": 2,
+        "27133": 2
+      }
+    }
+  ],
+  "requests": {
+    "formal_measured": 12000000,
+    "formal_warmup": 600000,
+    "comparison_smoke_measured": 40000,
+    "comparison_smoke_warmup": 20000,
+    "diagnostic_measured": 2000000,
+    "diagnostic_warmup": 100000,
+    "diagnostic_smoke_measured": 20000,
+    "diagnostic_smoke_warmup": 10000,
+    "failed": 0,
+    "not_attempted": 0
+  },
+  "correctness": {
+    "candidate_o0_o2_builds": true,
+    "candidate_related_regressions": 21,
+    "live_redis_groups": 11,
+    "real_shutdown": [
+      "TERM",
+      "QUIT",
+      "INT",
+      "Worker SIGKILL whole-service exit"
+    ],
+    "probe_condition_sleep_exclusion": true
+  },
+  "disposition": {
+    "candidate_retained": false,
+    "source_restored": true,
+    "o0_o2_restored_byte_for_byte": true,
+    "other_initial_worktree_files_preserved": true,
+    "local_config_preserved": true,
+    "head_unchanged": true
+  },
+  "resources": {
+    "confirmed": true,
+    "saved_pid_start_ticks_records_checked": 74,
+    "ports": [
+      6379,
+      18080,
+      34507,
+      35237,
+      38283,
+      39519,
+      41647,
+      43993,
+      44989,
+      45679,
+      47275,
+      47773,
+      48059,
+      49007,
+      52979,
+      53047,
+      57061,
+      57549
+    ],
+    "private_mysql_directories_removed": 2,
+    "source_and_round_configs_remaining": 0,
+    "original_service_identities_preserved": true
+  },
+  "sha256": {
+    "baseline_o2": "9c9c666a4199a4a462b47d4c23668b96a6177a00c6db35bd5e6f99b24cff623d",
+    "candidate_o2": "7c72de108d177dde3fc7e39c75d2db3d2ed463cf57b1620f4b5ee27d6dcf1b4d",
+    "candidate_o0": "935d340ff940d66d69901fafad43294f0b0b7cec39c1b87e2d1bb461c94b4e19",
+    "restored_o2": "9c9c666a4199a4a462b47d4c23668b96a6177a00c6db35bd5e6f99b24cff623d",
+    "restored_o0": "11f18080380b53cfbbb4ffe729a6ba2a6fc75657beb9353fceadb9aaa587b3fc",
+    "restored_threadpool_source": "b193431fbea922222385c738d6f95f3411d54b2fadce3fabfb10a948b3a1fe43",
+    "local_config": "47824137d3869b5bd495d8cf8df4d0864e86c03c993731a95dbfb23186e39b2f",
+    "profile_probe_source": "6a6fb891cf570737ecbb7b1f0e1ea9c4e84b4ca45ae5bbe8eca2eda3e80767f2",
+    "profiler_source": "fb84aa58dc5c7831534de1ad6d768ed6d60f881cb836d955cf77c3e650c542c8",
+    "profiler_so": "f14391804c981132a43edf1f7aaa7be08eeb1248815f8c40dfc299ec08eca85a",
+    "runner": "dfc443103c8d44d8d63aa8ebcde2b7c60a8110077982caa75ed4b0ddb8f21742",
+    "analysis_script": "ddb4de2a1a6d885865fa8c29b65a5213f0953c1179dfd6f0519ee5a717d8d77b",
+    "trial_patch": "8b1cb0bb7ff854daee30aab5aa69180c258c2fa72d0b31660f2ce524f571f931",
+    "regressions": "ff5967aa91777c662e25acea5f0327dbcabe31457690b9ab9c4fb5c4cd8c78a4"
+  },
+  "limits": [
+    "Diagnostic explicitly sampled lock acquisitions only; condition sleep and implicit reacquisition excluded",
+    "Probe adds trylock/timing; instrumented QPS not used for gains",
+    "CPU/request is an estimate from complete intervals wholly within measurement",
+    "No claim of a unique spinning/scheduling/cache cause; this one candidate failed under this load only"
+  ],
+  "not_performed": [
+    "other lock changes",
+    "spin-count tuning",
+    "thread or CPU changes",
+    "additional favorable rounds",
+    "deployment",
+    "model calls",
+    "index rebuild",
+    "commit/push"
+  ]
+}

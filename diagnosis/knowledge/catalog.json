@@ -1,6 +1,6 @@
 {
   "schema_version": 1,
-  "revision": "redis-rate-limit-timing-20261101",
+  "revision": "async-ping-contract-20261103",
   "entries": [
     {
       "path": "diagnosis/knowledge/runtime_contract.md",
@@ -10,7 +10,7 @@
         "monitor/collector",
         "monitor/http"
       ],
-      "revision": "redis-rate-limit-timing-20261101",
+      "revision": "async-ping-contract-20261103",
       "sources": [
         "monitor/collector/collector.cxx",
         "monitor/http/main.cxx",
@@ -18,7 +18,8 @@
         "server/logic/ngx_c_slogic.cxx",
         "server/net/ngx_c_socket_request.cxx",
         "server/misc/ngx_c_threadpool.cxx",
-        "server/include/ngx_request_timings.h"
+        "server/include/ngx_request_timings.h",
+        "server/logic/ngx_redis_stream.cxx"
       ]
     },
     {

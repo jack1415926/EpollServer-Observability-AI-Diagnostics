@@ -16,6 +16,7 @@
 #include <pthread.h>   //多线程
 #include <memory>
 #include <chrono>
+#include <sstream>
 
 #include "ngx_c_conf.h"
 #include "ngx_macro.h"
@@ -30,6 +31,15 @@
 #include "ngx_c_mysql_connpool.h"
 #include "ngx_c_mysql_dao.h"
 #include "ngx_c_user_cache.h"
+#include "ngx_redis_stream.h"
+
+static const char kRateLimitScript[] = R"(
+          local current = redis.call('INCR',KEYS[1])
+            if current == 1 then
+                redis.call('EXPIRE',KEYS[1],tonumber(ARGV[1]))
+            end
+            return current
+    )";
 
 //定义成员函数指针
 typedef bool (CLogicSocket::*handler)(  lpngx_connection_t pConn,      //连接池中连接的指针
@@ -118,6 +128,8 @@ CLogicSocket::CLogicSocket()
 //析构函数
 CLogicSocket::~CLogicSocket()
 {
+    StopAsyncPing();
+    m_redisStream.reset();
     if(m_pRedis){
         delete m_pRedis;
         m_pRedis = nullptr;
@@ -143,6 +155,7 @@ bool CLogicSocket::InitializeRedis()
         m_redisRateLimitWindowSec = 60;
     if (m_redisRateLimitMaxRequests <= 0)
         m_redisRateLimitMaxRequests = 20;
+    m_redisRateLimitWindowArg = std::to_string(m_redisRateLimitWindowSec);
 
     try{
         sw::redis::ConnectionOptions conn_opts;
@@ -154,13 +167,40 @@ bool CLogicSocket::InitializeRedis()
 
         sw::redis::ConnectionPoolOptions pool_opts;
         pool_opts.wait_timeout = std::chrono::milliseconds(5000);
-        pool_opts.size = 10; // 连接池大小，根据需要调整
+        const int pool_size = p_config->GetIntDefault("RedisPoolSize", 10);
+        pool_opts.size = pool_size > 0 ? pool_size : 10;
 
         m_pRedis = new sw::redis::Redis(conn_opts, pool_opts);
+        ngx_log_error_core(NGX_LOG_NOTICE,0,"Worker %P Redis池大小=%d", ngx_pid, static_cast<int>(pool_opts.size));
     }catch (const sw::redis::Error &e) {
         ngx_log_stderr(0,"CLogicSocket::InitializeRedis()中创建Redis连接池失败: %s", e.what());
         return false;
     }
+
+    if (m_redisRateLimitEnabled) {
+        try {
+            LoadRedisRateLimitScript();
+        } catch (const sw::redis::Error &e) {
+            ngx_log_stderr(0,"L2 Redis Lua 预加载失败（请求时重试）： %s", e.what());
+        }
+        if (p_config->GetIntDefault("RedisRateLimitStreamEnable", 0) != 0) {
+            try {
+                m_redisStream.reset(new CRedisRateLimitStream(kRateLimitScript, m_redisRateLimitSha, m_redisRateLimitWindowArg));
+            } catch (const std::exception &e) {
+                ngx_log_stderr(0,"Redis I/O线程初始化失败： %s", e.what());
+                return false;
+            }
+            ngx_log_error_core(NGX_LOG_NOTICE,0,"Worker %P Redis固定I/O流水线启用（仅Ping）", ngx_pid);
+        }
+    }
+
+    m_asyncPingEnabled = m_redisRateLimitEnabled && p_config->GetIntDefault("RedisRateLimitAsyncEnable", 0) != 0;
+    if (m_asyncPingEnabled && !m_redisStream) {
+        ngx_log_stderr(0,"Redis异步Ping需要RedisRateLimitStreamEnable=1");
+        return false;
+    }
+    if (m_asyncPingEnabled)
+        ngx_log_error_core(NGX_LOG_NOTICE,0,"Worker %P Redis异步Ping启用，上限128（含续处理）", ngx_pid);
 
     ngx_log_error_core(NGX_LOG_NOTICE,0,
         "Worker %P Redis连接池创建成功，限流=%s，窗口=%d秒，阈值=%d",
@@ -169,11 +209,132 @@ bool CLogicSocket::InitializeRedis()
     return true;
 }
 
+void CLogicSocket::LoadRedisRateLimitScript()
+{
+    // Failed loads leave the flag unset; successful publication is safe for all business threads.
+    std::call_once(m_redisRateLimitScriptOnce, [this] {
+        m_redisRateLimitSha = m_pRedis->script_load(kRateLimitScript);
+    });
+}
+
+long long CLogicSocket::RedisRateLimitCount(const std::string &key)
+{
+    LoadRedisRateLimitScript();
+    try {
+        return m_pRedis->evalsha<long long>(m_redisRateLimitSha, {key}, {m_redisRateLimitWindowArg});
+    } catch (const sw::redis::ReplyError &e) {
+        // Only NOSCRIPT guarantees no increment occurred; never retry an ambiguous I/O failure.
+        if (strncmp(e.what(), "NOSCRIPT ", 9) != 0)
+            throw;
+        m_pRedis->script_load(kRateLimitScript);
+        return m_pRedis->evalsha<long long>(m_redisRateLimitSha, {key}, {m_redisRateLimitWindowArg});
+    }
+}
+
 void CLogicSocket::Shutdown_subproc()
 {
     CSocekt::Shutdown_subproc(); // all users of Redis have joined
+    if (m_redisStream) {
+        const auto stats = m_redisStream->Stop();
+        std::ostringstream line;
+        line << "{\"pid\":" << ngx_pid << ",\"commands\":" << stats.commands
+             << ",\"batches\":" << stats.batches << ",\"max_in_flight\":" << stats.max_in_flight
+             << ",\"completions\":" << stats.completions << ",\"notifications\":" << stats.notifications
+             << ",\"callbacks\":" << stats.callbacks << ",\"callback_errors\":" << stats.callback_errors
+             << ",\"wakeups\":" << stats.wakeups << ",\"owner_cpu_ns\":" << stats.owner_cpu_ns
+             << ",\"batch_sizes\":[";
+        for (std::size_t i=0;i<stats.batch_sizes.size();++i) line << (i ? "," : "") << stats.batch_sizes[i];
+        line << "]}";
+        ngx_log_error_core(NGX_LOG_NOTICE,0,"RedisStreamStats %s", line.str().c_str());
+        m_redisStream.reset();
+    }
     delete m_pRedis;
     m_pRedis = nullptr;
+}
+
+struct CLogicSocket::AsyncPing {
+    CLogicSocket &owner;
+    char *buffer;
+    lpngx_connection_t conn;
+    uint64_t sequence;
+    std::string ip;
+    uint64_t started;
+    long long count=0;
+    std::exception_ptr error;
+    AsyncPing(CLogicSocket &owner,char *buffer,lpngx_connection_t conn,std::string ip)
+        :owner(owner),buffer(buffer),conn(conn),sequence(conn->iCurrsequence),ip(std::move(ip)),
+         started(owner.m_redisRateLimitTimingEnabled ? RequestTimingNow() : 0) {
+        ++conn->activeJobs;++owner.m_asyncPingPending;
+    }
+    ~AsyncPing() {
+        CMemory::GetInstance()->FreeMemory(buffer);
+        --conn->activeJobs;--owner.m_asyncPingPending;
+    }
+};
+
+bool CLogicSocket::TryAsyncPing(char *buffer)
+{
+    if (!m_asyncPingEnabled) return false;
+    auto packet=reinterpret_cast<LPCOMM_PKG_HEADER>(buffer+m_iLenMsgHeader);
+    // Only a valid bodyless Ping enters the new path; other frames retain existing validation.
+    if (ntohs(packet->msgCode)!=_CMD_PING || ntohs(packet->pkgLen)!=m_iLenPkgHeader || packet->crc32!=0)
+        return false;
+    std::lock_guard<std::mutex> gate(m_asyncSubmitMutex);
+    if (m_asyncPingStopping || m_asyncPingPending>=MaxAsyncPings) {
+        CMemory::GetInstance()->FreeMemory(buffer);return true;
+    }
+    auto header=reinterpret_cast<LPSTRUC_MSG_HEADER>(buffer);
+    auto conn=header->pConn;
+    std::shared_ptr<AsyncPing> request;
+    {
+        std::lock_guard<std::recursive_mutex> lock(conn->ioMutex);
+        if (conn->fd==-1 || conn->iCurrsequence!=header->iCurrsequence) {
+            CMemory::GetInstance()->FreeMemory(buffer);return true;
+        }
+        u_char text[100]={0};ngx_sock_ntop(&conn->s_sockaddr,0,text,sizeof(text));
+        try { request=std::make_shared<AsyncPing>(*this,buffer,conn,reinterpret_cast<const char*>(text)); }
+        catch (...) { CMemory::GetInstance()->FreeMemory(buffer);return true; }
+    }
+    try {
+        m_redisStream->Submit("RateLimit:"+request->ip,[this,request](long long count,std::exception_ptr error) {
+            if (m_redisRateLimitTimingEnabled) m_redisRateLimitTiming.Observe(request->started,RequestTimingNow());
+            if (m_asyncPingStopping) return; // shutdown cancels, never converts cancellation to fail-open
+            request->count=count;request->error=error;
+            // Rejection/destruction of this closure releases the message, connection token and permit.
+            g_threadpool.inContinuationQueueAndSignal([this,request]{ResumeAsyncPing(request);});
+        });
+    } catch (const CRedisRateLimitStream::Overloaded &) {
+        // Local rejection consumes the message without running business or failing open.
+    } catch (const std::exception &e) {
+        ngx_log_stderr(0,"Redis异步Ping提交失败，丢弃请求：%s",e.what());
+    }
+    return true;
+}
+
+void CLogicSocket::ResumeAsyncPing(const std::shared_ptr<AsyncPing> &request)
+{
+    if (m_asyncPingStopping) return;
+    {
+        std::lock_guard<std::recursive_mutex> lock(request->conn->ioMutex);
+        if (request->conn->fd==-1 || request->conn->iCurrsequence!=request->sequence) return;
+    }
+    if (request->error) {
+        try { std::rethrow_exception(request->error); }
+        catch (const sw::redis::Error &e) {
+            ngx_log_stderr(0,"L2 Redis Lua 限流异常（服务降级放行）： %s",e.what());
+        }
+    } else if (request->count>m_redisRateLimitMaxRequests) {
+        AddIpToBlacklist(request->ip,m_redisRateLimitWindowSec);return;
+    }
+    _HandlePing(request->conn,reinterpret_cast<LPSTRUC_MSG_HEADER>(request->buffer),nullptr,0);
+    m_requestCounters.Completed();
+}
+
+void CLogicSocket::StopAsyncPing()
+{
+    if (!m_asyncPingEnabled) return;
+    { std::lock_guard<std::mutex> gate(m_asyncSubmitMutex);m_asyncPingStopping=true; }
+    if (m_redisStream) m_redisStream->Stop();
 }
 
 //业务线程分发入口处理
@@ -240,26 +401,13 @@ void CLogicSocket::threadRecvProcFunc(char *pMsgBuf)
     std::string client_ip((const char*)ip_text);
     try
     {
-        //Lua限流脚本：利用自增特性原子操作，第一次自增时赋予过期时间60秒
-        //逻辑：将键值+1。如果加完后是1（说明是新来的），则给它设置过期时间。最后返回计数值
-        std::string lua_script = R"(
-          local current = redis.call('INCR',KEYS[1])
-            if current == 1 then
-                redis.call('EXPIRE',KEYS[1],tonumber(ARGV[1]))
-            end
-            return current
-    )";
     std::string redis_key = "RateLimit:" + client_ip;
 
-    //执行Luae脚本，（传一个Key：IP,传一个Arg：60秒过期时间）
     long long current_count;
     {
     CScopedTiming timing(m_redisRateLimitTiming, m_redisRateLimitTimingEnabled);
-    current_count = m_pRedis->eval<long long>(
-        lua_script,
-        {redis_key},//KEYS数组
-        {std::to_string(m_redisRateLimitWindowSec)}//ARGV数组
-    );
+    current_count = m_redisStream && imsgCode == _CMD_PING
+        ? m_redisStream->Count(redis_key) : RedisRateLimitCount(redis_key);
     }
     //核心判断：同一IP在配置窗口内发包超过阈值，就认为是恶意攻击。
     //在测试QPS时放开限制，正式环境根据实际情况调整这个阈值
@@ -272,6 +420,9 @@ void CLogicSocket::threadRecvProcFunc(char *pMsgBuf)
       }
     }
 
+    catch(const CRedisRateLimitStream::Overloaded &){
+        return; // reject local overload before business; do not treat it as a Redis fail-open
+    }
     catch(const sw::redis::Error &e){
         //Redis如果挂了，或者网络抖动，为了不让整个服务器瘫痪，我们仅打印日志，放行请求（降级处理）
         ngx_log_stderr(0,"L2 Redis Lua 限流异常（服务降级放行）： %s", e.what());

@@ -1,0 +1,11 @@
+--- a/server/misc/ngx_c_threadpool.cxx
++++ b/server/misc/ngx_c_threadpool.cxx
+@@ -9,7 +9,7 @@
+ #include "ngx_macro.h"
+ 
+ //静态成员初始化
+-pthread_mutex_t CThreadPool::m_pthreadMutex = PTHREAD_MUTEX_INITIALIZER;  //#define PTHREAD_MUTEX_INITIALIZER ((pthread_mutex_t) -1)
++pthread_mutex_t CThreadPool::m_pthreadMutex = PTHREAD_ADAPTIVE_MUTEX_INITIALIZER_NP;  //#define PTHREAD_MUTEX_INITIALIZER ((pthread_mutex_t) -1)
+ pthread_cond_t CThreadPool::m_pthreadCond = PTHREAD_COND_INITIALIZER;     //#define PTHREAD_COND_INITIALIZER ((pthread_cond_t) -1)
+ bool CThreadPool::m_shutdown = false;    //刚开始标记整个线程池的线程是不退出的      
+ 

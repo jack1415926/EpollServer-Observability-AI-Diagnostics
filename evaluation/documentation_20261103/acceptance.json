@@ -1,0 +1,69 @@
+{
+  "date": "2026-11-03",
+  "scope": "documentation consolidation and source-contract publication checks; no new product or performance changes",
+  "head_before": "6b48a85ed4ea206a8e0137fb30caa281f6dee268",
+  "merged_files": {
+    "docs/REDIS_STREAM_STAGE1.md": "docs/REDIS_ASYNC_PING.md#stage1-history",
+    "docs/REDIS_STREAM_SUBMIT.md": "docs/REDIS_ASYNC_PING.md#submit-contract",
+    "docs/REDIS_PIPELINE_DESIGN_REVIEW.md": "docs/REDIS_PIPELINE_TRIAL.md#design-review"
+  },
+  "current_entrypoints": [
+    "README.md",
+    "docs/CURRENT_STATUS.md",
+    "docs/SESSION_HANDOFF.md",
+    "docs/DOCUMENTATION_GUIDE.md",
+    "docs/PERFORMANCE_ROADMAP.md"
+  ],
+  "local_link_check": {
+    "markdown_files": 84,
+    "local_links_checked": 434,
+    "errors": []
+  },
+  "knowledge_validation": {
+    "regressions_passed": 27,
+    "reviewed_sources": 29,
+    "fixed_topics": 9,
+    "catalog_revision": "async-ping-contract-20261103",
+    "policy_version": "docs-consolidation-20261103"
+  },
+  "product_test_and_existing_evidence_files_unchanged_this_turn": true,
+  "local_config_preserved": true,
+  "new_service_or_performance_runs": false,
+  "remote_model_calls": false,
+  "index_rebuild": false,
+  "history_measurements_or_old_hashes_rewritten": false,
+  "changed_initial_files": [
+    "README.md",
+    "diagnosis/corpus_policy.json",
+    "diagnosis/knowledge/catalog.json",
+    "diagnosis/knowledge/runtime_contract.md",
+    "diagnosis/observation_contracts.json",
+    "docs/CURRENT_STATUS.md",
+    "docs/DECISIONS.md",
+    "docs/PERFORMANCE_ROADMAP.md",
+    "docs/T7_REQUEST_TIMINGS.md",
+    "docs/upstream/CURRENT_STATUS_AND_NEXT_STEPS.md",
+    "docs/REDIS_ASYNC_PING.md",
+    "docs/REDIS_PIPELINE_DESIGN_REVIEW.md",
+    "docs/REDIS_PIPELINE_TRIAL.md",
+    "docs/REDIS_STREAM_STAGE1.md",
+    "docs/REDIS_STREAM_SUBMIT.md",
+    "docs/SESSION_HANDOFF.md"
+  ],
+  "sha256": {
+    "README.md": "7834a58ad310f41bebf259a7a6cca03ff6fe541586eb8f215824a520c7ac9ac7",
+    "diagnosis/corpus_policy.json": "c3b1c001f84bb0c81378d7795fad495ce6a9add6cf8d1734a1fd5c583c4a6772",
+    "diagnosis/knowledge/catalog.json": "bd623d85c47b9776caa2f55d3d0703feb54979fb20c19f3bcd1cfaae424f222e",
+    "diagnosis/knowledge/runtime_contract.md": "013e72091803c96d6173a0d2d6456abff3760678df9818bbd63a04c0651a9f18",
+    "diagnosis/observation_contracts.json": "6f38bf9644f05fd68e6ddaca9d7b06bb9737e16e92c6ad8ee50e0eff3911dacf",
+    "docs/CURRENT_STATUS.md": "3d517a2d505aaa96293d3c7144cfc308b35a0cf59431df6cc8c318f523248fc4",
+    "docs/DECISIONS.md": "59dbafda8aeab8b6da8a050d0a35c0f5c254d78ac65be930ca895acfe3f71188",
+    "docs/PERFORMANCE_ROADMAP.md": "f92e79b73a7da025db0e7f3582c49edd49fc14c5c57036b3d359f2033de38510",
+    "docs/T7_REQUEST_TIMINGS.md": "57787185d9b1ddf5884af826fd36116fe6b9f0b53e312aa04b686cc983743f49",
+    "docs/upstream/CURRENT_STATUS_AND_NEXT_STEPS.md": "2435901f8cca0a7f9283d2d968eb4f5e541b2ddfc8b1e0651a3ba07522dc2b51",
+    "docs/REDIS_ASYNC_PING.md": "2371b9046e4cce32ca2f6bc3c1aa77651bce65b6bd1ddbef3f13acc2d4a069be",
+    "docs/REDIS_PIPELINE_TRIAL.md": "d9a97406209b383fab38d37a141b07edaf7ccec468162d7729fc28dc6db4c01b",
+    "docs/SESSION_HANDOFF.md": "2e4d551cb0f8fe4d08db44eea874364c6b3b342ff8f6cfc6692b92d63a03fc8e"
+  },
+  "archived_patch_whitespace_policy": "evaluation/**/trial.patch -whitespace; preserve original patch bytes and historical SHA rather than stripping context whitespace"
+}

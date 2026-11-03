@@ -7,6 +7,7 @@
 #include <ctime>
 #include <pthread.h>
 #include <atomic>   //c++11里的原子操作
+#include <functional>
 #include "ngx_request_timings.h"
 
 //线程池相关类
@@ -27,6 +28,7 @@ public:
 
     // Ownership transfers only on success; the caller releases rejected messages.
     bool inMsgRecvQueueAndSignal(char *buf, size_t bytes);
+    bool inContinuationQueueAndSignal(std::function<void()> work);
     static constexpr size_t MaxReceiveQueueBytes = 64 * 1024 * 1024;
     static constexpr int MaxReceiveQueueMessages = 4096;
     void Call();                                    //来任务了，调一个线程池中的线程下来干活  
@@ -67,7 +69,8 @@ private:
     std::vector<ThreadItem *>  m_threadVector;      //线程 容器，容器里就是各个线程了 
 
     //接收消息队列相关
-    struct ReceiveMessage { char *buffer; size_t bytes; uint64_t queuedNs; };
+    struct ReceiveMessage { char *buffer; size_t bytes; uint64_t queuedNs; std::function<void()> continuation; };
+    bool Enqueue(ReceiveMessage message);
     CRequestTimings m_timings;
     std::list<ReceiveMessage>  m_MsgRecvQueue;
     size_t m_receiveQueueBytes = 0; // guarded by m_pthreadMutex

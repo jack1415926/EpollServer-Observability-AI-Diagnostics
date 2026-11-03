@@ -61,7 +61,7 @@ python3 testscript/test_get_user_info.py --host 127.0.0.1 --port 8080 \
 
 ## 文档入口
 
-- [README](../README.md)：项目介绍与快速启动。
+- [当前仓库README](../../README.md)：当前项目介绍与快速启动（原上游相对入口按归档位置修正）。
 - [性能验证](PERFORMANCE_VALIDATION.md)：最终条件、结果、解释与简历口径。
 - [压测问题定位](PERFORMANCE_TROUBLESHOOTING.md)：单进程减半、多进程选择和 Redis 成本的证据链。
 - [停机验收](SHUTDOWN_VALIDATION.md)：优雅退出行为和复现命令。

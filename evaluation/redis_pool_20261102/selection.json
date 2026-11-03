@@ -1,0 +1,23 @@
+{
+  "screen_actual_requests_per_round": 2000000,
+  "choices": [
+    {
+      "pool_size": 20,
+      "eligible": true,
+      "redis_on_qps": 72624.673
+    },
+    {
+      "pool_size": 4,
+      "eligible": false,
+      "redis_on_qps": 66957.216
+    }
+  ],
+  "selected": 20,
+  "formal_sizes": [
+    10,
+    20
+  ],
+  "formal_requests_per_round": 2000000,
+  "formal_order": "original 12-round two-configuration order",
+  "no_screen_samples_in_confirmation": true
+}

@@ -28,6 +28,8 @@ def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument('--output', type=Path, required=True)
     parser.add_argument('--binary', type=Path, default=ROOT/'server/nginx')
+    parser.add_argument('--stream', action='store_true', help='validate fixed-owner Ping admission timing')
+    parser.add_argument('--async-ping', action='store_true', help='validate Redis timing across asynchronous Ping admission')
     args = parser.parse_args()
     args.binary = args.binary.resolve(strict=True)
     root = args.output.resolve(); root.mkdir(mode=0o700, parents=True, exist_ok=False)
@@ -53,7 +55,9 @@ def main():
             port=free_port();http_port=free_port();metrics=directory/'metrics';config=directory/'nginx.conf'
             while http_port==port:http_port=free_port()
             overrides={'WorkerProcesses':1,'WorkerSnapshotEnable':1,'WorkerSnapshotDirectory':str(metrics),
-                'RedisRateLimitEnable':int(enabled),'RedisRateLimitMaxRequests':100000000,'Sock_FloodAttackKickEnable':0}
+                'RedisRateLimitEnable':int(enabled),'RedisRateLimitMaxRequests':100000000,'Sock_FloodAttackKickEnable':0,
+                'RedisRateLimitStreamEnable':int(args.stream or args.async_ping),
+                'RedisRateLimitAsyncEnable':int(args.async_ping)}
             lines=[line for line in configure(source,port).splitlines()
                    if not ((m:=re.match(r'\s*([A-Za-z0-9_]+)\s*=',line)) and m[1] in overrides)]
             config.write_text('\n'.join(lines+[f'{k} = {v}' for k,v in overrides.items()])+'\n');config.chmod(0o600)
@@ -125,7 +129,8 @@ def main():
             write(directory/'cleanup.json',{'confirmed':True,'tcp_pid':tcp.pid,'worker_pids':workers,'tcp_port':port,'http_port':http_port})
     require(closed(6379),'Redis port still occupied')
     require(hashlib.sha256((ROOT/'server/nginx.conf').read_bytes()).hexdigest()==config_hash,'local config changed')
-    write(root/'summary.json',{'results':results,'cleanup_confirmed':True,'local_config_sha256':config_hash})
+    write(root/'summary.json',{'results':results,'cleanup_confirmed':True,'local_config_sha256':config_hash,
+        'async_ping':args.async_ping})
     print('PASS: normal, controlled Redis delay, exception/fail-open, disabled, HTTP and diagnosis; owned resources exited')
 
 

@@ -1,0 +1,102 @@
+{
+  "sample_every": 64,
+  "samples": 32575,
+  "waited_samples": 10098,
+  "scope": "Worker lifetime: startup + same-connection warmup + measurement",
+  "stages": {
+    "fetch": {
+      "mean_us": 240.72585534919418,
+      "p50_upper_bound_us": 1,
+      "p95_upper_bound_us": 2500,
+      "buckets": [
+        22252,
+        195,
+        26,
+        143,
+        294,
+        551,
+        1677,
+        2176,
+        2601,
+        2240,
+        378,
+        42,
+        0,
+        0,
+        0,
+        0
+      ]
+    },
+    "condition_wait": {
+      "mean_us": 239.96775871066768,
+      "p50_upper_bound_us": 1,
+      "p95_upper_bound_us": 2500,
+      "buckets": [
+        22485,
+        7,
+        18,
+        130,
+        290,
+        547,
+        1674,
+        2169,
+        2603,
+        2232,
+        378,
+        42,
+        0,
+        0,
+        0,
+        0
+      ]
+    },
+    "held": {
+      "mean_us": 291.59337402916344,
+      "p50_upper_bound_us": 250,
+      "p95_upper_bound_us": 1000,
+      "buckets": [
+        0,
+        0,
+        0,
+        69,
+        1092,
+        3653,
+        11592,
+        12016,
+        3774,
+        371,
+        8,
+        0,
+        0,
+        0,
+        0,
+        0
+      ]
+    },
+    "release": {
+      "mean_us": 4.248921442824252,
+      "p50_upper_bound_us": 1,
+      "p95_upper_bound_us": 10,
+      "buckets": [
+        19261,
+        10503,
+        1560,
+        472,
+        310,
+        234,
+        176,
+        45,
+        12,
+        2,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0
+      ]
+    }
+  },
+  "waited_percent": 30.999232540291633,
+  "condition_wait_share_percent": 44.72269894204734
+}

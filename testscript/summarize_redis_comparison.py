@@ -59,7 +59,7 @@ def timing_windows(samples, allocation):
 
 def summarize(root):
     summary = json.loads((root/'summary.json').read_text())
-    require(summary['scope'] in ('redis_comparison_formal','optimization_comparison_formal','implementation_comparison_formal','thread_comparison_formal','thread_screen') and summary['cleanup_confirmed'], 'completed formal comparison required')
+    require(summary['scope'] in ('redis_comparison_formal','optimization_comparison_formal','implementation_comparison_formal','thread_comparison_formal','thread_screen','pool_comparison_formal','pool_screen') and summary['cleanup_confirmed'], 'completed formal comparison required')
     rounds = []
     for run in summary['runs']:
         directory = root/run['directory']

@@ -16,6 +16,7 @@
 void ngx_log_stderr(int, const char*, ...) {}
 
 struct TestSocket {
+    bool TryAsyncPing(char *) { return false; }
     std::atomic<int> processed{0};
     std::mutex mutex;
     std::condition_variable ready;

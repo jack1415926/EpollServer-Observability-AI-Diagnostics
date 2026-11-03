@@ -1,0 +1,366 @@
+{
+  "date": "2026-11-03",
+  "scope": "one exploratory Redis-on round per mode, not a stable gain confirmation",
+  "same_o2_binary_sha256": "9c9c666a4199a4a462b47d4c23668b96a6177a00c6db35bd5e6f99b24cff623d",
+  "fixed": {
+    "workers": 4,
+    "business_threads": 120,
+    "redis_pool_size": 10,
+    "server_cpus": "0-3",
+    "client_cpus": "4-11",
+    "monitor": "full",
+    "concurrency": 200,
+    "connections_per_worker": [
+      49,
+      51
+    ],
+    "measurement_per_mode": 2000000,
+    "warmup_per_mode": 100000,
+    "latency_sample_every": 100
+  },
+  "order": [
+    "sync",
+    "stream_wait",
+    "async"
+  ],
+  "measured": {
+    "sync": {
+      "qps": 69783.27,
+      "successful": 2000000,
+      "failed": 0,
+      "not_attempted": 0,
+      "latency_ms": {
+        "sample_count": 20000,
+        "mean": 2.827,
+        "p50": 2.763,
+        "p95": 4.489,
+        "p99": 5.694,
+        "max": 18.872
+      },
+      "observed_worker_total_threads": {
+        "15489": 125,
+        "15490": 125,
+        "15491": 125,
+        "15492": 125
+      },
+      "observed_redis_connections": {
+        "15489": 10,
+        "15490": 10,
+        "15491": 10,
+        "15492": 10
+      },
+      "worker_load": {
+        "15492": {
+          "connections": 51,
+          "attempted": 510000,
+          "successful": 510000,
+          "failed": 0,
+          "warmup_successful": 25500
+        },
+        "15489": {
+          "connections": 49,
+          "attempted": 490000,
+          "successful": 490000,
+          "failed": 0,
+          "warmup_successful": 24500
+        },
+        "15490": {
+          "connections": 50,
+          "attempted": 500000,
+          "successful": 500000,
+          "failed": 0,
+          "warmup_successful": 25000
+        },
+        "15491": {
+          "connections": 50,
+          "attempted": 500000,
+          "successful": 500000,
+          "failed": 0,
+          "warmup_successful": 25000
+        }
+      },
+      "source_directory": "/home/yzy/epoll-observability/artifacts/redis-async-qps-20261103/runs/measured/01-sync-redis_on",
+      "report_sha256": "305ff35ae47b87f559de08151dd2fb1b5487367843f14245cc5fa1a21b74fc53",
+      "resource_sha256": "2c05ac9dfbaff23c4a2b93869d1d21fe6f6c181f6653c131549b48078494eca2",
+      "stream_stats_sums": null
+    },
+    "stream_wait": {
+      "qps": 68318.337,
+      "successful": 2000000,
+      "failed": 0,
+      "not_attempted": 0,
+      "latency_ms": {
+        "sample_count": 20000,
+        "mean": 2.851,
+        "p50": 2.777,
+        "p95": 4.502,
+        "p99": 5.416,
+        "max": 10.172
+      },
+      "observed_worker_total_threads": {
+        "16291": 126,
+        "16292": 126,
+        "16293": 126,
+        "16294": 126
+      },
+      "observed_redis_connections": {
+        "16291": 2,
+        "16292": 2,
+        "16293": 2,
+        "16294": 2
+      },
+      "worker_load": {
+        "16291": {
+          "connections": 51,
+          "attempted": 510000,
+          "successful": 510000,
+          "failed": 0,
+          "warmup_successful": 25500
+        },
+        "16294": {
+          "connections": 51,
+          "attempted": 510000,
+          "successful": 510000,
+          "failed": 0,
+          "warmup_successful": 25500
+        },
+        "16292": {
+          "connections": 49,
+          "attempted": 490000,
+          "successful": 490000,
+          "failed": 0,
+          "warmup_successful": 24500
+        },
+        "16293": {
+          "connections": 49,
+          "attempted": 490000,
+          "successful": 490000,
+          "failed": 0,
+          "warmup_successful": 24500
+        }
+      },
+      "source_directory": "/home/yzy/epoll-observability/artifacts/redis-async-qps-20261103/runs/measured/02-stream_wait-redis_on",
+      "report_sha256": "8e0a8723a115303ddfe6366a690552e7b39bbdb307b53a8167c2ba9e3c9f431f",
+      "resource_sha256": "85b8718354c47f231d1f71be71d16fc2e782bb574cb9be1a2d0e7676014e80ce",
+      "stream_stats_sums": {
+        "commands": 2100000,
+        "completions": 2100000,
+        "notifications": 2100000,
+        "callbacks": 0,
+        "callback_errors": 0
+      }
+    },
+    "async": {
+      "qps": 73751.59,
+      "successful": 2000000,
+      "failed": 0,
+      "not_attempted": 0,
+      "latency_ms": {
+        "sample_count": 20000,
+        "mean": 2.654,
+        "p50": 2.587,
+        "p95": 4.068,
+        "p99": 4.904,
+        "max": 8.304
+      },
+      "observed_worker_total_threads": {
+        "17106": 126,
+        "17107": 126,
+        "17108": 126,
+        "17109": 126
+      },
+      "observed_redis_connections": {
+        "17106": 2,
+        "17107": 2,
+        "17108": 2,
+        "17109": 2
+      },
+      "worker_load": {
+        "17108": {
+          "connections": 49,
+          "attempted": 490000,
+          "successful": 490000,
+          "failed": 0,
+          "warmup_successful": 24500
+        },
+        "17109": {
+          "connections": 51,
+          "attempted": 510000,
+          "successful": 510000,
+          "failed": 0,
+          "warmup_successful": 25500
+        },
+        "17106": {
+          "connections": 51,
+          "attempted": 510000,
+          "successful": 510000,
+          "failed": 0,
+          "warmup_successful": 25500
+        },
+        "17107": {
+          "connections": 49,
+          "attempted": 490000,
+          "successful": 490000,
+          "failed": 0,
+          "warmup_successful": 24500
+        }
+      },
+      "source_directory": "/home/yzy/epoll-observability/artifacts/redis-async-qps-20261103/runs/measured/03-async-redis_on",
+      "report_sha256": "c3f3dc9a94d38847c6a02ed902600008dd33611b243b21349524d0edfb13046d",
+      "resource_sha256": "d7903affc3fdf474d96d4decf3c882e6955ec4f636ffeff367d9881a0dc4d850",
+      "stream_stats_sums": {
+        "commands": 2100000,
+        "completions": 2100000,
+        "notifications": 0,
+        "callbacks": 2100000,
+        "callback_errors": 0
+      }
+    }
+  },
+  "comparisons": {
+    "stream_wait_vs_sync": {
+      "qps_change_percent": -2.0992610406477152,
+      "p95_change_percent": 0.28959679215860845
+    },
+    "async_vs_sync": {
+      "qps_change_percent": 5.686635206404045,
+      "p95_change_percent": -9.378480730674987
+    },
+    "async_vs_stream_wait": {
+      "qps_change_percent": 7.952847271443386,
+      "p95_change_percent": -9.64015992892049
+    }
+  },
+  "request_totals": {
+    "measured": 6000000,
+    "measured_warmup": 300000,
+    "smoke_measured": 60000,
+    "smoke_warmup": 30000,
+    "failed": 0,
+    "not_attempted": 0
+  },
+  "runner_regressions": {
+    "tests": 27,
+    "passed": true,
+    "log_sha256": "96409fe426615e32b08570bcd6850cb582d2047fdcbabdc05b41fd2d035b09a0",
+    "saved_real_async_and_disabled_rows_replayed": true
+  },
+  "resource_cleanup": {
+    "confirmed": true,
+    "ports": [
+      6379,
+      18080,
+      41811,
+      43587,
+      43941,
+      46125,
+      47089,
+      51241,
+      56969
+    ],
+    "round_services": [
+      {
+        "pid": 13102,
+        "start_ticks": 390997,
+        "port": 18080
+      },
+      {
+        "pid": 13658,
+        "start_ticks": 391245,
+        "port": 43941
+      },
+      {
+        "pid": 13887,
+        "start_ticks": 391605,
+        "port": 18080
+      },
+      {
+        "pid": 14447,
+        "start_ticks": 391833,
+        "port": 46125
+      },
+      {
+        "pid": 14673,
+        "start_ticks": 392193,
+        "port": 18080
+      },
+      {
+        "pid": 15234,
+        "start_ticks": 392416,
+        "port": 56969
+      },
+      {
+        "pid": 15488,
+        "start_ticks": 392771,
+        "port": 18080
+      },
+      {
+        "pid": 16044,
+        "start_ticks": 392994,
+        "port": 47089
+      },
+      {
+        "pid": 16290,
+        "start_ticks": 396256,
+        "port": 18080
+      },
+      {
+        "pid": 16850,
+        "start_ticks": 396479,
+        "port": 51241
+      },
+      {
+        "pid": 17105,
+        "start_ticks": 399841,
+        "port": 18080
+      },
+      {
+        "pid": 17666,
+        "start_ticks": 400064,
+        "port": 41811
+      }
+    ],
+    "private_mysql_data_removed": true,
+    "original_services_preserved": true,
+    "private_source_configs_removed": [
+      "/home/yzy/epoll-observability/artifacts/redis-async-qps-20261103/binaries/stream_wait/nginx.conf",
+      "/home/yzy/epoll-observability/artifacts/redis-async-qps-20261103/binaries/sync/nginx.conf",
+      "/home/yzy/epoll-observability/artifacts/redis-async-qps-20261103/binaries/async/nginx.conf"
+    ],
+    "round_configs_remaining": []
+  },
+  "original_services": {
+    "2317": {
+      "comm": "mysqld",
+      "start_ticks": 1051
+    }
+  },
+  "product_source_unchanged": true,
+  "local_config_preserved": true,
+  "local_config_sha256": "47824137d3869b5bd495d8cf8df4d0864e86c03c993731a95dbfb23186e39b2f",
+  "other_initial_worktree_files_preserved": true,
+  "runner_sha256": "e6fa4bbfd44fb3e2eaa8d476fd91daae0959b120dcc097a04570d611ec817946",
+  "sha256": {
+    "testscript/benchmark_monitor_overhead.py": "8c5fadf8a479feb007ca28640514efbfe3af640028c6b9a4149b857d333d9e10",
+    "testscript/test_monitor_overhead.py": "053af78d710204833e5dd3c789a55cb69bd381822effc04b45797045e151896b",
+    "testscript/tcp_stress_test.py": "9eaf63c64eaf0b64bed458b240fe5a36fa92a95d51861474941704cd37e12739",
+    "testscript/balanced_load.py": "9be009c9ced203f94d5271cdfe8ca4a2844adad4f68b1cd8d1c3304885bc7b32",
+    "testscript/performance_sampler.py": "f3165e33f7c0c3342ea9d832b526cae5da6a19e1c60715c4f538004503ff25fb",
+    "docs/REDIS_ASYNC_QPS_SHORT.md": "0a7d3dd57229b5628983f8edb88c0b4fa952f6fa1d32459d7f187bd911c2dd6e"
+  },
+  "limits": [
+    "One measured round per mode in fixed order; no reverse/interleaved confirmation",
+    "Redis enabled only; no generalization to other workloads or Redis-off mode",
+    "Same current binary, mode comparison; shared code overhead versus older builds was not isolated",
+    "No stable-gain claim; default experimental switches remain off"
+  ],
+  "not_performed": [
+    "parameter search",
+    "additional confirmation rounds",
+    "product implementation changes",
+    "deployment",
+    "model calls",
+    "index rebuild",
+    "commit/push"
+  ]
+}

@@ -1,0 +1,38 @@
+{
+  "sizes": [
+    10,
+    20,
+    4
+  ],
+  "worker_threads": 120,
+  "screen_requests_each": 1000000,
+  "formal_requests_each": 2000000,
+  "screen_order": [
+    [
+      10,
+      false
+    ],
+    [
+      20,
+      false
+    ],
+    [
+      4,
+      false
+    ],
+    [
+      4,
+      true
+    ],
+    [
+      20,
+      true
+    ],
+    [
+      10,
+      true
+    ]
+  ],
+  "selection": "Eligible non-baseline pools require Redis-on QPS >=102% of screen pool10, on-P95 <=105%, off-QPS >=95%, off-P95 <=110%. Rank eligible pools by Redis-on QPS; within 2% prefer smaller pool. Confirm only one against pool10 with independent 12 rounds; if none eligible, stop and preserve default10.",
+  "parameterized_binary_sha256": "0d65bd53778afe7be9c55d04b87328966629f2011725994706de793058ff8f96"
+}
