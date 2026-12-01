@@ -132,7 +132,7 @@ class BalancedLoadTests(unittest.TestCase):
                     process.join(timeout=3)
                     self.assertFalse(process.is_alive())
 
-    def run_real_balanced(self, bad_response=False, concurrency=8, tolerance=0):
+    def run_real_balanced(self, bad_response=False, concurrency=8, tolerance=0, client_engine='threads'):
         mp = multiprocessing.get_context('fork')
         processes = []
         previous_children = {p.pid for p in mp.active_children()}
@@ -154,6 +154,7 @@ class BalancedLoadTests(unittest.TestCase):
                                        balance_tolerance_percent=tolerance,
                                        host='127.0.0.1', port=context['tcp_port'], source_ip=None, timeout=1,
                                        socket_mode='kernel-timeout', receive_mode='into', validation_mode='strict',
+                                       client_engine=client_engine,
                                        warmup_per_client=3, requests_per_client=10, latency_mode='sampled',
                                        latency_sample_every=2, json_out=Path(folder) / 'result.json')
                 if bad_response:
@@ -161,6 +162,8 @@ class BalancedLoadTests(unittest.TestCase):
                         run_balanced(args)
                     failure = json.loads(args.json_out.with_suffix('.allocation-failure.json').read_text())
                     self.assertNotIn('measurement_started_unix_ms', failure)
+                    if client_engine == 'event-loop':
+                        self.assertIn('protocol_error', failure['client_error'])
                 else:
                     groups, duration, allocation = run_balanced(args)
                     self.assertGreater(duration, 0)
@@ -192,6 +195,10 @@ class BalancedLoadTests(unittest.TestCase):
 
     def test_bad_warmup_aborts_before_measurement_and_reaps_clients(self):
         self.run_real_balanced(bad_response=True)
+
+    def test_event_loop_preserves_balance_and_warmup_contract(self):
+        self.run_real_balanced(concurrency=9, tolerance=12, client_engine='event-loop')
+        self.run_real_balanced(bad_response=True, client_engine='event-loop')
 
     def test_unfillable_quota_is_bounded_and_closes_all_candidates(self):
         sockets = []

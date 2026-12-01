@@ -47,11 +47,15 @@ class MonitorOverheadTests(unittest.TestCase):
         worker['timings']['redis_rate_limit']={'sample_count_total':12,'invalid_total':0}
         self.assertTrue(benchmark.timing_samples_match(worker,12,True,True))
         self.assertFalse(benchmark.timing_samples_match(worker,12,True,False))
+        self.assertFalse(benchmark.timing_samples_match(worker,12,True,True,event_submit=True))
         worker['timings']['redis_rate_limit']['sample_count_total']=24
         self.assertFalse(benchmark.timing_samples_match(worker,12,True,True))
         worker['timings']['redis_rate_limit']['sample_count_total']=12
         worker['timings']['processing']['invalid_total']=1
         self.assertFalse(benchmark.timing_samples_match(worker,12,True,True))
+        for stage in ('queue_wait','processing'):
+            worker['timings'][stage]={'sample_count_total':12,'invalid_total':0}
+        self.assertTrue(benchmark.timing_samples_match(worker,12,True,True,event_submit=True))
 
     def test_disabled_redis_keeps_one_dispatch_and_null_redis_samples(self):
         worker={'timings':{stage:{'sample_count_total':10,'invalid_total':0}

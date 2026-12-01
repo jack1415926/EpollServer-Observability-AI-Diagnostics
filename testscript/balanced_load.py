@@ -7,8 +7,10 @@ import multiprocessing
 import os
 from fractions import Fraction
 from pathlib import Path
+from queue import Empty
 import socket
 import struct
+from threading import BrokenBarrierError
 import time
 
 from protocol import require
@@ -135,7 +137,7 @@ def verified_counts(context, connections):
     return dict(collections.Counter(actual.values()))
 
 
-def client_process(connections, indices, args, barrier, release, output):
+def client_process(connections, indices, args, barrier, release, output, event_loop=False):
     from tcp_stress_test import run_connected
     assigned = set(indices)
     for index, item in enumerate(connections):
@@ -165,12 +167,35 @@ def client_process(connections, indices, args, barrier, release, output):
             item['socket'].close()
 
     try:
-        with concurrent.futures.ThreadPoolExecutor(max_workers=len(indices)) as executor:
-            rows = list(executor.map(work, indices))
+        if event_loop:
+            from event_ping_load import run_event_group
+            items = [connections[index] for index in indices]
+            for item in items:
+                item['socket'].setblocking(False)
+            barrier.wait(timeout=30)
+            warmup = run_event_group(items, args.warmup_per_client, args, latency_mode='off')
+            errors = collections.Counter()
+            for _, result in warmup:
+                errors.update(result[3])
+            require(not errors, f'event-loop warmup failed: {dict(errors)}')
+            barrier.wait(timeout=90)
+            barrier.wait(timeout=30)
+            measured = run_event_group(items, args.requests_per_client, args, latency_mode=args.latency_mode)
+            barrier.wait(timeout=300)
+            require(release.wait(timeout=30), 'controller did not release retained sockets')
+            rows = [{'worker_pid': item['worker_pid'], 'endpoint': item['endpoint'],
+                     'started_perf_counter': started, 'warmup_successful': warmed[1], 'result': result}
+                    for item, (_, warmed), (started, result) in zip(items, warmup, measured)]
+        else:
+            with concurrent.futures.ThreadPoolExecutor(max_workers=len(indices)) as executor:
+                rows = list(executor.map(work, indices))
         output.put({'pid': os.getpid(), 'rows': rows})
     except BaseException as exc:
-        barrier.abort()
         output.put({'pid': os.getpid(), 'error': type(exc).__name__ + ': ' + str(exc)})
+        barrier.abort()
+    finally:
+        for index in indices:
+            connections[index]['socket'].close()
 
 
 def run_balanced(args):
@@ -179,7 +204,8 @@ def run_balanced(args):
             'balanced context does not match target port/Worker count')
     connections, prepared = prepare_connections(args, context)
     mp = multiprocessing.get_context('fork')
-    barrier = mp.Barrier(args.concurrency + 1)
+    event_loop = getattr(args, 'client_engine', 'threads') == 'event-loop'
+    barrier = mp.Barrier((args.processes if event_loop else args.concurrency) + 1)
     release, output = mp.Event(), mp.Queue()
     processes = []
     stage = 'client_startup'
@@ -190,7 +216,8 @@ def run_balanced(args):
         evidence['verified_counts']['before_warmup'] = verified_counts(context, connections)
         for index in range(args.processes):
             indices = list(range(index, len(connections), args.processes))
-            process = mp.Process(target=client_process, args=(connections, indices, args, barrier, release, output))
+            process = mp.Process(target=client_process,
+                                 args=(connections, indices, args, barrier, release, output, event_loop))
             process.start()
             processes.append(process)
         # The six clients retain their assigned inherited FDs; the controller keeps no extra socket owners.
@@ -242,6 +269,15 @@ def run_balanced(args):
         return groups, duration, evidence
     except BaseException as exc:
         failure = {**evidence, 'failed_stage': stage, 'error': type(exc).__name__ + ': ' + str(exc)}
+        if event_loop and isinstance(exc, BrokenBarrierError):
+            for _ in processes:
+                try:
+                    error = output.get(timeout=0.2).get('error', '')
+                except Empty:
+                    break
+                if error and not error.startswith('BrokenBarrierError:'):
+                    failure['client_error'] = error
+                    break
         if args.json_out:
             args.json_out.with_suffix('.allocation-failure.json').write_text(json.dumps(failure, indent=2) + '\n')
         raise ValueError('balanced load failed during ' + stage + ': ' + type(exc).__name__) from exc

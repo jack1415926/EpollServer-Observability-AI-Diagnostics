@@ -19,6 +19,7 @@
 #include "ngx_global.h"
 #include "ngx_func.h"
 #include "ngx_c_socket.h"
+#include "ngx_c_slogic.h"
 #include "ngx_c_memory.h"
 #include "ngx_c_lockmutex.h"  //自动释放互斥量的一个类
 
@@ -275,7 +276,8 @@ void CSocekt::ngx_wait_request_handler_proc_plast(lpngx_connection_t pConn,bool 
     if(isflood == false)
     {
         const auto header = reinterpret_cast<LPCOMM_PKG_HEADER>(pConn->precvMemPointer + m_iLenMsgHeader);
-        if (!g_threadpool.inMsgRecvQueueAndSignal(pConn->precvMemPointer,
+        if (!g_socket.TryAsyncPing(pConn->precvMemPointer, true) &&
+            !g_threadpool.inMsgRecvQueueAndSignal(pConn->precvMemPointer,
                                                 m_iLenMsgHeader + ntohs(header->pkgLen))) {
             CMemory::GetInstance()->FreeMemory(pConn->precvMemPointer);
             isflood = true; // caller closes this connection after resetting the receive state

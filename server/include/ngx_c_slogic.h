@@ -39,13 +39,14 @@ public:
 
 public:
 	virtual void threadRecvProcFunc(char *pMsgBuf);
-    bool TryAsyncPing(char *buffer); // true consumes the buffer, including local rejection
+    bool TryAsyncPing(char *buffer, bool fromEventLoop = false); // true consumes the buffer
     void StopAsyncPing(); // close submission gate and join callbacks before StopAll
 
 private:
     struct AsyncPing;
     void ResumeAsyncPing(const std::shared_ptr<AsyncPing> &request);
     bool m_asyncPingEnabled = false;
+    bool m_pingEventSubmitEnabled = false;
     std::atomic<bool> m_asyncPingStopping{false};
     std::mutex m_asyncSubmitMutex;
     std::atomic<unsigned> m_asyncPingPending{0};

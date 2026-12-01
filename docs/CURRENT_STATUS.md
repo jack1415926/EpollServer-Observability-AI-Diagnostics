@@ -1,6 +1,6 @@
 # 当前状态与待办
 
-更新：2026-11-03。本页是统一进度与优先级入口；以[已确认决策](DECISIONS.md)和当前需求为准。具体契约、命令和历史证据见[文档导航](DOCUMENTATION_GUIDE.md)，新会话见[接续说明](SESSION_HANDOFF.md)。
+更新：2026-12-02。本页是统一进度与优先级入口；以[已确认决策](DECISIONS.md)和当前需求为准。具体契约、命令和历史证据见[文档导航](DOCUMENTATION_GUIDE.md)，新会话见[接续说明](SESSION_HANDOFF.md)。
 
 ## 当前结论与下一批
 
@@ -8,14 +8,16 @@
 
 | 事项 | 当前准确状态 | 详细记录 |
 |---|---|---|
-| 当前本机容量 | 基础Ping三轮中位196,622 QPS（8CPU/200并发），Redis异步130,609（12CPU共享/400并发）；2110万测量零失败。不是绝对上限或代码收益 | [容量测试](PEAK_QPS_CAPACITY.md) |
-| P3异步 | 固定I/O、Submit、消息/activeJobs、128共同许可、已准入续处理和停机取消已实现；仅合法Ping、默认关闭 | [当前P3契约](REDIS_ASYNC_PING.md) |
+| 最近本机 Ping 容量 | 非阻塞客户端、12 CPU 同机共享，同批筛选四档。Redis 开启 400 并发三轮中位 181,122 QPS，关闭 800 并发三轮中位 253,160 QPS。四个正式候选合计 2,880 万次请求零失败 | [本次复核](BALANCED_WORKER_BENCHMARK.md#四档容量筛选与同批复核)、[历史容量](PEAK_QPS_CAPACITY.md) |
+| P3异步 | 固定 I/O、Submit、已准入续处理和停机取消仅接管合法 Ping。事件循环提交加回调作为默认关闭的选项保留，协程原型已撤回 | [当前P3契约](REDIS_ASYNC_PING.md) |
 | P3性能 | 原4CPU三模式短测中异步QPS +5.69%、P95 -9.38%，各模式只有一轮；容量复核不能代替同条件代码收益确认 | [短对照](REDIS_ASYNC_QPS_SHORT.md) |
 | 自适应互斥锁 | 仅试线程池队列锁，1200万测量下QPS -2.37%、P95/P99 +5.84%/+5.98%，已撤回，普通锁及原O0/O2恢复 | [试验记录](ADAPTIVE_MUTEX_TRIAL.md) |
 | P2a/P2b | 脚本缓存保留但重测吞吐持平；池20有本批负载+2.57%的确认，为可选值，默认10 | [脚本缓存](REDIS_SCRIPT_CACHE_OPTIMIZATION.md)、[连接池](REDIS_POOL_COMPARISON.md) |
 | 线程配置 | 默认120不变；旧同步负载8线程在Redis开启有收益、关闭有回退，公共约5%目标未稳定确认；不能直接外推新异步模型 | [线程对照](THREAD_COUNT_COMPARISON.md)、[公共配置](THREAD_COMMON_CONFIGURATION.md) |
 
 下一步候选及启动条件集中在[性能路线](PERFORMANCE_ROADMAP.md)：先区分稳定代码收益、负载端能力与CPU/Worker扩展，P4 I/O归属重构和P6百万目标尚未实施。是否继续由新需求决定；不重复已撤回的直接发送、协作流水线或自适应队列锁候选。
+
+均衡压测支持 `--client-engine event-loop`，六个发压进程在 200 并发对照中合计只用六个线程。Redis 开启的 600 和 800 并发已进入预热并出现回复超时，400 并发通过零失败正式复核。若继续核验高并发，先增加额度拒绝计数并比较同步、分批起跑。见[预热与已知容量边界](BALANCED_WORKER_BENCHMARK.md#预热与已知容量边界)。
 
 ## 已交付能力
 
@@ -28,7 +30,7 @@
 | 只读诊断 | 路由、检索/重排、八种工具、任务/报告持久化与页面；不执行Shell或自动修复 | [阶段5](STAGE_5_DIAGNOSIS.md) |
 | 诊断质量 | T6案例/T8实验读取初版已交付，T11/T12工程保护与残余限制保留；停止继续打磨，不宣称广泛准确性 | [任务状态](RAG_DIAGNOSIS_TODO.md)、[T11/T12](DIAGNOSIS_T11_T12_CLOSURE.md) |
 
-异步模式下queue_wait/processing按线程池分发采样，一个成功Ping通常两份；Redis样本仍一份，包含跨线程等待。Completed只在最终handler返回后加一次。processing缩短不能直接当成客户端延迟下降，各阶段P95不可相加。
+异步模式下 queue_wait/processing 按线程池分发采样。业务线程提交时，一个成功 Ping 通常有两份分发样本；事件循环提交时只有回调续处理的一份。Redis 样本仍是一份，包含跨线程等待。Completed 只在最终 handler 返回后加一次。各阶段 P95 不能相加，客户端延迟按独立样本计算。
 
 ## 性能与运行验证边界
 

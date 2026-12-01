@@ -1,6 +1,6 @@
 # P3 Redis固定I/O、Submit与Ping异步续处理
 
-更新：2026-11-03。本页合并固定I/O第一步、Submit前置接口与Ping业务续处理，是P3当前实现契约入口。当前默认仍同步；试验仅接管合法无包体Ping，注册/登录/查询保持原路径。性能测量与功能验收分开，历史单轮不升级为稳定收益。
+更新：2026-12-02。本页合并固定I/O第一步、Submit前置接口与Ping业务续处理，是P3当前实现契约入口。当前默认仍同步；异步仅接管合法无包体Ping，注册/登录/查询保持原路径。性能测量与功能验收分开，历史单轮不升级为稳定收益。
 
 <a id="stream-owner"></a>
 
@@ -12,7 +12,7 @@ CRedisRateLimitStream每Worker固定一个I/O线程，独占hiredis非阻塞连�
 
 只启用Stream时，业务线程调用Count同步等待。额外启用Async后才使用Submit归还业务线程。两种模式都只新增原有一个I/O线程：默认120业务线程时，每Worker总线程125→126，CPU配额不由产品改变。
 
-线程池先调用TryAsyncPing，仅接管命令0、长度8、CRC为0的合法Ping。返回true表示缓冲区已转移或由拒绝路径消费，线程池不再释放；false则仍调用原threadRecvProcFunc并释放。新路径不重新解析或转换CRC，不二次调用Redis。
+开启异步 Ping 后，默认由业务线程池在分发时调用 `TryAsyncPing`。额外设置 `RedisRateLimitEventSubmitEnable=1`，改由 TCP 事件循环在收齐报文时调用，省去首次业务队列投递。该开关默认 0，开启时需要异步 Ping。两个入口均只接管命令 0、长度 8、CRC 为 0 的 Ping。`TryAsyncPing` 返回 true 时接管或释放缓冲区，返回 false 时沿普通业务路径处理。
 
 每Worker仍复用原有一个Redis I/O拥有者，不新增其他线程。I/O回调只记录跨阶段Redis耗时、保存结果并投递续处理；阈值判断、异常放行、黑名单及实际_HandlePing都在业务线程完成。Completed仅在最终handler返回后累计一次。
 
@@ -70,6 +70,8 @@ processing和queue_wait仍按每次线程池分发计时；一个成功异步Pin
 
 
 ## 重跑与下一步
+
+TCP 事件循环直接提交及协程原型的历史测量见[试验记录](PING_COROUTINE_TRIAL.md)。
 
 ```bash
 make -C server

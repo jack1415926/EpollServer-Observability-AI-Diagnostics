@@ -195,12 +195,19 @@ bool CLogicSocket::InitializeRedis()
     }
 
     m_asyncPingEnabled = m_redisRateLimitEnabled && p_config->GetIntDefault("RedisRateLimitAsyncEnable", 0) != 0;
+    m_pingEventSubmitEnabled = p_config->GetIntDefault("RedisRateLimitEventSubmitEnable", 0) != 0;
+    if (m_pingEventSubmitEnabled && !m_asyncPingEnabled) {
+        ngx_log_stderr(0,"Redis Ping事件循环提交需要开启Redis异步Ping");
+        return false;
+    }
     if (m_asyncPingEnabled && !m_redisStream) {
         ngx_log_stderr(0,"Redis异步Ping需要RedisRateLimitStreamEnable=1");
         return false;
     }
     if (m_asyncPingEnabled)
         ngx_log_error_core(NGX_LOG_NOTICE,0,"Worker %P Redis异步Ping启用，上限128（含续处理）", ngx_pid);
+    if (m_pingEventSubmitEnabled)
+        ngx_log_error_core(NGX_LOG_NOTICE,0,"Worker %P RedisPingEventCallback", ngx_pid);
 
     ngx_log_error_core(NGX_LOG_NOTICE,0,
         "Worker %P Redis连接池创建成功，限流=%s，窗口=%d秒，阈值=%d",
@@ -272,13 +279,14 @@ struct CLogicSocket::AsyncPing {
     }
 };
 
-bool CLogicSocket::TryAsyncPing(char *buffer)
+bool CLogicSocket::TryAsyncPing(char *buffer, bool fromEventLoop)
 {
-    if (!m_asyncPingEnabled) return false;
+    if (!m_asyncPingEnabled || fromEventLoop != m_pingEventSubmitEnabled) return false;
     auto packet=reinterpret_cast<LPCOMM_PKG_HEADER>(buffer+m_iLenMsgHeader);
     // Only a valid bodyless Ping enters the new path; other frames retain existing validation.
     if (ntohs(packet->msgCode)!=_CMD_PING || ntohs(packet->pkgLen)!=m_iLenPkgHeader || packet->crc32!=0)
         return false;
+    // Each mode has one submission route. The event route already holds the connection I/O lock.
     std::lock_guard<std::mutex> gate(m_asyncSubmitMutex);
     if (m_asyncPingStopping || m_asyncPingPending>=MaxAsyncPings) {
         CMemory::GetInstance()->FreeMemory(buffer);return true;

@@ -146,9 +146,9 @@ def cpu_range_ids(value):
     return set(range(first, last + 1))
 
 
-def timing_samples_match(worker, requests, redis_enabled, async_ping=False):
+def timing_samples_match(worker, requests, redis_enabled, async_ping=False, event_submit=False):
     timings = worker['timings']
-    dispatches = requests * (2 if redis_enabled and async_ping else 1)
+    dispatches = requests * (2 if redis_enabled and async_ping and not event_submit else 1)
     if any(timings[stage]['sample_count_total'] != dispatches or timings[stage]['invalid_total'] != 0
            for stage in ('queue_wait', 'processing')):
         return False
@@ -283,6 +283,7 @@ def poll_monitor(port, process, database, client_cpus, stopped, records, errors,
 def run_round(args, root, index, mode, environment, database, redis_enabled=True):
     concurrency = getattr(args, 'load_concurrency', 200)
     client_processes = getattr(args, 'client_processes', 6)
+    client_engine = getattr(args, 'client_engine', 'threads')
     server_cpus = getattr(args, 'server_cpus', '0-3')
     client_cpus = getattr(args, 'client_cpus', '4-11')
     server_ids, client_ids = cpu_range_ids(server_cpus), cpu_range_ids(client_cpus)
@@ -320,7 +321,7 @@ def run_round(args, root, index, mode, environment, database, redis_enabled=True
         metadata = {'worker_threads': worker_threads, 'redis_pool_size': pool_size, 'mode': mode, 'optimization': getattr(args, 'optimization', None), 'binary_sha256': sha(args.binary), 'redis_rate_limit_enabled': redis_enabled, 'tcp_port': port, 'master_pid': tcp.pid, 'master_start_ticks': identity(tcp.pid),
                     'workers': [{'pid': pid, 'start_ticks': identity(pid)} for pid in workers],
                     'server_cpus': server_cpus, 'client_cpus': client_cpus, 'monitor_cpus': server_cpus if has_monitor else None,
-                    'load_concurrency': concurrency, 'client_processes': client_processes,
+                    'load_concurrency': concurrency, 'client_processes': client_processes, 'client_engine': client_engine,
                     'monitor_db_enabled': mode in ('events', 'full'), 'http_polling': mode == 'full',
                     'monitor_pid': None, 'commands': {}}
         observed_affinity = {str(pid): sorted(os.sched_getaffinity(pid)) for pid in workers}
@@ -385,6 +386,7 @@ def run_round(args, root, index, mode, environment, database, redis_enabled=True
             if args.balanced:
                 load += ['--balance-context', str(directory / 'context.json'), '--warmup-per-client', '50' if args.smoke else '500']
                 load += ['--balance-tolerance-percent', str(args.balance_tolerance_percent)]
+                load += ['--client-engine', client_engine]
                 metadata['timing_basis'] = 'balanced_preconnected_barrier_v1'
             command = [sys.executable, str(ROOT / 'testscript/performance_sampler.py'), '--master-pid', str(tcp.pid),
                        '--label', f'{index}-{mode}-{phase}', '--interval', '0.5', '--log', str(directory / 'server.log'),
@@ -417,7 +419,8 @@ def run_round(args, root, index, mode, environment, database, redis_enabled=True
                     observed = observe_monitor(http_port, mode)
                     for worker in observed['workers']['data']['workers']:
                         n = allocation['workers'][str(worker['pid'])]['successful'] + allocation['workers'][str(worker['pid'])]['warmup_successful']
-                        if not timing_samples_match(worker, n, redis_enabled, getattr(args, 'redis_async_ping', False)):
+                        if not timing_samples_match(worker, n, redis_enabled, getattr(args, 'redis_async_ping', False),
+                                                    getattr(args, 'redis_event_submit', False)):
                             return None
                     return observed
                 write(directory / 'monitor-after.json', wait_for(counters_ready))
@@ -464,6 +467,8 @@ def main():
     parser.add_argument('--explore', nargs='+', choices=EXPLORATION_MODES,
                         help='explicit exploratory conditions/order; same load, no formal verdict')
     parser.add_argument('--balanced', action='store_true', help='verified per-Worker connections, embedded warmup and barrier timing')
+    parser.add_argument('--client-engine', choices=('threads', 'event-loop'), default='threads',
+                        help='client I/O engine for balanced runs')
     parser.add_argument('--balance-tolerance-percent', type=float, default=0,
                         help='per-Worker tolerance in percent; 0 preserves the exact-quota baseline')
     parser.add_argument('--redis-limit-comparison', action='store_true', help='six frozen Redis off/on rounds; full monitoring in both conditions')
@@ -477,6 +482,7 @@ def main():
     parser.add_argument('--pool-sizes', type=int, nargs='+', help='compare Redis pool sizes using one frozen binary and fixed business threads')
     parser.add_argument('--pool-screen', action='store_true', help='one million requests per pool/Redis condition; exploration only')
     args = parser.parse_args()
+    require(args.balanced or args.client_engine == 'threads', '--client-engine event-loop requires --balanced')
     require(args.worker_threads > 0, 'worker threads must be positive')
     require(args.redis_pool_size > 0, 'Redis pool size must be positive')
     require(not (args.pool_sizes and args.thread_counts), 'cannot change pools and threads in the same comparison')
@@ -530,6 +536,7 @@ def main():
         require(not args.smoke, 'cannot resume a smoke comparison')
         root = args.resume.resolve(strict=True)
         previous = json.loads((root/'manifest.json').read_text())
+        require(previous.get('client_engine', 'threads') == args.client_engine, 'resume client engine changed')
         require(previous['scope'] == scope and (previous.get('pool_order' if args.pool_sizes else 'thread_order') == [list(x) for x in configuration_order] if configuration_order else
                 previous['optimization_order'] == [list(x) for x in OPTIMIZATION_ORDER]), 'resume order/scope mismatch')
         if args.pool_sizes:
@@ -571,12 +578,14 @@ def main():
         files += [args.o2_binary, ROOT/'server/common.mk', ROOT/'server/config.mk', ROOT/'server/makefile']
     if args.balanced:
         files += [ROOT / 'testscript/balanced_load.py']
+    if args.client_engine == 'event-loop':
+        files += [ROOT / 'testscript/event_ping_load.py']
     write(root / ('resume-manifest.json' if args.resume else 'manifest.json'), {'scope': scope,
           'git_commit': subprocess.check_output(['git', 'rev-parse', 'HEAD'], cwd=ROOT, text=True).strip(),
           'system': platform.platform(), 'python': platform.python_version(),
           'hashes': {str(p.relative_to(ROOT)) if p.is_relative_to(ROOT) else str(p): sha(p) for p in files},
           'local_config_sha256': local_config_hash, 'affinity': sorted(os.sched_getaffinity(0)),
-          'worker_threads': args.worker_threads, 'thread_counts': args.thread_counts,
+          'worker_threads': args.worker_threads, 'thread_counts': args.thread_counts, 'client_engine': args.client_engine,
           'redis_pool_size': args.redis_pool_size, 'pool_sizes': args.pool_sizes,
           'thread_order': configuration_order if args.thread_counts else None,
           'pool_order': configuration_order if args.pool_sizes else None, 'screen_only': screen_only,

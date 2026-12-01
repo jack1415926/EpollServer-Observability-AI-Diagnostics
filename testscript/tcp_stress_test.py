@@ -56,6 +56,8 @@ def parse_args():
     parser.add_argument("--balance-tolerance-percent", type=float, default=0,
                         help="per-Worker connection tolerance in percent; 0 keeps exact quotas")
     parser.add_argument("--warmup-per-client", type=int, default=500, help="preconnected balanced-mode warmup")
+    parser.add_argument("--client-engine", choices=("threads", "event-loop"), default="threads",
+                        help="event-loop uses nonblocking I/O for preconnected balanced load")
     args = parser.parse_args()
     require(args.concurrency > 0, "concurrency must be positive")
     require(args.requests_per_client > 0, "requests-per-client must be positive")
@@ -67,6 +69,8 @@ def parse_args():
     require(math.isfinite(args.timeout) and args.timeout > 0, "timeout must be finite and positive")
     require(args.warmup_per_client >= 0, "warmup-per-client must be nonnegative")
     require(args.balance_context or args.balance_tolerance_percent == 0, 'balance tolerance requires --balance-context')
+    require(args.client_engine == "threads" or (args.balance_context and args.receive_mode == "into"),
+            "event-loop requires --balance-context and --receive-mode into")
     if args.balance_context:
         from balanced_load import allocation_bounds
         require(args.server_workers is not None, 'balanced mode requires --server-workers')
@@ -127,6 +131,10 @@ def exchange_ping(sock, receive_mode, receive_buffer, validation_mode):
             len(response) == HEADER.size,
             f"fragmented Ping response: expected {HEADER.size} bytes, received {len(response)}",
         )
+    validate_ping_response(response, validation_mode)
+
+
+def validate_ping_response(response, validation_mode):
     if validation_mode == "length-only":
         return
     size, code, crc = HEADER.unpack(response)
@@ -344,7 +352,8 @@ def main():
                 "processes": args.processes,
                 "receive_mode": args.receive_mode,
                 "validation_mode": args.validation_mode,
-                "socket_mode": args.socket_mode,
+                "socket_mode": "nonblocking" if args.client_engine == "event-loop" else args.socket_mode,
+                "client_engine": args.client_engine,
                 "latency_mode": args.latency_mode,
                 "timeout_sec": args.timeout,
                 "latency_sample_every": (

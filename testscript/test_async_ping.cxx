@@ -65,10 +65,11 @@ static uint64_t samples(const STimingHistogram &histogram) {
     return std::accumulate(histogram.buckets.begin(),histogram.buckets.end(),uint64_t(0));
 }
 int main(int argc,char **argv) {
-    assert(argc==3);alarm(15);g_stopEvent=0;
+    assert(argc==4);alarm(15);g_stopEvent=0;
     const std::string mode=argv[2];const int n=(mode=="budget" || mode=="race") ? 128 : 8;
     auto &socket=g_socket;
     socket.m_asyncPingEnabled=true;socket.m_redisRateLimitTimingEnabled=true;
+    socket.m_pingEventSubmitEnabled=std::string(argv[3])=="event_callback";
     socket.m_redisRateLimitMaxRequests=mode=="limited" ? 0 : 100000;
     socket.m_requestCounters.Enable(true);
     socket.m_RecyConnectionWaitTime=0;socket.m_ifkickTimeCount=0;
@@ -84,9 +85,20 @@ int main(int argc,char **argv) {
     auto address=reinterpret_cast<sockaddr_in*>(&conn.s_sockaddr);address->sin_family=AF_INET;
     assert(inet_pton(AF_INET,"127.0.0.1",&address->sin_addr)==1);
     g_threadpool.EnableTimings(true);assert(g_threadpool.Create(1));
+    auto submit=[&] {
+        if (socket.m_pingEventSubmitEnabled) {
+            std::lock_guard<std::recursive_mutex> lock(conn.ioMutex);
+            conn.precvMemPointer=message(conn);
+            bool flood=false;
+            socket.ngx_wait_request_handler_proc_plast(&conn,flood);
+            assert(!flood && conn.precvMemPointer==nullptr);
+        } else {
+            assert(g_threadpool.inMsgRecvQueueAndSignal(message(conn),sizeof(STRUC_MSG_HEADER)+8));
+        }
+    };
     std::thread stopper;
     if(mode=="race")stopper=std::thread([&]{until([&]{return socket.m_asyncPingPending>0;});socket.StopAsyncPing();});
-    for(int i=0;i<n;++i)assert(g_threadpool.inMsgRecvQueueAndSignal(message(conn),sizeof(STRUC_MSG_HEADER)+8));
+    for(int i=0;i<n;++i)submit();
     std::promise<void> sentinel;
     assert(g_threadpool.inContinuationQueueAndSignal([&]{sentinel.set_value();}));
     assert(sentinel.get_future().wait_for(std::chrono::seconds(2))==std::future_status::ready);
@@ -121,7 +133,8 @@ int main(int argc,char **argv) {
             assert(socket.m_asyncPingPending==static_cast<unsigned>(n) && conn.activeJobs==n);
             if(mode=="queued_cancel")socket.StopAsyncPing();
             else {
-            assert(socket.TryAsyncPing(message(conn))); // Redis is done; continuation permits still exhaust the budget.
+            if (socket.m_pingEventSubmitEnabled) submit();
+            else assert(socket.TryAsyncPing(message(conn))); // Continuations still hold the permits.
             assert(socket.m_asyncPingPending==128);
             }
         } else until([&]{return socket.m_asyncPingPending==0;});
@@ -137,7 +150,7 @@ int main(int argc,char **argv) {
         g_stopEvent=1;recycler.join();
         close(pair[1]);assert(socketpair(AF_UNIX,SOCK_STREAM,0,pair)==0);
         assert(socket.ngx_get_connection(pair[0])==&conn);
-        assert(g_threadpool.inMsgRecvQueueAndSignal(message(conn),sizeof(STRUC_MSG_HEADER)+8));
+        submit();
         until([&]{return socket.GetRequestCounts().completed==1 && socket.m_asyncPingPending==0;});
         expected=1;
     }

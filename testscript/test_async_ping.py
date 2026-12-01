@@ -73,8 +73,14 @@ class AsyncPingTests(unittest.TestCase):
             self.assertFalse(failures,failures)
 
     def run_mode(self,mode):
+        result=self.run_implementation(mode,'callback')
+        with self.subTest(implementation='event_callback'):
+            self.assertEqual(self.run_implementation(mode,'event_callback')['completed'],result['completed'])
+        return result
+
+    def run_implementation(self,mode,implementation):
         with self.peer(mode) as (port,first,release,commands):
-            process=subprocess.Popen([str(self.binary),str(port),mode],stdin=subprocess.PIPE,
+            process=subprocess.Popen([str(self.binary),str(port),mode,implementation],stdin=subprocess.PIPE,
                 stdout=subprocess.PIPE,stderr=subprocess.PIPE,text=True)
             try:
                 self.assertTrue(select.select([process.stdout],[],[],4)[0],'worker did not reach sentinel')

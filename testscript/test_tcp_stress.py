@@ -1,15 +1,49 @@
 """Offline checks for the reproducible Ping load-test client."""
 
+from contextlib import ExitStack
+import select
 import socket
 import threading
 import time
+from types import SimpleNamespace
 import unittest
 
 from protocol import HEADER, recv_pkg, send_pkg
-from tcp_stress_test import distribute_clients, percentile, run_client
+from tcp_stress_test import PING_PACKET, distribute_clients, percentile, run_client
+from event_ping_load import run_event_group
 
 
 class TcpStressTests(unittest.TestCase):
+    def test_event_loop_advances_other_connections_and_waits_for_full_reply(self):
+        args = SimpleNamespace(timeout=0.25, validation_mode="strict", latency_sample_every=2)
+        with ExitStack() as cleanup:
+            pairs = [tuple(cleanup.enter_context(sock) for sock in socket.socketpair()) for _ in range(2)]
+            for client, peer in pairs:
+                client.setblocking(False)
+                peer.settimeout(1)
+            errors = []
+            def echo():
+                try:
+                    peer = pairs[0][1]
+                    self.assertEqual(recv_pkg(peer), (0, b""))
+                    peer.sendall(PING_PACKET[:3])
+                    self.assertFalse(select.select([peer], [], [], 0.01)[0])
+                    peer.sendall(PING_PACKET[3:])
+                    self.assertEqual(recv_pkg(peer), (0, b""))
+                    peer.sendall(PING_PACKET)
+                except Exception as error:
+                    errors.append(error)
+            thread = threading.Thread(target=echo)
+            thread.start()
+            completed, stalled = run_event_group([{'socket': client} for client, _ in pairs], 2, args, "sampled")
+            thread.join(2)
+            self.assertFalse(thread.is_alive())
+            self.assertEqual(errors, [])
+            self.assertEqual(completed[1][:2], (2, 2))
+            self.assertEqual(len(completed[1][2]), 1)
+            self.assertEqual(completed[1][3], {})
+            self.assertEqual(stalled[1], (1, 0, [], {"timeout": 1}))
+
     def run_server(
         self, response_code, request_count, response_size=8, response_crc=0,
         fragment_response=True,
