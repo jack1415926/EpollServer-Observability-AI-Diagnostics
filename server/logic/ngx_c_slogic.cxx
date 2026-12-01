@@ -208,7 +208,7 @@ bool CLogicSocket::InitializeRedis()
         return false;
     }
     m_asyncPingBatchEnabled = m_asyncPingEnabled &&
-        p_config->GetIntDefault("RedisRateLimitPingBatchEnable", 0) != 0;
+        p_config->GetIntDefault("RedisRateLimitPingBatchEnable", 1) != 0;
     if (m_asyncPingBatchEnabled)
         m_redisStream->SetReplyBatchEnd([this]() noexcept { FlushAsyncPingBatch(); });
     if (m_asyncPingEnabled)

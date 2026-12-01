@@ -15,7 +15,7 @@ Linux C++ TCP服务的可观测性与只读辅助诊断项目：保留自定义T
 - Redis 限流开启，事件循环提交加回调，400 并发，**181,122 QPS**，P99 4.231 ms。
 - Redis 限流关闭，基础 Ping，800 并发，**253,160 QPS**，P99 7.723 ms。
 
-Redis 成功回复的续处理支持可选批量入队。400 并发同构建对照中，QPS 提高 **6.58%** 至 **193,902**，P99 降至 **4.097 ms**。600 并发仍会在预热触发共同额度拒绝。详见[批量入队对照](docs/BALANCED_WORKER_BENCHMARK.md#redis-成功回复续处理批量入队)。
+启用异步 Ping 后，成功回复的续处理默认批量入队，可设置 `RedisRateLimitPingBatchEnable=0` 回退。400 并发纯 Ping 同构建对照中，QPS 提高 **6.58%** 至 **193,902**。混合负载中 MySQL 回源查询 P99 增加 **11.72%**。详见[批量入队与混合负载对照](docs/BALANCED_WORKER_BENCHMARK.md#redis-成功回复续处理批量入队)。
 
 ## 已交付能力
 
@@ -48,7 +48,7 @@ TCP依赖Linux、G++ C++17、Make、pthread、MySQL client、hiredis和redis-plu
 ## 已确认的边界
 
 - TCP保留原协议及注册/登录/查询；HTTP承担监控、实验和诊断入口。Worker意外退出仍触发整个TCP服务退出，不自动补起。
-- Redis池默认10；Stream、Async 和事件循环提交默认关闭，须显式启用。异步目前仅接管合法无包体Ping，其他业务保持原路径。
+- Redis 池默认 10。固定 I/O、异步 Ping 和事件循环提交需显式启用。异步 Ping 启用后默认批量入队，仅接管合法无包体 Ping，其他业务沿原路径。
 - 指标缺失保留null；快照complete不等于TCP业务健康，历史测量不冒充当前实测，不同CPU/负载的数字不作代码因果结论。
 - 测试进程确认退出后才删除数据目录，私有MySQL优先管理员SHUTDOWN；保护原服务、凭据及业务数据。
 - 本机server/nginx.conf、凭据、.deps/、artifacts/、二进制和原始日志不纳入本次交付。当前认证仍有明文密码和注册响应回传密码的问题，仅用于隔离开发环境，公开部署前另行处理。

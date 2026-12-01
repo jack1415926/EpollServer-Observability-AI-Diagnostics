@@ -10,7 +10,7 @@
 |---|---|---|
 | 最近本机 Ping 容量 | 非阻塞客户端、12 CPU 同机共享，同批筛选四档。Redis 开启 400 并发三轮中位 181,122 QPS，关闭 800 并发三轮中位 253,160 QPS。四个正式候选合计 2,880 万次请求零失败 | [本次复核](BALANCED_WORKER_BENCHMARK.md#四档容量筛选与同批复核)、[历史容量](PEAK_QPS_CAPACITY.md) |
 | P3异步 | 固定 I/O、Submit、已准入续处理和停机取消仅接管合法 Ping。事件循环提交加回调作为默认关闭的选项保留，协程原型已撤回 | [当前P3契约](REDIS_ASYNC_PING.md) |
-| Redis 续处理优化 | 400 并发同构建三轮中位 QPS 由 181,926 提高到 193,902，P99 由 4.234 降到 4.097 ms。批量入队默认关闭 | [正式对照](BALANCED_WORKER_BENCHMARK.md#redis-成功回复续处理批量入队)、[早期短对照](REDIS_ASYNC_QPS_SHORT.md) |
+| Redis 续处理优化 | 400 并发同构建三轮中位 QPS 由 181,926 提高到 193,902，P99 由 4.234 降到 4.097 ms。启用异步 Ping 后默认批量入队，开关设为 0 可回退 | [正式对照](BALANCED_WORKER_BENCHMARK.md#redis-成功回复续处理批量入队) |
 | 自适应互斥锁 | 仅试线程池队列锁，1200万测量下QPS -2.37%、P95/P99 +5.84%/+5.98%，已撤回，普通锁及原O0/O2恢复 | [试验记录](ADAPTIVE_MUTEX_TRIAL.md) |
 | P2a/P2b | 脚本缓存保留但重测吞吐持平；池20有本批负载+2.57%的确认，为可选值，默认10 | [脚本缓存](REDIS_SCRIPT_CACHE_OPTIMIZATION.md)、[连接池](REDIS_POOL_COMPARISON.md) |
 | 线程配置 | 默认120不变；旧同步负载8线程在Redis开启有收益、关闭有回退，公共约5%目标未稳定确认；不能直接外推新异步模型 | [线程对照](THREAD_COUNT_COMPARISON.md)、[公共配置](THREAD_COMMON_CONFIGURATION.md) |
@@ -20,6 +20,10 @@
 均衡压测支持 `--client-engine event-loop`，六个发压进程在 200 并发对照中合计只用六个线程。Redis 开启时 400 并发通过零失败正式复核。600 并发起跑对照中，同步和 250 ms 错开各两轮均因共同额度满而在预热中出现回复超时，Redis 模块过载计数为零。见[起跑方式对照](BALANCED_WORKER_BENCHMARK.md#600-并发起跑方式对照)。
 
 分段采样定位到 Redis I/O 线程的成功回复完成路径，其中每条回调单独获取业务队列锁。批量入队后，420 万次续处理的入队加锁次数降到 199,439 次。600 并发补测仍在预热触发共同额度拒绝。见[热点采样](BALANCED_WORKER_BENCHMARK.md#redis-io-循环-cpu-热点)和[批量入队对照](BALANCED_WORKER_BENCHMARK.md#redis-成功回复续处理批量入队)。
+
+默认批量入队复测中，600 和 800 并发仍在预热超时，分别记录 88 和 288 次共同额度拒绝。Redis 模块和续处理队列的拒绝均为零。见[默认配置复测](BALANCED_WORKER_BENCHMARK.md#批量入队默认值的混合负载验收)。
+
+默认值混合验收中，批量入队让 Ping QPS 提高 6.79%，MySQL 回源查询 P99 增加 11.72%，超过原 5% 门槛。用户随后选择在异步 Ping 下默认启用批量入队。见[混合负载验收](BALANCED_WORKER_BENCHMARK.md#批量入队默认值的混合负载验收)。
 
 ## 已交付能力
 
