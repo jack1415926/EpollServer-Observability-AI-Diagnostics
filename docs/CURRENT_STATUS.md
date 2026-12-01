@@ -4,12 +4,14 @@
 
 ## 当前结论与下一批
 
+性能演进见[性能优化主线](PERFORMANCE_ROADMAP.md#性能优化主线)，包含每一步的 QPS 及对应实验。
+
 必要功能已完成，当前交付包含P2脚本缓存/连接池、P3 Ping异步及本机容量验证。没有正在进行的压测或部署；后续只按明确授权启动小批工作，不自动扩搜参数或补测旧批次。
 
 | 事项 | 当前准确状态 | 详细记录 |
 |---|---|---|
-| 最近本机 Ping 容量 | 非阻塞客户端、12 CPU 同机共享，同批筛选四档。Redis 开启 400 并发三轮中位 181,122 QPS，关闭 800 并发三轮中位 253,160 QPS。四个正式候选合计 2,880 万次请求零失败 | [本次复核](BALANCED_WORKER_BENCHMARK.md#四档容量筛选与同批复核)、[历史容量](PEAK_QPS_CAPACITY.md) |
-| P3异步 | 固定 I/O、Submit、已准入续处理和停机取消仅接管合法 Ping。事件循环提交加回调作为默认关闭的选项保留，协程原型已撤回 | [当前P3契约](REDIS_ASYNC_PING.md) |
+| 最近本机 Ping 容量 | 非阻塞客户端、12 CPU 同机共享，同批筛选四档。Redis 开启、逐条入队的 400 并发三轮中位 181,122 QPS，关闭 800 并发三轮中位 253,160 QPS。四个正式候选合计 2,880 万次请求零失败 | [本次复核](BALANCED_WORKER_BENCHMARK.md#四档容量筛选与同批复核)、[历史容量](PEAK_QPS_CAPACITY.md) |
+| P3异步 | 固定 I/O、Submit、已准入续处理和停机取消已覆盖合法 Ping。200 并发同条件对照中，事件循环提交加回调的 QPS 中位数比业务线程提交加回调高 35.44%。事件循环提交默认关闭，协程原型已撤回 | [P3 契约](REDIS_ASYNC_PING.md)、[提交位置对照](PING_COROUTINE_TRIAL.md#补充对照事件循环提交加回调) |
 | Redis 续处理优化 | 400 并发同构建三轮中位 QPS 由 181,926 提高到 193,902，P99 由 4.234 降到 4.097 ms。启用异步 Ping 后默认批量入队，开关设为 0 可回退 | [正式对照](BALANCED_WORKER_BENCHMARK.md#redis-成功回复续处理批量入队) |
 | 自适应互斥锁 | 仅试线程池队列锁，1200万测量下QPS -2.37%、P95/P99 +5.84%/+5.98%，已撤回，普通锁及原O0/O2恢复 | [试验记录](ADAPTIVE_MUTEX_TRIAL.md) |
 | P2a/P2b | 脚本缓存保留但重测吞吐持平；池20有本批负载+2.57%的确认，为可选值，默认10 | [脚本缓存](REDIS_SCRIPT_CACHE_OPTIMIZATION.md)、[连接池](REDIS_POOL_COMPARISON.md) |
@@ -19,9 +21,7 @@
 
 均衡压测支持 `--client-engine event-loop`，六个发压进程在 200 并发对照中合计只用六个线程。Redis 开启时 400 并发通过零失败正式复核。600 并发起跑对照中，同步和 250 ms 错开各两轮均因共同额度满而在预热中出现回复超时，Redis 模块过载计数为零。见[起跑方式对照](BALANCED_WORKER_BENCHMARK.md#600-并发起跑方式对照)。
 
-分段采样定位到 Redis I/O 线程的成功回复完成路径，其中每条回调单独获取业务队列锁。批量入队后，420 万次续处理的入队加锁次数降到 199,439 次。600 并发补测仍在预热触发共同额度拒绝。见[热点采样](BALANCED_WORKER_BENCHMARK.md#redis-io-循环-cpu-热点)和[批量入队对照](BALANCED_WORKER_BENCHMARK.md#redis-成功回复续处理批量入队)。
-
-默认批量入队复测中，600 和 800 并发仍在预热超时，分别记录 88 和 288 次共同额度拒绝。Redis 模块和续处理队列的拒绝均为零。见[默认配置复测](BALANCED_WORKER_BENCHMARK.md#批量入队默认值的混合负载验收)。
+默认批量入队复测中，600 和 800 并发仍在预热超时，分别记录 88 和 288 次共同额度拒绝。Redis 模块和续处理队列的拒绝均为零。见[默认配置复测](BALANCED_WORKER_BENCHMARK.md#默认批量入队的并发复测)。
 
 默认值混合验收中，批量入队让 Ping QPS 提高 6.79%，MySQL 回源查询 P99 增加 11.72%，超过原 5% 门槛。用户随后选择在异步 Ping 下默认启用批量入队。见[混合负载验收](BALANCED_WORKER_BENCHMARK.md#批量入队默认值的混合负载验收)。
 
@@ -34,7 +34,7 @@
 | 事件 | 三类规则、去重/恢复/查询与页面 | [阶段4](STAGE_4_EVENTS.md) |
 | 请求与资源观测 | CPU/RSS、主动Ping、逐Worker收包/handler返回/协议错误、窗口速率和三段耗时 | [资源](T7_WORKER_RESOURCES.md)、[主动探测](TCP_ACTIVE_PROBE.md)、[计数](T7_REQUEST_COUNTERS.md)、[计时](T7_REQUEST_TIMINGS.md) |
 | 只读诊断 | 路由、检索/重排、八种工具、任务/报告持久化与页面；不执行Shell或自动修复 | [阶段5](STAGE_5_DIAGNOSIS.md) |
-| 诊断质量 | T6案例/T8实验读取初版已交付，T11/T12工程保护与残余限制保留；停止继续打磨，不宣称广泛准确性 | [任务状态](RAG_DIAGNOSIS_TODO.md)、[T11/T12](DIAGNOSIS_T11_T12_CLOSURE.md) |
+| 诊断质量 | T6案例/T8实验读取初版已交付，T11/T12工程保护与残余限制保留；停止继续打磨，不宣称广泛准确性 | [任务状态](RAG_DIAGNOSIS_TODO.md)、[T11/T12](DIAGNOSIS_EVIDENCE_POLICY.md#2026-10-28-收尾复核) |
 
 异步模式下 queue_wait/processing 按线程池分发采样。业务线程提交时，一个成功 Ping 通常有两份分发样本；事件循环提交时只有回调续处理的一份。Redis 样本仍是一份，包含跨线程等待。Completed 只在最终 handler 返回后加一次。各阶段 P95 不能相加，客户端延迟按独立样本计算。
 
@@ -44,7 +44,7 @@
 - 本机有12个可用vCPU，不表示独占12个物理核。当前容量测试固定4 Worker×120线程、完整监控；不同CPU/客户端分配及Redis口径分开记录。
 - 基础Ping、逐请求Redis准入和真实数据库业务不是同一负载；本批容量没有测注册/登录的业务吞吐。
 - 所有本轮测试资源已清理，私有MySQL管理员SHUTDOWN后才删除目录。每批身份/端口/哈希以各自验收摘要为准，不按历史PID操作当前进程。
-- 当前代码、测试和脱敏摘要与文档统一交付；本机nginx.conf、凭据、依赖、二进制和原始产物留在本地。发布状态以Git提交及远端分支为准，不把文件存在当成已推送。
+- 12 月实验的汇总见[均衡压测报告](BALANCED_WORKER_BENCHMARK.md)，逐轮结果在本机 `artifacts/`。早期脱敏验收摘要见对应报告或[文档导航](DOCUMENTATION_GUIDE.md)。发布状态以 Git 提交和远端分支为准。
 
 ## 历史优化与停止结论
 
@@ -69,4 +69,4 @@
 
 README只给能力/最新数据与导航；本页给当前状态；SESSION_HANDOFF给接手步骤；PERFORMANCE_ROADMAP给性能候选及停止条件。阶段文档、DECISIONS、DEVELOPMENT_ISSUES、evaluation保留各自契约/历史证据；原始规划与upstream不覆盖当前决策。
 
-合并映射和索引边界见[文档导航](DOCUMENTATION_GUIDE.md)。文档审阅元数据随文本更新，但本次不重建索引、调用模型或重跑已经覆盖的性能实验；旧索引需按来源/策略版本单独验证，不能直接当成当前知识。
+本机默认诊断索引仍使用旧语料策略。使用当前分层语料启动诊断前，需按[阶段 5 建库说明](STAGE_5_DIAGNOSIS.md#知识与引用)重建索引。合并映射与语料审阅见[文档导航](DOCUMENTATION_GUIDE.md)。

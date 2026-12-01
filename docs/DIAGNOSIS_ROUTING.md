@@ -33,7 +33,7 @@
 
 比较时baseline/candidate按用户语义由路由提取，后台核对它们与问题中的两条UUID完全一致；不能编造ID或擅自取最近两条。没有两条明确ID、路由ID不匹配时先澄清。未指明角色时按问题顺序第一条作基准、第二条作候选；用户明确“候选在前、基准在后”时保留角色，不按出现顺序颠倒。中文紧邻UUID也可识别，避免正则word boundary把中文当字母导致漏匹配。
 
-本批仍只支持已有的最近100条列表与两UUID比较，不添加历史实验详情、时间过滤或相似查询。跨当前故障与历史对比、缺少明确目标等请求，分类需保守澄清或明确选择一个受支持任务，不暗中查询全部资料。
+路由初版支持最近 100 条列表和两个 UUID 的比较。后续加入按一个 UUID 读取实验详情，当前入口见[阶段 5](STAGE_5_DIAGNOSIS.md#2026-10-29main整合入口)。时间过滤和相似检索仍未实现。跨当前故障与历史对比、缺少明确目标等请求，分类需保守澄清或明确选择一个受支持任务，不暗中查询全部资料。
 
 ## 输出与兼容性
 
@@ -43,7 +43,7 @@
 
 ## 验证与证据
 
-后续已补齐新版真实HTTP/模型/MySQL五类任务、重启查询和浏览器验证，并定位沙箱退出阻塞，见[验证核对](DIAGNOSIS_VERIFICATION_AUDIT.md)。下述记录仍对应最初路由批次，不代表后续未进行联调。
+后续已补齐新版真实HTTP/模型/MySQL五类任务、重启查询和浏览器验证，并定位沙箱退出阻塞，见[验证核对](#2026-10-26-路由上线前验证)。下述记录仍对应最初路由批次，不代表后续未进行联调。
 
 最小回归先在旧代码失败：真实diagnose→Tools→HTTP替身路径中，问“epoll原理”触发了health读取。修复后同一测试通过，且文档retriever只收到一次有针对性的query。
 
@@ -69,3 +69,52 @@ make -C monitor http
 首轮证据在artifacts/diagnosis-routing-v1；当前结果、调用用量、代码/题集/索引哈希在artifacts/diagnosis-routing-v2。版本化题集、manifest和脱敏取证核验在evaluation/routing_v2；原始报告不纳入Git。测量时索引已归档该证据目录，文档更新后再更新当前知识索引，不把新索引算成这次测量。
 
 同类排查覆盖diagnose唯一入口、service实际调用方、Tools派发、ReplayTools替身、所有Provider测试替身、报告schema、评测工具及网页渲染。未修改原KBrag、TCP服务、业务数据或本机nginx.conf，没有新增常驻测试实例，无目录清理需求。未重跑原24题诊断质量基线、性能负载、数据库持久化/浏览器联调或已知不稳定的服务生命周期用例；未部署、提交或推送。
+
+## 2026-10-26 路由上线前验证
+
+2026-10-26，针对“修改后是否实际测试”的核对。下述运行发生在上次暂停前；恢复后只核验已有证据和哈希、补齐记录，没有新增模型或Embedding调用。功能通过与诊断质量达标分开判断。
+
+### 实际验证
+
+| 修改或边界 | 已完成的验证 | 限制 |
+|---|---|---|
+| 路由、结构输出、Agent、评测和任务服务 | 37项合并Python回归，3.415秒，OK，包括原6项ServiceTests | 沙箱外运行；测试替身验证工程行为，不是37次真实故障诊断 |
+| Responses兼容与分类 | 前批4次真实报告首次校验通过；13题真实分类、6条固定工具回放通过 | Chat的json_schema 400已适配；仍有服务端schema违约反例，保留后端校验；开发题集不是通用准确率 |
+| 五类真实任务 | Drogon→Python→真实模型/检索→私有MySQL；逐条精确SQL读回；重启后五条报告保持一致 | knowledge只取文档，runtime只取workers，experiments只取实验列表，范围外/澄清无证据；不是仅重放已有报告 |
+| 实际浏览器 | 查看五类报告，提交并完成一条新的null与0知识问题 | 知识回答不显示固定根因提示；范围外/澄清不显示空章节 |
+| 宽度与自动可访问性 | 桌面1280px及窄屏390px无横向溢出；窄屏axe 4.12.1：27项通过、0违规、0待检查 | 仅本次诊断页面状态，不代表全站WCAG认证；截图和窄屏JSON已保存 |
+| 生命周期 | 私有MySQL预检通过；管理员SHUTDOWN、等待退出后删除数据；测试Python/HTTP与浏览器已退出 | 原有MySQL身份核验通过，业务数据及本机nginx.conf未改 |
+
+真实链路五条任务耗时29.9秒，不用于承诺延迟或成本降低。该次为`--smoke --routing`，未启动TCP实例，Worker数据为不可用场景；没有复测真实Worker暂停/恢复或完整故障隔离。脚本通用输出“fault isolation”不能扩大本次验收范围。
+
+浏览器新增任务ID为`e4af84cb-01c6-426d-994d-dcad7bce7c51`。用户暂停中断后续检查，未取得它的独立API/SQL读回证据，也未在本轮重验折叠状态跨轮询保持、断开按钮清空。旧版通过结果不算新版复测。
+
+### 服务单测退出挂起
+
+沙箱内有界执行超时返回124。最小探针记录asyncio唤醒写入`PermissionError errno=1`，主线程停在selector与Runner.close。未修改的原6项ServiceTests在沙箱外3.196秒通过，随后包含它们的37项合并回归也正常退出。当前复现支持沙箱限制阻断跨线程唤醒，不据此认定生产服务存在已确认的取消竞态；没有给生产代码添加绕过逻辑。
+
+此前漏测原因是未区分断言通过和运行器退出，也未保存唤醒错误。同类范围核对lifespan取消/gather、worker执行/保存和异步测试清理。一次宿主机通过不能排除所有生产退出风险；本次消除的是已复现环境下的阻塞疑点。
+
+### 证据及复现
+
+- `artifacts/verification-audit/combined-host.log`：37项回归；`service-tests-host.log`：原6项服务测试；`wakeup-sandbox.log`：EPERM与退出栈。
+- `artifacts/stage3-live-q39lgjmv/`：私有数据库生命周期预检。
+- `artifacts/stage5-live-6gv7zb5l/`：五类真实报告、manifest、服务退出日志、浏览器截图、narrow-layout.json及a11y-narrow.json。
+- 联调manifest的10个源文件/二进制/索引哈希在恢复时全部匹配当前文件；文档修改不回写历史manifest。原始证据留在忽略目录。
+
+无付费调用的回归入口（服务测试需要允许asyncio本地唤醒的执行环境）：
+
+```bash
+timeout --signal=TERM --kill-after=2s 30s .venv/bin/python -m unittest \
+  testscript.test_diagnosis testscript.test_diagnosis_evaluation \
+  testscript.test_diagnosis_structured testscript.test_diagnosis_responses \
+  testscript.test_diagnosis_routing -v
+node testscript/test_diagnosis_render.js
+```
+
+需要远端配额的真实链路入口，配额恢复后按需运行；`--hold`仅用于交互式PTY浏览器验收：
+
+```bash
+.venv/bin/python testscript/test_stage3_live.py --database-only
+.venv/bin/python testscript/test_stage5_live.py --smoke --routing --hold
+```

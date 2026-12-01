@@ -1,6 +1,6 @@
 # 阶段 5：RAG 与只读 Agent 诊断
 
-当前导航（2026-11-01）：阶段5链路与T6/T8初版已交付；T7已接入CPU/RSS、主动Ping、请求计数及分阶段耗时，T11/T12残余优化暂停。已有开销结果见[版本化测量](BALANCED_WORKER_BENCHMARK.md)，下一步见[统一状态](CURRENT_STATUS.md)；下文按日期保留各批实现与验收。
+当前导航（2026-12-02）：阶段5链路与T6/T8初版已交付；T7已接入CPU/RSS、主动Ping、请求计数及分阶段耗时，T11/T12残余优化暂停。已有开销结果见[版本化测量](BALANCED_WORKER_BENCHMARK.md)，下一步见[统一状态](CURRENT_STATUS.md)；下文按日期保留各批实现与验收。
 
 后续第二批已增加知识分层、独立进程资源和第八种只读实验详情工具，当前差异见 [第二批输入改进](DIAGNOSIS_BATCH2_INPUTS.md)。本页验收结果保留阶段5原批次口径；完整验收现需显式传入 `--reports /path/to/existing-experiments`。
 
@@ -18,14 +18,14 @@
 
 ## 构建与启动
 
-沿用 Make；当前开发环境 Python 3.14，未验证其他版本。
+沿用 Make。历史验收使用 Python 3.14。模型探针需要远端凭据，建库仅在缺少可复用向量时发送 Embedding 请求。
 
 ```bash
 python3 -m venv .venv
 .venv/bin/pip install -r requirements-diagnosis.txt
 make -C monitor http
 .venv/bin/python -m diagnosis.probe
-.venv/bin/python -m diagnosis.retrieval
+.venv/bin/python -m diagnosis.retrieval --corpus current
 ```
 
 管理员在独立监控库应用更新后的 `sql/monitor.sql`，只增加诊断表权限，不更改业务库：
@@ -35,7 +35,7 @@ GRANT SELECT, INSERT, UPDATE, DELETE ON epoll_monitor.diagnosis_task TO 'epoll_m
 GRANT SELECT, INSERT, UPDATE, DELETE ON epoll_monitor.diagnosis_report TO 'epoll_monitor'@'127.0.0.1';
 ```
 
-配置 `EPOLL_MONITOR_DB_*`、`EPOLL_MONITOR_PORT`、`EPOLL_MONITOR_TOKEN`、`EPOLL_DIAG_TOKEN` 后，分别在两个终端启动：
+配置 `EPOLL_MONITOR_DB_*`、`EPOLL_MONITOR_PORT`、`EPOLL_MONITOR_TOKEN`、`EPOLL_DIAG_TOKEN` 后，分别在两个终端启动。Python 服务默认读取 `artifacts/diagnosis/index.npz`。若建库使用自定义 `--output`，启动前将 `EPOLL_DIAG_INDEX_PATH` 指向同一索引。
 
 ```bash
 .venv/bin/python -m diagnosis.service
@@ -54,9 +54,9 @@ set +a
 
 ## 知识与引用
 
-离线语料包含 README、实施决策、问题记录、阶段说明、`docs/upstream/*.md` 和受审阅的 `docs/knowledge/*.md` 资料摘要。按标题及重叠行窗口切分，保留相对文件、行号范围、标题、整份文件 SHA-256 和来源范围。向量与元数据通过单个 `.npz` 原子替换发布，不加载 pickle；索引位于忽略的 `artifacts/diagnosis/index.npz`。修改文档、模型或分段逻辑后重建，替换索引后重启 Python。
+默认语料以[审阅清单](../diagnosis/corpus_policy.json)为准。片段按标题和行窗口切分，保留相对路径、行号、标题、文件 SHA-256 和语料分层。向量与元数据通过单个 `.npz` 原子替换。更新已审阅来源后须核对标注并重建索引，再重启 Python。可用 `--offline` 仅复用现有同模型向量，遇到新片段会退出并保留旧文件。
 
-检索为 BM25/Dense 各前 20 → RRF(k=60) → 合并前 20 → 远端 Rerank 前 5。查询时复核文件哈希，`source_changed` 标记旧版本；早期阶段说明不代表当前完成范围，上游文档显式标为历史参考。实时快照和诊断报告不自动进入索引。
+默认查询在 BM25 和 Dense 各取前 20 前排除规划进度和已被替代的片段，RRF 合并前 20，再由远端重排取前 5。明确的历史查询可检索规划及已替代资料。查询时复核片段来源哈希，`source_changed` 标记来源变化。实时快照与诊断报告在任务中按需读取。
 
 工具证据包含实际 E 编号、来源/范围、取得时间、脱敏摘录、完整脱敏内容哈希及截断标记；最多 18 条，每条正文最多 20000 字符。片段文件哈希与工具证据哈希用途不同。报告中的事实和可能原因必须引用存在的编号，否则失败；存在性校验不保证自然语言解释必然正确。
 
@@ -92,7 +92,7 @@ set +a
 
 ## 分层验收
 
-2026-10-26当前修改的补测见[验证核对](DIAGNOSIS_VERIFICATION_AUDIT.md)：37项合并回归、五类真实任务及重启读回、浏览器提交与窄屏检查通过；本次为smoke，未复测真实TCP故障。文档更新后索引待重建。
+2026-10-26 的[路由补测](DIAGNOSIS_ROUTING.md#2026-10-26-路由上线前验证)通过 37 项合并回归、五类真实任务及重启读回、浏览器提交与窄屏检查。当次 smoke 未复测真实 TCP 故障。下列命令中的真实诊断调用需要当前索引和远端凭据。
 
 ```bash
 .venv/bin/python -m unittest testscript.test_diagnosis -v
@@ -122,27 +122,27 @@ PYTHONPATH=testscript python3 -m unittest test_http_monitor test_event_rules tes
 
 ## 2026-10-26：最终报告输出协议更新
 
-原阶段验收属于当时实现。当前七种取证工具请求strict=true，DeepSeek工具请求自动走beta端点；最终报告通过唯一的submit_diagnosis_report及named tool_choice返回参数，而非只依赖JSON Mode和提示词。服务端schema从Analysis派生，并以本次真实E编号限制引用；后端Pydantic保留完整约束，最多一次只修正最终报告的重生成，不重跑取证、不重试HTTP，失败仍拒绝。
+原阶段验收属于当时实现。该历史批次的七种取证工具请求 strict=true，DeepSeek工具请求自动走beta端点；最终报告通过唯一的submit_diagnosis_report及named tool_choice返回参数，而非只依赖JSON Mode和提示词。服务端schema从Analysis派生，并以本次真实E编号限制引用；后端Pydantic保留完整约束，最多一次只修正最终报告的重生成，不重跑取证、不重试HTTP，失败仍拒绝。
 
 API的strict支持经实测存在额外字段/非法JSON反例，不能视为强保证；output_validation记录请求模式、后端校验和修正原因。长度截断明确失败。`diagnosis.probe`的DeepSeek最小检查改为strict函数，新增独立 `--strict-contract` 验证额外字段；单次通过不代表普遍保证。细节、6次真实回放及边界见 [Strict输出记录](DIAGNOSIS_STRUCTURED_OUTPUT.md)。原3次失败保留在v1基线，未做新的全面质量评测或性能验收。
 
 ## 2026-10-26：json_schema原生端点修正
 
-进一步核验后确认：Chat Completions的response_format=json_schema返回400，不等于DeepSeek的Responses协议不支持该格式。当前最终报告已改用 `/responses` 的 `text.format={type:json_schema,name,schema}`，完整保留Analysis长度/条数和引用enum；七种取证工具仍用原Chat循环，历史调用/结果按Responses配对格式传递。后端校验与一次最终修正保留，output_validation协议标记为deepseek_responses_json_schema。
+进一步核验后确认：Chat Completions的response_format=json_schema返回400，不等于DeepSeek的Responses协议不支持该格式。当前最终报告已改用 `/responses` 的 `text.format={type:json_schema,name,schema}`，完整保留Analysis长度/条数和引用enum；当批七种取证工具沿用 Chat 循环，历史调用/结果按Responses配对格式传递。后端校验与一次最终修正保留，output_validation协议标记为deepseek_responses_json_schema。
 
 默认diagnosis.probe同步验证Responses，新增独立 `--json-schema-contract`；原 `--strict-contract` 仅检查beta工具。4次真实诊断回放首次通过、25项相关测试通过；额外字段反例说明服务端保证仍不能过度承诺。上一节beta最终函数方案属于前一批历史状态。当前接口、400错误和验证范围见 [Responses修复](DIAGNOSIS_RESPONSES_JSON_SCHEMA.md)。
 
 ## 2026-10-26：按问题路由取代固定全量初始读取
 
-当前先分类，再按问题取证。知识问题只检索文档并用独立知识回答schema，不访问当前指标；故障问题只选所需health/workers/events/logs和可选文档；实验问题只读指定对比或最近列表；范围外和需澄清问题不取证。分类JSON由后端校验，工具列表过滤加实际派发白名单双重约束，错误分类不触发全量读取。任务内相同工具参数不重复读，比较UUID核对原文并保留基准/候选角色。
+当前先分类，再按问题取证。知识问题只检索文档并用独立知识回答schema，不访问当前指标；故障问题只选所需health/workers/events/logs和可选文档；实验问题只读指定 UUID 详情、指定对比或最近列表；范围外和需澄清问题不取证。分类JSON由后端校验，工具列表过滤加实际派发白名单双重约束，错误分类不触发全量读取。任务内相同工具参数不重复读，比较UUID核对原文并保留基准/候选角色。
 
 报告保留schema_version=1，新增kind/routing；网页不再给知识回答强加根因结论。分类增加一次模型调用，仍计入已有任务期限；不能因本批声称成本或广泛诊断效果已优化。13题路由开发验收与6条固定证据回放通过；完整行为及旧报告兼容范围见 [路由说明](DIAGNOSIS_ROUTING.md)。前面固定采集描述保留为历史阶段行为。
 
 ## 2026-10-26：T4语料分层
 
-建库保留原22份来源，使用 `diagnosis/corpus_policy.json` 审阅章节和少量混合段落的行范围。片段增加corpus元数据：当前契约/历史案例/技术原理/规划进度、发布日期（未知为null）、适用版本、组件、来源性质、替代关系及审阅版本。上游绑定导入提交；本项目标为工作树文档快照，具体版本由文件哈希识别，不冒充已发布运行版本。来源正文变化需先复核标注，检查在Embedding调用之前执行。
+T4 当批保留原 22 份来源，使用 `diagnosis/corpus_policy.json` 审阅章节和少量混合段落的行范围。片段增加corpus元数据：当前契约/历史案例/技术原理/规划进度、发布日期（未知为null）、适用版本、组件、来源性质、替代关系及审阅版本。上游绑定导入提交；本项目标为工作树文档快照，具体版本由文件哈希识别，不冒充已发布运行版本。来源正文变化需先复核标注，检查在Embedding调用之前执行。
 
-默认查询在BM25和Dense各取前20之前排除规划进度及已替代片段，其余参数不变。含历史、上游、旧版、路线图等明确词项的查询保留全池访问；返回retrieval_purpose及原有历史scope。历史案例和技术原理仍可参与默认查询，但不能证明当前实例事实。用途识别为本地词项规则，隐含的历史意图可能未被识别，不宣称已解决所有路由与语义问题。取证模型可看到元数据；引用支持检查仍属T12。
+默认查询在BM25和Dense各取前20之前排除规划进度及已替代片段，其余参数不变。含历史、上游、旧版、路线图等明确词项的查询保留全池访问；返回retrieval_purpose及原有历史scope。历史案例和技术原理仍可参与默认查询，但不能证明当前实例事实。用途识别为本地词项规则，隐含的历史意图可能未被识别，不宣称已解决所有路由与语义问题。取证模型可看到元数据，后续接入的引用支持检查见 [T11/T12](#2026-10-28t11t12证据计划与支持校验)。
 
 索引保存策略哈希；旧索引或策略不匹配需显式重建，生产路径不默默退回未分层检索。评测可用 `--legacy-corpus` 明确选择旧的全池行为，清单记录该设置；不覆盖v1冻结索引与分数。建库 `--offline` 仅复用已有向量，有新正文时在API调用前失败且保留原索引。
 
@@ -150,13 +150,13 @@ API的strict支持经实测存在额外字段/非法JSON反例，不能视为强
 
 ## 2026-10-27：T5进程与信号资料主题
 
-建库增加三份Linux man-pages摘要，涉及SIGSTOP/SIGCONT、proc状态/启动身份和waitpid停止/退出/回收语义；来源版本、日期、原始快照哈希和助手整理身份随corpus元数据返回。通用机制标为primary_reference，项目适用推导另标project_document，不将助手摘要冒充官方原文。当前受审阅来源共25份，原有参数、工具和运行指标不变。
+建库增加三份Linux man-pages摘要，涉及SIGSTOP/SIGCONT、proc状态/启动身份和waitpid停止/退出/回收语义；来源版本、日期、原始快照哈希和助手整理身份随corpus元数据返回。通用机制标为primary_reference，项目适用推导另标project_document，不将助手摘要冒充官方原文。T5 当批交付索引包含 25 份受审阅来源。
 
 资料与6题小规模评测已完成，具体结果、索引版本和未解决问题见 [T5记录](DIAGNOSIS_KNOWLEDGE_T5.md)。3道知识题人工核对通过；3道运行态题未检索资料，仍有机制错误或策略遗漏，不能据资料入库声称诊断质量达标。该批使用合成接口回放和真实模型，不是新的TCP故障注入；旧Worker暂停案例仅复核历史证据。
 
 ## 2026-10-28：T11/T12证据计划与支持校验
 
-当前先分类、按题读取运行/历史证据，再按问题和已取数据补充采样、Worker状态、整体退出策略、事件、实验可比性及能力边界中的必要契约。契约来自固定的 `diagnosis/observation_contracts.json`，核对其引用源码/文档哈希，失败时仅报告观测与未知，不拿模型记忆填补；它是内部只读资料查表，不是新开放的运行工具。普通有效计数/监控存活查询直接回答观测，不运行额外Agent选工具循环、不强填未知或根因。
+先分类并按题读取运行或历史证据，再按问题和已取得数据补充必要契约。T11/T12 首批覆盖采样、Worker 状态、整体退出策略、事件、实验可比性与能力边界，主动探测、请求计数及耗时随后由 T7 接入。契约来自固定的 `diagnosis/observation_contracts.json`，核对其引用源码/文档哈希，失败时仅报告观测与未知，不拿模型记忆填补；它是内部只读资料查表，不是新开放的运行工具。普通有效计数/监控存活查询直接回答观测，不运行额外Agent选工具循环、不强填未知或根因。
 
 新报告analysis_schema_version=2。facts/possible_causes/excluded_causes每项声明basis和support，使用该E编号原始JSON的RFC6901指针与原值、显式length数量，或原样短摘录。检查类型、引用集合、可见值/数量/摘录、部分数字/完整标识、Worker实体混用、来源范围及少量已知项目矛盾；历史记录正文和未核验用户/日志不能冒充当前观测。本次查询可用性、记录数量和detection控制面摘要与历史事件内容分别处理。程序并不理解所有自然语言，semantic_status保持requires_review。
 

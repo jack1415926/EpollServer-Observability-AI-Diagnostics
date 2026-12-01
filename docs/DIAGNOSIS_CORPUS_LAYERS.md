@@ -8,7 +8,7 @@
 
 ## 范围与判断规则
 
-按 `diagnosis/retrieval.py` 的 `documents()` 白名单核对，当前源码选择 **22 份文件**。这是当前可建库来源清单，不是重新测量现有索引；不沿用旧索引的291片段作为本次统计。现有 scope 只有 project_document / historical_reference，尚不能区分同一项目文档内的当前契约和历史进度。
+T4 初审时，`documents()` 选择了 **22 份文件**。当时 scope 只有 project_document / historical_reference，尚未给同一文件内的契约和进度分层。当前构建按[语料审阅清单](../diagnosis/corpus_policy.json)核对来源及分层。
 
 | 分类 | 可用于回答什么 | 使用边界 |
 |---|---|---|
@@ -58,7 +58,7 @@
 |---|---|---|
 | [上游路线图第64行](upstream/OPTIMIZATION_AND_AGENT_ROADMAP.md#3-推荐的-agent-方向)，补充第92行 | “完整运维与故障诊断 Agent 仍是后续计划”；独立Agent留待后续 | 2026-09-15上游规划，不能作为本仓库未实现的证据 |
 | [阶段5：任务与故障语义](STAGE_5_DIAGNOSIS.md#任务与故障语义)及本批结果第111行 | 独立Python、异步任务和报告持久化；记录了真实链路验收 | 本仓库已实现的功能及当时验收；不等于正式部署 |
-| [最新验证核对：实际验证](DIAGNOSIS_VERIFICATION_AUDIT.md#实际验证) | 五类真实HTTP/模型/MySQL任务与重启读回通过；本次为smoke，未重验真实TCP故障 | 当前补测范围；该文件不在现有建库白名单，仅供本次人工核对，不能假称线上检索已能取到 |
+| [2026-10-26 路由验证](DIAGNOSIS_ROUTING.md#实际验证) | 五类真实HTTP/模型/MySQL任务与重启读回通过；本次为smoke，未重验真实TCP故障 | 当批补测范围。路由验证用于人工追溯，未列入分层语料的来源清单 |
 
 应答依据：**本仓库已实现独立Python诊断服务，stdio MCP是另一个旧入口；正式部署、广泛诊断质量及新版完整故障复测仍有边界。** 上游“后续计划”应标为历史规划，而不是和当前实现折中成“可能还没实现”。
 

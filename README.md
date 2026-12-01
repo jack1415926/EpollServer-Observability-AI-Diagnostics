@@ -10,12 +10,12 @@ Linux C++ TCP服务的可观测性与只读辅助诊断项目：保留自定义T
 
 当前保留O2独立构建、按连接拆锁、Redis脚本缓存/可选池大小和默认关闭的[Ping固定I/O＋异步准入](docs/REDIS_ASYNC_PING.md)。业务线程直接发送、协作流水线、自适应队列锁三个未达门槛候选均已撤回。
 
-最新本机 Ping 容量使用非阻塞压测客户端、O2、4 Worker、每 Worker 120 业务线程、完整监控和 12 个逻辑 CPU 同机共享。下列为本批正式复核中两种 Redis 模式各自最高的三轮中位数，每个配置 720 万次正式请求零失败。详见[四档容量筛选与同批复核](docs/BALANCED_WORKER_BENCHMARK.md#四档容量筛选与同批复核)。
+四档容量复核使用非阻塞压测客户端、O2、4 Worker、每 Worker 120 业务线程、完整监控和 12 个逻辑 CPU 同机共享。下列为本批正式复核中两种 Redis 模式各自最高的三轮中位数，每个配置 720 万次正式请求零失败。详见[四档容量筛选与同批复核](docs/BALANCED_WORKER_BENCHMARK.md#四档容量筛选与同批复核)。
 
-- Redis 限流开启，事件循环提交加回调，400 并发，**181,122 QPS**，P99 4.231 ms。
+- Redis 限流开启，事件循环提交加回调、逐条入队，400 并发，**181,122 QPS**，P99 4.231 ms。
 - Redis 限流关闭，基础 Ping，800 并发，**253,160 QPS**，P99 7.723 ms。
 
-启用异步 Ping 后，成功回复的续处理默认批量入队，可设置 `RedisRateLimitPingBatchEnable=0` 回退。400 并发纯 Ping 同构建对照中，QPS 提高 **6.58%** 至 **193,902**。混合负载中 MySQL 回源查询 P99 增加 **11.72%**。详见[批量入队与混合负载对照](docs/BALANCED_WORKER_BENCHMARK.md#redis-成功回复续处理批量入队)。
+启用异步 Ping 后，成功回复的续处理默认批量入队，可设置 `RedisRateLimitPingBatchEnable=0` 回退。400 并发纯 Ping 同构建对照中，QPS 提高 **6.58%** 至 **193,902**。混合负载下 Ping 吞吐为 **169,019 → 180,490 QPS**，MySQL 回源查询 P99 增加 **11.72%**。详见[性能优化主线](docs/PERFORMANCE_ROADMAP.md#性能优化主线)和[混合负载对照](docs/BALANCED_WORKER_BENCHMARK.md#批量入队默认值的混合负载验收)。
 
 ## 已交付能力
 

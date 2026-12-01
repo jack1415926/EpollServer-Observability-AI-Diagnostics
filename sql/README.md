@@ -1,5 +1,7 @@
 # MySQL 持久化联调说明
 
+业务库和监控库使用各自的建表脚本。以下业务命令从仓库根目录执行，目标为联调 MySQL 实例。
+
 ## 1. 安装依赖（Ubuntu / Debian VM）
 
 ```bash
@@ -11,8 +13,7 @@ sudo systemctl start mysql
 ## 2. 建库建表与业务账号
 
 ```bash
-cd ~/Learn_EpollServer-main/sql
-sudo mysql -u root -p < init_users.sql
+mysql -u root -p < sql/init_users.sql
 ```
 
 默认创建：
@@ -37,9 +38,8 @@ MysqlPoolSize = 16
 ## 4. 编译与启动
 
 ```bash
-cd ~/Learn_EpollServer-main/server
-make clean && make
-./nginx
+make -C server
+(cd server && ./nginx)
 ```
 
 日志中应出现：`CMysqlConnPool::Init() 成功`（每个 Worker 一条）。
@@ -51,7 +51,7 @@ make clean && make
 注册/登录成功后：
 
 ```bash
-mysql -u epoll_user -pepoll_pass -e "SELECT id,username,created_at FROM epoll_db.users;"
+mysql -h 127.0.0.1 -u epoll_user -p -e "SELECT id,username,created_at FROM epoll_db.users;"
 ```
 
 ## 6. 回包错误码（`iType` / `iResult`）

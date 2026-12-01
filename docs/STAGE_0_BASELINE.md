@@ -52,31 +52,31 @@ make -C server
 
 以下为复现顺序，已有通过项不要求重复执行。
 
-1. **离线回归。** 使用现有 Python 环境；若运行 MCP 测试需先在独立虚拟环境安装 `requirements-mcp.txt`。记录 Python 和依赖版本。
+1. **TCP 基线离线回归。** 使用项目 Python 环境运行协议、压测客户端和资源采样测试，记录 Python 版本。
 
    ```bash
-   python3 -m unittest discover -s testscript -p 'test_*.py' -v
+   PYTHONPATH=testscript python3 -m unittest test_protocol test_tcp_stress test_performance_sampler -v
    ```
 
-2. **线程池排空。** 编译并执行原有专项测试。
+2. **线程池排空。** 使用现有单测编译并运行原专项。
 
    ```bash
-   g++ -std=c++17 -pthread -Iserver/include testscript/test_threadpool_shutdown.cxx \
-     server/misc/ngx_c_memory.cxx -o /tmp/epoll-test-threadpool-shutdown
-   /tmp/epoll-test-threadpool-shutdown
+   python3 -m unittest testscript.test_request_timings.RequestTimingTests.test_original_pool_shutdown_still_drains_jobs -v
    ```
 
 3. **业务联调。** 在隔离开发数据库中，按 `sql/README.md` 配置 MySQL、Redis 和 `server/nginx.conf`，从 `server/` 启动服务。不要回传密码或配置密钥。测试会注册测试用户，不能对生产数据库运行。
 
    ```bash
    python3 testscript/test_register_login.py --host 127.0.0.1 --port 8080 --timeout 10
+   read -r -p "已确认存在的测试用户 ID: " epoll_test_existing_id
+   read -r -p "已确认不存在的测试用户 ID: " epoll_test_missing_id
    python3 testscript/test_get_user_info.py --host 127.0.0.1 --port 8080 \
-     --exist-id <测试用户ID> --missing-id <不存在的测试ID>
+     --exist-id "$epoll_test_existing_id" --missing-id "$epoll_test_missing_id"
    ```
 
-   尖括号参数需要先替换，不能原样执行。
+   端口按私有 TCP 实例实际配置填写。用户 ID 从联调数据库核对。
 
-4. **停机与 Worker 故障。** 根据 `docs/upstream/SHUTDOWN_VALIDATION.md` 执行 `testscript/test_shutdown.py`，记录返回码、残留进程和日志。预期 Worker 意外退出触发整体退出，不以自动补起作为验收标准。
+4. **停机与 Worker 故障。** 使用指向私有依赖的 TCP 配置执行 `python3 testscript/test_shutdown.py --binary ./server/nginx --config /absolute/path/to/private-nginx.conf`，记录返回码、残留进程和日志。预期 Worker 意外退出触发整体退出，不以自动补起作为验收标准。
 
 5. **性能基线。** 本次已完成 20 并发小规模预检和对齐旧客户端口径的 200 并发三轮测试。复现时采用本次结果记录中的参数，保留 JSON、构建模式、代码提交、Worker/线程配置、限流状态、硬件、资源采样与错误数。新增监控后的对照应保持负载口径一致，可接受开销在阶段 1 实验前确认。
 

@@ -62,7 +62,7 @@ curl -sS -H "Authorization: Bearer ${EPOLL_MONITOR_TOKEN}" \
 
 ## 接口契约
 
-所有应用响应使用 JSON：`schema_version=1`、`timestamp_unix_ms`、`code`、`validity`、`data_valid`、`data`，带 `Cache-Control: no-store`。`data_valid=true` 仅出现在 `complete`，包括 health 中也指基础指标完整性；health 自身存活看 `data.monitor`。
+这四个采集接口使用 JSON，包含 `schema_version=1`、`timestamp_unix_ms`、`code`、`validity`、`data_valid` 和 `data`，带 `Cache-Control: no-store`。在这四个接口中，`data_valid=true` 表示基础指标采集完整。监控进程是否存活看 health 的 `data.monitor`。事件、实验和诊断各自的持久化状态见 [事件](STAGE_4_EVENTS.md#api-与页面)、[实验](STAGE_3_WEB_EXPERIMENTS.md#api-与对比语义)和[诊断](STAGE_5_DIAGNOSIS.md#接口与网页)。
 
 | GET 路径 | data |
 |---|---|
@@ -79,14 +79,18 @@ curl -sS -H "Authorization: Bearer ${EPOLL_MONITOR_TOKEN}" \
 | partial / stopping | 200；data_valid=false；完整总量各字段为 null，有效部分和明确标为 partial_sums |
 | unavailable / instance_changed / 缓存超时 | overview/workers/metrics 为 503；health 为 200，collection_status 和 reason 明示失败 |
 | 无令牌或令牌错误 | 401；WWW-Authenticate: Bearer |
-| 未实现路径，含 events | 404，无静态文件下载 |
-| 已实现路径使用非 GET 方法 | 405 |
-| GET 含 query 或请求体 | 400，不接受运行时切换实例等参数 |
+| 认证后的未知路径 | 404 |
+| 四个采集接口使用非 GET 方法 | 405 |
+| 四个采集接口的 GET 含 query 或请求体 | 400 |
 | 全局限流 | 429；Retry-After: 1 |
 
-限流令牌桶为每秒 100 次、初始/最大突发 100 次，认证失败也消耗额度；全局固定大小状态，不按 IP 无界建表。Drogon 限制总连接/单 IP 连接为 64，两个 I/O 线程，请求体最多 1024 字节、全部保存在内存，空闲超时 5 秒、每连接最多 100 请求、流水线最多 4 请求。连接上限可能直接断开连接。
+限流令牌桶为每秒 100 次、初始/最大突发 100 次，认证失败也消耗额度；全局固定大小状态，不按 IP 无界建表。Drogon 限制总连接和单 IP 连接均为 64，使用两个 I/O 线程。请求体的框架上限为 128 KiB，应用还按路由限制为实验 64 KiB、诊断 4 KiB、其他 API 1 KiB。空闲超时 5 秒，每连接最多 100 个请求，流水线最多 4 个请求。连接上限可能直接断开连接。
 
-**解析器边界：** 请求体超限在 Drogon 应用处理前返回 413，可能没有 JSON 正文；其他无效 HTTP 报文也可能直接断开。客户端需先处理 HTTP 状态和空正文，再解析应用 JSON。应用路由及鉴权等错误保持统一 JSON，框架可转交应用的错误也使用相同封装。
+**解析器边界：** 超过框架请求体上限时，由 Drogon 在应用处理前返回 413，正文可能为空。超过应用路由上限时返回 JSON 413。其他无效 HTTP 报文也可能直接断开。客户端需先处理 HTTP 状态和空正文，再解析应用 JSON。应用路由及鉴权等错误保持统一 JSON，框架可转交应用的错误也使用相同封装。
+
+## 阶段 2 的旧路由边界
+
+阶段 2 当时的 404 范围是「未实现路径，含 events」，静态页面也尚未交付。静态页面由阶段 3 接入，事件 API 由阶段 4 接入。
 
 ## 验收与证据
 

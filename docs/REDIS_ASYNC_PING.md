@@ -1,22 +1,22 @@
 # P3 Redis固定I/O、Submit与Ping异步续处理
 
-更新：2026-12-02。本页合并固定I/O第一步、Submit前置接口与Ping业务续处理，是P3当前实现契约入口。当前默认仍同步；异步仅接管合法无包体Ping，注册/登录/查询保持原路径。性能测量与功能验收分开，历史单轮不升级为稳定收益。
+更新：2026-12-02。本页合并固定I/O第一步、Submit前置接口与Ping业务续处理，是P3当前实现契约入口。当前默认仍同步；异步仅接管合法无包体Ping，注册/登录/查询保持原路径。性能对照和适用条件见下文。
 
 <a id="stream-owner"></a>
 
 ## 开关与固定I/O拥有者
 
-同时设置RedisRateLimitEnable=1、RedisRateLimitStreamEnable=1、RedisRateLimitAsyncEnable=1启用。新增Async开关默认0；限流开启但未启用stream时设置Async会使初始化失败，避免静默切换模型。限流关闭时忽略Async，不创建I/O拥有者或调用Redis。本机nginx.conf未修改。
+同时设置 `RedisRateLimitEnable=1`、`RedisRateLimitStreamEnable=1` 和 `RedisRateLimitAsyncEnable=1` 启用异步 Ping。Stream 和 Async 默认均为 0。开启限流且设置 Async 时，缺少 Stream 会使初始化失败。关闭限流时 Async 配置不起效，也不会为 Ping 创建 Redis I/O 线程。
 
 CRedisRateLimitStream每Worker固定一个I/O线程，独占hiredis非阻塞连接，以poll/eventfd推进持续窗口；收到一条回复即可完成一条并补发新命令，不等整批尾项。窗口最多32，Redis待处理（排队＋在途）最多128，单请求预算5秒，不等凑批。提交队列空转非空时通知eventfd；Count调用者有独立条件变量，只notify_one。NOSCRIPT只重试一次，其他不确定I/O结果不重放，部分成功保留。
 
 只启用Stream时，业务线程调用Count同步等待。额外启用Async后才使用Submit归还业务线程。两种模式都只新增原有一个I/O线程：默认120业务线程时，每Worker总线程125→126，CPU配额不由产品改变。
 
-开启异步 Ping 后，默认由业务线程池在分发时调用 `TryAsyncPing`。额外设置 `RedisRateLimitEventSubmitEnable=1`，改由 TCP 事件循环在收齐报文时调用，省去首次业务队列投递。该开关默认 0，开启时需要异步 Ping。两个入口均只接管命令 0、长度 8、CRC 为 0 的 Ping。`TryAsyncPing` 返回 true 时接管或释放缓冲区，返回 false 时沿普通业务路径处理。
+开启异步 Ping 后，默认由业务线程池在分发时调用 `TryAsyncPing`。额外设置 `RedisRateLimitEventSubmitEnable=1`，改由 TCP 事件循环在收齐报文时调用，省去首次业务队列投递。该开关默认 0。设置为 1 时如果异步 Ping 未启用，Worker 初始化失败。两个入口均只接管命令 0、长度 8、CRC 为 0 的 Ping。`TryAsyncPing` 返回 true 时接管或释放缓冲区，返回 false 时沿普通业务路径处理。
 
 每Worker仍复用原有一个Redis I/O拥有者，不新增其他线程。I/O回调只记录跨阶段Redis耗时、保存结果并投递续处理；阈值判断、异常放行、黑名单及实际_HandlePing都在业务线程完成。Completed仅在最终handler返回后累计一次。
 
-启用异步 Ping 后，`RedisRateLimitPingBatchEnable` 默认为 1，显式设置为 0 可回退到逐条入队。每个 I/O 迭代处理完当前已到达的成功回复后，一次加锁投递最多 32 条续处理。业务线程仍逐条取出并执行。队列只接收能放下的前缀，其余任务释放资源并计入续处理拒绝。测试结果见[批量入队对照](BALANCED_WORKER_BENCHMARK.md#redis-成功回复续处理批量入队)。
+启用异步 Ping 后，`RedisRateLimitPingBatchEnable` 默认为 1，显式设置为 0 可回退到逐条入队。每个 I/O 迭代处理完当前已到达的成功回复后，一次加锁投递最多 32 条续处理。业务线程仍逐条取出并执行。队列只接收能放下的前缀，其余任务释放资源并计入续处理拒绝。测试结果见[纯 Ping 对照](BALANCED_WORKER_BENCHMARK.md#redis-成功回复续处理批量入队)和[混合负载验收](BALANCED_WORKER_BENCHMARK.md#批量入队默认值的混合负载验收)。
 
 <a id="submit-contract"></a>
 
@@ -44,9 +44,9 @@ Stats补callbacks/callback_errors；notifications仍仅表示同步notify_one次
 - Worker停收、停止快照后，先StopAsyncPing关闭提交门并取消/join Redis拥有者，再StopAll排空原业务队列，最后处理发送排空及连接/后端销毁。提交门与Submit受同一锁保护，不能在Stop之后再接受新的异步任务。
 - 停止时在途和待续处理任务取消，不把停止取消当成Redis错误放行；已经进入handler的任务可完成。非停止的Redis异常/超时沿用原异常放行语义；NOSCRIPT重试和不确定断线不重放仍由stream负责。
 
-processing和queue_wait仍按每次线程池分发计时；一个成功异步Ping通常产生初始提交、业务续处理两份样本，不是每请求一份，也不包含两次分发之间的Redis等待。redis_rate_limit按提交前到I/O完成记录，覆盖跨线程等待。不能把processing缩短当成客户端延迟下降，各阶段P95也不可相加。HTTP/schema未扩展。
+`processing` 和 `queue_wait` 按每次线程池分发计时。一次成功 Ping 由业务线程提交时有两次分发，即初次提交和续处理。由 TCP 事件循环提交时只有续处理的一次分发。`redis_rate_limit` 每请求一份，从提交前计到 I/O 回调，包含跨线程等待。批量入队仍为每个续处理单独计时。客户端延迟按自身样本统计，各阶段 P95 不能相加。
 
-## 验证与实际问题
+## 2026-11-03 异步闭环验收
 
 先验证停止取消，再展开受控闭环。新增10项测试链接真实O2逻辑、线程池、连接池回收及hiredis，仅Redis对端受控；以单业务线程和扣住回复证明提交后能继续处理其他任务。覆盖：
 
@@ -68,6 +68,8 @@ processing和queue_wait仍按每次线程池分发计时；一个成功异步Pin
 
 - [4CPU三模式短对照](REDIS_ASYNC_QPS_SHORT.md)：同一O2下同步69,783、固定I/O等待68,318、异步73,752 QPS；异步相对同步+5.69%、P95 -9.38%。各模式仅一轮，不是稳定收益确认。
 - [本机容量筛选与复核](PEAK_QPS_CAPACITY.md)：基础Ping在8CPU/200并发三轮中位196,622 QPS，Redis异步在12CPU共享/400并发为130,609。CPU和负载口径不同，不归因于代码优化或认为已测得绝对上限。
+- [事件循环提交加回调同条件对照](PING_COROUTINE_TRIAL.md#补充对照事件循环提交加回调)：200 并发下 QPS 中位数提高 35.44%，P95 下降 20.92%。
+- [批量入队同条件对照](BALANCED_WORKER_BENCHMARK.md#redis-成功回复续处理批量入队)：400 并发下 QPS 中位数提高 6.58%，P99 下降 3.24%。600 并发补测在预热触发共同额度拒绝。
 - [自适应锁试验](ADAPTIVE_MUTEX_TRIAL.md)：只改线程池队列锁后QPS回退2.37%，候选已撤回，当前仍是普通队列互斥锁。
 
 
@@ -87,7 +89,7 @@ PYTHONPATH=.:testscript .venv/bin/python testscript/test_redis_timing_live.py --
 
 真实联调要求6379空闲，输出目录全新；不操作已有Redis。四种退出本批复用test_shutdown.run_case，由忽略目录中带main保护的shutdown_check.py持有私有Redis，不能覆写已有输出目录重跑。
 
-当前功能闭环及上述短对照/容量复核均已完成。P3同条件稳定代码收益仍未独立确认，其他业务异步及P4 I/O归属重构未实施。下一步以[统一待办](CURRENT_STATUS.md)为准，不重复已完成阶段或自动扩搜参数。
+当前已交付 Ping 异步闭环、事件循环提交和批量入队。原同步、固定 I/O 等待和异步续处理三模式只有早期单轮对照。后续优先级见[当前状态](CURRENT_STATUS.md)，性能候选见[性能路线](PERFORMANCE_ROADMAP.md)。
 
 <a id="stage1-history"></a>
 

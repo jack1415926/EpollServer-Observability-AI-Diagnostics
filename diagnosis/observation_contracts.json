@@ -1,6 +1,6 @@
 {
-  "version": "async-ping-contract-20261103",
-  "reviewed_on": "2026-11-03",
+  "version": "async-ping-contract-20261202",
+  "reviewed_on": "2026-12-02",
   "topics": {
     "sampling": {
       "title": "文件快照、fresh/stale与null",
@@ -124,19 +124,19 @@
     },
     "timings": {
       "title": "排队与线程处理耗时直方图",
-      "text": "workers[].timings.queue_wait从成功入队前计到消费者开始业务分发，processing从一次线程池分发开始到正常返回，普通路径包含CRC/身份校验、同步准入和handler；提前丢弃也可形成样本。可选异步Ping通常有提交和续处理两份分发样本，中间Redis等待不在processing内，completed_total仍只在最终handler返回后加一次。有效计时使用CLOCK_MONOTONIC，invalid_total和window_invalid表示时钟失败/倒序样本。sample_count_total是累计桶之和；window_buckets/window_samples/interval_ms来自同一boot/Master/Worker身份相邻有效快照。P50/P95按nearest-rank取窗口直方图所在桶上界，p50_upper_bound_us/p95_upper_bound_us是微秒上界而非精确分位数；不得称为客户端RTT或单独DB/Redis耗时。p95_overflow=true表示P95超过最大有限桶1秒，不能把null当0。首次、回退、失效/身份变化恢复及空窗口时分位数为null，空窗口window_samples=0。同一快照复用原窗口，旧格式缺失和非法/过期样本不可用。两段在分发返回后记录，未返回任务暂不入桶；独立采样或计时缺失可能使两段窗口样本数不同，processing样本也不等于具体handler返回计数completed_total。 Redis限流客户端调用耗时位于redis_rate_limit，同步为RedisRateLimitCount（EVALSHA及必要脚本恢复）或Count调用开始到返回/抛异常，包含池等待、通信和执行，是该次processing的一部分；异步Ping为提交前到I/O完成的跨线程区间，包含等待但不含后续业务排队/handler，不包含在两份processing片段中。本地容量拒绝不冒充后端错误样本。它不等同Redis服务端执行耗时，不区分成功/异常；各阶段P95不能相加或相减。关闭限流为disabled、旧版未提供为unsupported、非法阶段为invalid_timings，该阶段数值为null且不破坏原两段。新阶段单独预热和重建基线。",
+      "text": "workers[].timings.queue_wait从成功入队前计到消费者开始业务分发，processing从一次线程池分发开始到正常返回，普通路径包含CRC/身份校验、同步准入和handler；提前丢弃也可形成样本。可选异步Ping由业务线程提交时，成功请求有提交和续处理两份分发样本。由TCP事件循环提交时只有续处理一份。Redis等待不在这些processing片段内，completed_total仍只在最终handler返回后加一次。有效计时使用CLOCK_MONOTONIC，invalid_total和window_invalid表示时钟失败/倒序样本。sample_count_total是累计桶之和；window_buckets/window_samples/interval_ms来自同一boot/Master/Worker身份相邻有效快照。P50/P95按nearest-rank取窗口直方图所在桶上界，p50_upper_bound_us/p95_upper_bound_us是微秒上界而非精确分位数；不得称为客户端RTT或单独DB/Redis耗时。p95_overflow=true表示P95超过最大有限桶1秒，不能把null当0。首次、回退、失效/身份变化恢复及空窗口时分位数为null，空窗口window_samples=0。同一快照复用原窗口，旧格式缺失和非法/过期样本不可用。两段在分发返回后记录，未返回任务暂不入桶；独立采样或计时缺失可能使两段窗口样本数不同，processing样本也不等于具体handler返回计数completed_total。 Redis限流客户端调用耗时位于redis_rate_limit，同步为RedisRateLimitCount（EVALSHA及必要脚本恢复）或Count调用开始到返回/抛异常，包含池等待、通信和执行，是该次processing的一部分；异步Ping为提交前到I/O完成的跨线程区间，包含等待但不含后续业务排队/handler，不包含在业务分发的processing片段中。本地容量拒绝不冒充后端错误样本。它不等同Redis服务端执行耗时，不区分成功/异常；各阶段P95不能相加或相减。关闭限流为disabled、旧版未提供为unsupported、非法阶段为invalid_timings，该阶段数值为null且不破坏原两段。新阶段单独预热和重建基线。",
       "references": [
         {
           "path": "docs/T7_REQUEST_TIMINGS.md",
           "start_line": 3,
           "end_line": 37,
-          "sha256": "57787185d9b1ddf5884af826fd36116fe6b9f0b53e312aa04b686cc983743f49"
+          "sha256": "c10dcf74d30e166ff99158c93449391d2109cc29c0684e0993d67ead5ccf848f"
         },
         {
           "path": "docs/T7_REQUEST_TIMINGS.md",
           "start_line": 77,
           "end_line": 84,
-          "sha256": "57787185d9b1ddf5884af826fd36116fe6b9f0b53e312aa04b686cc983743f49"
+          "sha256": "c10dcf74d30e166ff99158c93449391d2109cc29c0684e0993d67ead5ccf848f"
         }
       ]
     }

@@ -1,6 +1,6 @@
 {
   "schema_version": 1,
-  "revision": "async-ping-contract-20261103",
+  "revision": "async-ping-contract-20261202",
   "entries": [
     {
       "path": "diagnosis/knowledge/runtime_contract.md",
@@ -10,7 +10,7 @@
         "monitor/collector",
         "monitor/http"
       ],
-      "revision": "async-ping-contract-20261103",
+      "revision": "async-ping-contract-20261202",
       "sources": [
         "monitor/collector/collector.cxx",
         "monitor/http/main.cxx",
