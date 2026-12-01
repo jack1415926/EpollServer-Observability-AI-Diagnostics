@@ -214,6 +214,29 @@ bool CThreadPool::inContinuationQueueAndSignal(std::function<void()> work)
     return Enqueue({nullptr, 0, 0, std::move(work)});
 }
 
+std::size_t CThreadPool::EnqueueContinuations(std::function<void()> *work,std::size_t count)
+{
+    const auto err=pthread_mutex_lock(&m_pthreadMutex);
+    if (err!=0) {
+        ngx_log_stderr(err,"EnqueueContinuations mutex lock failed");
+        return 0;
+    }
+    std::size_t accepted=0;
+    if (!m_shutdown) {
+        const auto queued=m_timings.Now();
+        for (;accepted<count && work[accepted] &&
+              m_MsgRecvQueue.size()<static_cast<std::size_t>(MaxReceiveQueueMessages);++accepted) {
+            try { m_MsgRecvQueue.push_back({nullptr,0,queued,{}}); }
+            catch (...) { break; }
+            m_MsgRecvQueue.back().continuation=std::move(work[accepted]);
+        }
+        m_iRecvMsgQueueCount.fetch_add(static_cast<int>(accepted));
+    }
+    pthread_mutex_unlock(&m_pthreadMutex);
+    if (accepted) Call(accepted);
+    return accepted;
+}
+
 bool CThreadPool::Enqueue(ReceiveMessage message)
 {
     //互斥
@@ -248,12 +271,11 @@ bool CThreadPool::Enqueue(ReceiveMessage message)
 }
 
 //来任务了，调一个线程池中的线程下来干活
-void CThreadPool::Call()
+void CThreadPool::Call(std::size_t count)
 {
-    int err = pthread_cond_signal(&m_pthreadCond); //唤醒一个等待该条件的线程，也就是可以唤醒卡在pthread_cond_wait()的线程
-    if(err != 0 )
-    {
-        ngx_log_stderr(err,"CThreadPool::Call()中pthread_cond_signal()失败，返回的错误码为%d!",err);
+    for (std::size_t i=0;i<count;++i) {
+        const int err=pthread_cond_signal(&m_pthreadCond);
+        if (err!=0) ngx_log_stderr(err,"CThreadPool::Call()中pthread_cond_signal()失败，返回的错误码为%d!",err);
     }
     
     if(m_iThreadNum == m_iRunningThreadNum) //线程池中线程总量，跟当前正在干活的线程数量一样，说明所有线程都忙碌起来，线程不够用了

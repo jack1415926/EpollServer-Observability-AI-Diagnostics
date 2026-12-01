@@ -29,9 +29,11 @@ public:
     // Ownership transfers only on success; the caller releases rejected messages.
     bool inMsgRecvQueueAndSignal(char *buf, size_t bytes);
     bool inContinuationQueueAndSignal(std::function<void()> work);
+    // Moves the accepted prefix; the caller still owns the unaccepted suffix.
+    std::size_t EnqueueContinuations(std::function<void()> *work, std::size_t count);
     static constexpr size_t MaxReceiveQueueBytes = 64 * 1024 * 1024;
     static constexpr int MaxReceiveQueueMessages = 4096;
-    void Call();                                    //来任务了，调一个线程池中的线程下来干活  
+    void Call(std::size_t count=1);
     int  getRecvMsgQueueCount(){return m_iRecvMsgQueueCount;} //获取接收消息队列大小
 
 private:

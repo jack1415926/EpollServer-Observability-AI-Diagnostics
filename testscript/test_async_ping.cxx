@@ -69,7 +69,10 @@ int main(int argc,char **argv) {
     const std::string mode=argv[2];const int n=(mode=="budget" || mode=="race") ? 128 : 8;
     auto &socket=g_socket;
     socket.m_asyncPingEnabled=true;socket.m_redisRateLimitTimingEnabled=true;
-    socket.m_pingEventSubmitEnabled=std::string(argv[3])=="event_callback";
+    socket.m_asyncPingProfileEnabled=true;socket.m_asyncPingProfileSequence=63;
+    const std::string implementation=argv[3];
+    socket.m_pingEventSubmitEnabled=implementation!="callback";
+    socket.m_asyncPingBatchEnabled=implementation=="event_batch";
     socket.m_redisRateLimitMaxRequests=mode=="limited" ? 0 : 100000;
     socket.m_requestCounters.Enable(true);
     socket.m_RecyConnectionWaitTime=0;socket.m_ifkickTimeCount=0;
@@ -79,7 +82,10 @@ int main(int argc,char **argv) {
     assert(pthread_mutex_init(&socket.m_recyconnqueueMutex,nullptr)==0);
     assert(sem_init(&socket.m_semEventSendQueue,0,0)==0);
     socket.m_redisStream=std::make_unique<CRedisRateLimitStream>("return 1",std::string(40,'a'),"60",
-        std::stoi(argv[1]),128,std::chrono::milliseconds(mode=="deadline" ? 300 : 5000));
+        std::stoi(argv[1]),mode=="stream_full" ? n : 128,std::chrono::milliseconds(mode=="deadline" ? 300 : 5000));
+    socket.m_redisStream->EnableOwnerLoopProfile(1);
+    if (socket.m_asyncPingBatchEnabled)
+        socket.m_redisStream->SetReplyBatchEnd([&socket]() noexcept { socket.FlushAsyncPingBatch(); });
     ngx_connection_s conn;conn.GetOneToUse();int pair[2];assert(socketpair(AF_UNIX,SOCK_STREAM,0,pair)==0);
     conn.fd=pair[0];
     auto address=reinterpret_cast<sockaddr_in*>(&conn.s_sockaddr);address->sin_family=AF_INET;
@@ -99,6 +105,7 @@ int main(int argc,char **argv) {
     std::thread stopper;
     if(mode=="race")stopper=std::thread([&]{until([&]{return socket.m_asyncPingPending>0;});socket.StopAsyncPing();});
     for(int i=0;i<n;++i)submit();
+    if(mode=="stream_full")submit();
     std::promise<void> sentinel;
     assert(g_threadpool.inContinuationQueueAndSignal([&]{sentinel.set_value();}));
     assert(sentinel.get_future().wait_for(std::chrono::seconds(2))==std::future_status::ready);
@@ -117,15 +124,15 @@ int main(int argc,char **argv) {
     std::cout<<"submitted"<<std::endl;
     std::string go;std::getline(std::cin,go);
     std::mutex blockerMutex;std::condition_variable blockerChanged;bool release=false;
-    if(mode=="budget" || mode=="delivery_full" || mode=="queued_cancel") {
+    if(mode=="budget" || mode=="delivery_full" || mode=="partial_delivery" || mode=="queued_cancel") {
         std::promise<void> entered;
         assert(g_threadpool.inContinuationQueueAndSignal([&]{
             std::unique_lock<std::mutex> lock(blockerMutex);entered.set_value();
             blockerChanged.wait(lock,[&]{return release;});
         }));
         assert(entered.get_future().wait_for(std::chrono::seconds(2))==std::future_status::ready);
-        if(mode=="delivery_full")
-            for(int i=0;i<CThreadPool::MaxReceiveQueueMessages;++i)
+        if(mode=="delivery_full" || mode=="partial_delivery")
+            for(int i=0;i<CThreadPool::MaxReceiveQueueMessages-(mode=="partial_delivery" ? 3 : 0);++i)
                 assert(g_threadpool.inContinuationQueueAndSignal([]{}));
         std::cout<<"blocked"<<std::endl;
         if(mode=="budget" || mode=="queued_cancel") {
@@ -137,13 +144,14 @@ int main(int argc,char **argv) {
             else assert(socket.TryAsyncPing(message(conn))); // Continuations still hold the permits.
             assert(socket.m_asyncPingPending==128);
             }
-        } else until([&]{return socket.m_asyncPingPending==0;});
+        } else until([&]{return socket.m_asyncPingPending==(mode=="partial_delivery" ? 3 : 0);});
         {std::lock_guard<std::mutex> lock(blockerMutex);release=true;}
         blockerChanged.notify_one();
     }
     if(mode=="cancel")socket.StopAsyncPing();
     until([&]{return socket.m_asyncPingPending==0;});
     int expected=(mode=="cancel" || mode=="delivery_full" || mode=="reuse" || mode=="limited" || mode=="queued_cancel" || mode=="race") ? 0 : n;
+    if(mode=="partial_delivery")expected=3;
     assert(socket.GetRequestCounts().completed==static_cast<uint64_t>(expected));
     if(mode=="reuse") {
         until([&]{return socket.m_free_connection_n==1;});
@@ -156,16 +164,42 @@ int main(int argc,char **argv) {
     }
     socket.StopAsyncPing();g_threadpool.StopAll();
     auto stats=socket.m_redisStream->Stop();
+    assert(stats.loop.samples>0 && stats.loop.ingress>0);
+    assert(stats.loop.parse>=stats.loop.parseDeadline+stats.loop.replyDelivery);
+    assert(stats.loop.pump>=stats.loop.pumpDeadline+stats.loop.socketWrite);
     const auto accepted=static_cast<uint64_t>(n+(mode=="reuse" ? 1 : 0));
     if(mode=="race")assert(stats.commands<=stats.callbacks && stats.callbacks<=accepted);
     else if(mode=="cancel")assert(stats.commands<=accepted);
     else assert(stats.commands==accepted);
     if(mode!="race")assert(stats.callbacks==accepted);
     assert(stats.callback_errors==0 && stats.notifications==0);
+    assert(socket.m_asyncPingBudgetRejected==static_cast<unsigned>(mode=="budget"));
+    assert(socket.m_asyncPingStreamRejected==static_cast<unsigned>(mode=="stream_full"));
+    assert(socket.m_asyncPingContinuationCount==0);
+    assert(socket.m_asyncPingContinuationRejected==static_cast<unsigned>(
+        mode=="delivery_full" ? n : mode=="partial_delivery" ? n-3 : 0));
+    if (mode=="partial_delivery" && socket.m_asyncPingBatchEnabled)
+        assert(socket.m_asyncPingBatchedJobs==3);
     assert(conn.activeJobs==0 && socket.m_asyncPingPending==0);
     assert(socket.GetSendQueueCount()==expected);
     auto redisTiming=socket.GetRedisRateLimitTiming();
     assert(samples(redisTiming.histogram)==stats.callbacks && redisTiming.histogram.invalid==0);
+    const unsigned profiled=mode=="budget" ? 2 : (mode=="normal" || mode=="stream_full" || mode=="partial_delivery") ? 1 : 0;
+    for (const auto &stage : socket.m_asyncPingProfile) {
+        const auto histogram=stage.histogram.Read();
+        assert(samples(histogram)==profiled && histogram.invalid==0);
+    }
+    uint64_t queueTotal=0;
+    for (const auto &stage : socket.m_asyncPingQueueProfile) {
+        const auto histogram=stage.histogram.Read();
+        assert(samples(histogram)==profiled && histogram.invalid==0);
+        queueTotal+=stage.totalNs.load();
+    }
+    assert(queueTotal==socket.m_asyncPingProfile[0].totalNs.load());
+    assert((socket.m_asyncPingQueueProfile[2].totalNs.load()>0)==(mode=="budget"));
+    assert((socket.m_asyncPingOwnerCpuNs.load()>0)==(profiled>0));
+    assert(socket.m_asyncPingOwnerCpuNs.load()+socket.m_asyncPingOwnerPollNs.load()
+           <=socket.m_asyncPingQueueProfile[3].totalNs.load());
     {
         std::lock_guard<std::mutex> lock(allocationsMutex);
         assert(messagesCreated==messagesFreed);

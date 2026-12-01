@@ -1,4 +1,5 @@
 #include "ngx_redis_stream.h"
+#include "ngx_request_timings.h"
 #include <sw/redis++/errors.h>
 #include <hiredis/hiredis.h>
 #include <algorithm>
@@ -9,8 +10,28 @@
 #include <pthread.h>
 #include <stdexcept>
 #include <sys/eventfd.h>
+#include <sys/resource.h>
 #include <sys/socket.h>
 #include <unistd.h>
+
+static uint64_t OwnerCpuNow() {
+    timespec now{};
+    if(clock_gettime(CLOCK_THREAD_CPUTIME_ID,&now))return 0;
+    return static_cast<uint64_t>(now.tv_sec)*1000000000ULL+now.tv_nsec;
+}
+
+class OwnerCpuScope {
+    uint64_t *total_;
+    uint64_t start_;
+public:
+    OwnerCpuScope(bool sample,uint64_t &total)
+        :total_(sample ? &total : nullptr),start_(sample ? OwnerCpuNow() : 0) {}
+    ~OwnerCpuScope() {
+        if(!start_)return;
+        const auto end=OwnerCpuNow();
+        if(end>=start_)*total_+=end-start_;
+    }
+};
 
 CRedisRateLimitStream::CRedisRateLimitStream(std::string script,std::string sha,std::string window,
         int port,std::size_t capacity,std::chrono::milliseconds timeout)
@@ -45,13 +66,15 @@ long long CRedisRateLimitStream::Count(const std::string &key) {
     return request.value;
 }
 
-void CRedisRateLimitStream::Submit(std::string key,Completion completion) {
+void CRedisRateLimitStream::Submit(std::string key,Completion completion,QueueTiming *timing) {
     if(!completion)throw std::invalid_argument("Redis stream completion is required");
     auto request=std::make_unique<Request>(std::move(key),Clock::now()+m_timeout,std::move(completion));
+    request->timing=timing;
     std::lock_guard<std::mutex> lock(m_mutex);
     if(m_stopping || m_pending>=m_capacity)throw Overloaded{};
     const bool wake=m_incoming.empty();
     m_incoming.push_back(request.get());request.release();++m_pending;
+    if(timing)timing->enqueued=RequestTimingNow();
     if(wake)Signal();
 }
 
@@ -79,7 +102,26 @@ void CRedisRateLimitStream::Finish(Request *request,long long value,std::excepti
     request->changed.notify_one(); // notify before releasing the lock: caller owns this stack object
 }
 
+uint64_t CRedisRateLimitStream::FullWindowDuration(uint64_t now) const {
+    return m_fullWindowTotal+(m_fullWindowStart && now>=m_fullWindowStart ? now-m_fullWindowStart : 0);
+}
+
+uint64_t CRedisRateLimitStream::AvailableWindowCpu(uint64_t now) const {
+    const auto activeFull=m_fullWindowStart && now>=m_fullWindowCpuStart ? now-m_fullWindowCpuStart : 0;
+    const auto full=m_fullWindowCpuTotal+activeFull;
+    return now>=full ? now-full : 0;
+}
+
+void CRedisRateLimitStream::LeaveFullWindow() {
+    if(!m_fullWindowStart)return;
+    const auto cpu=OwnerCpuNow();
+    if(cpu>=m_fullWindowCpuStart)m_fullWindowCpuTotal+=cpu-m_fullWindowCpuStart;
+    m_fullWindowTotal=FullWindowDuration(RequestTimingNow());
+    m_fullWindowStart=0;
+}
+
 void CRedisRateLimitStream::Reset() noexcept {
+    LeaveFullWindow();
     if(m_context)redisFree(m_context);
     m_context=nullptr;m_connecting=m_writing=m_loading=m_reload=false;m_outstanding=0;
 }
@@ -105,13 +147,23 @@ int CRedisRateLimitStream::PollTimeout() const {
 }
 
 void CRedisRateLimitStream::Parse() {
+    OwnerCpuScope profile(m_sampleOwnerLoop,m_stats.loop.parse);
     if(!m_context || m_connecting)return;
-    const auto now=Clock::now();
-    for(const auto &wire:m_flight)if(wire.deadline<=now)std::rethrow_exception(m_deadlineError);
+    {
+        OwnerCpuScope deadlines(m_sampleOwnerLoop,m_stats.loop.parseDeadline);
+        const auto now=Clock::now();
+        for(const auto &wire:m_flight)if(wire.deadline<=now)std::rethrow_exception(m_deadlineError);
+    }
     while(true) {
         void *raw=nullptr;
         if(redisGetReplyFromReader(m_context,&raw)!=REDIS_OK)throw sw::redis::Error(m_context->errstr);
-        if(!raw)return;
+        if(!raw) {
+            if(m_replyBatchEnd) {
+                OwnerCpuScope delivery(m_sampleOwnerLoop,m_stats.loop.replyDelivery);
+                m_replyBatchEnd();
+            }
+            return;
+        }
         std::unique_ptr<redisReply,decltype(&freeReplyObject)> reply(static_cast<redisReply*>(raw),freeReplyObject);
         if(m_flight.empty())throw sw::redis::Error("Redis stream unexpected reply");
         auto wire=m_flight.front();m_flight.pop_front();
@@ -122,10 +174,13 @@ void CRedisRateLimitStream::Parse() {
             m_sha=std::move(sha);m_loading=false;
             continue;
         }
+        if(m_outstanding==WindowSize)LeaveFullWindow();
         --m_outstanding;
         auto request=wire.request;
-        if(reply->type==REDIS_REPLY_INTEGER)Finish(request,reply->integer,nullptr);
-        else if(reply->type==REDIS_REPLY_ERROR && reply->len>=9 &&
+        if(reply->type==REDIS_REPLY_INTEGER) {
+            OwnerCpuScope delivery(m_sampleOwnerLoop,m_stats.loop.replyDelivery);
+            Finish(request,reply->integer,nullptr);
+        } else if(reply->type==REDIS_REPLY_ERROR && reply->len>=9 &&
                 std::strncmp(reply->str,"NOSCRIPT ",9)==0 && request->retries==0) {
             ++request->retries;m_waiting.push_front(request);
             if(!m_loading)m_reload=true;
@@ -135,12 +190,16 @@ void CRedisRateLimitStream::Parse() {
 }
 
 void CRedisRateLimitStream::Pump() {
-    const auto now=Clock::now();
-    for(const auto &wire:m_flight)if(wire.deadline<=now) {Fail(m_deadlineError);return;}
-    for(auto pos=m_waiting.begin();pos!=m_waiting.end();) {
-        auto request=*pos;
-        if(request->deadline<=now) {pos=m_waiting.erase(pos);Finish(request,0,m_deadlineError);}
-        else ++pos;
+    OwnerCpuScope profile(m_sampleOwnerLoop,m_stats.loop.pump);
+    {
+        OwnerCpuScope deadlines(m_sampleOwnerLoop,m_stats.loop.pumpDeadline);
+        const auto now=Clock::now();
+        for(const auto &wire:m_flight)if(wire.deadline<=now) {Fail(m_deadlineError);return;}
+        for(auto pos=m_waiting.begin();pos!=m_waiting.end();) {
+            auto request=*pos;
+            if(request->deadline<=now) {pos=m_waiting.erase(pos);Finish(request,0,m_deadlineError);}
+            else ++pos;
+        }
     }
     if(m_context && m_connecting && m_waiting.empty())Reset();
     if(!m_context && !m_waiting.empty()) {
@@ -158,19 +217,33 @@ void CRedisRateLimitStream::Pump() {
         m_flight.push_back({nullptr,deadline});m_loading=true;m_reload=false;m_writing=true;
     }
     std::size_t appended=0;
-    while(!m_loading && m_outstanding<32 && !m_waiting.empty()) {
+    while(!m_loading && m_outstanding<WindowSize && !m_waiting.empty()) {
         auto request=m_waiting.front();
         if(redisAppendCommand(m_context,"EVALSHA %b 1 %b %b",m_sha.data(),m_sha.size(),
                 request->key.data(),request->key.size(),m_window.data(),m_window.size())!=REDIS_OK)
             throw sw::redis::Error(m_context->errstr);
+        if(request->timing && request->retries==0) {
+            const auto appended=RequestTimingNow();
+            request->timing->appended=appended;
+            request->timing->fullWindowNs=FullWindowDuration(appended)-request->fullWindowAtTake;
+            const auto availableCpu=AvailableWindowCpu(OwnerCpuNow());
+            if(availableCpu>=request->availableCpuAtTake)
+                request->timing->availableCpuNs=availableCpu-request->availableCpuAtTake;
+            request->timing->availablePollNs=m_availablePollNs-request->availablePollAtTake;
+        }
         m_flight.push_back({request,request->deadline});m_waiting.pop_front();
         ++m_outstanding;++appended;m_writing=true;
+        if(m_trackFullWindow && m_outstanding==WindowSize) {
+            m_fullWindowStart=RequestTimingNow();
+            m_fullWindowCpuStart=OwnerCpuNow();
+        }
     }
     if(appended) {
         m_stats.commands+=appended;++m_stats.batches;++m_stats.batch_sizes[appended-1];
         m_stats.max_in_flight=std::max<uint64_t>(m_stats.max_in_flight,m_outstanding);
     }
     if(m_writing) {
+        OwnerCpuScope write(m_sampleOwnerLoop,m_stats.loop.socketWrite);
         int done=0;
         if(redisBufferWrite(m_context,&done)!=REDIS_OK)throw sw::redis::Error(m_context->errstr);
         m_writing=!done;
@@ -180,12 +253,34 @@ void CRedisRateLimitStream::Pump() {
 void CRedisRateLimitStream::Run() noexcept {
     pthread_setname_np(pthread_self(),"epoll-redis");
     while(true) {
-        uint64_t value;
-        while(read(m_wake,&value,sizeof(value))>0) {}
+        const unsigned every=m_loopProfileEvery.load(std::memory_order_relaxed);
+        m_sampleOwnerLoop=every && ++m_loopSequence%every==0;
+        if(m_sampleOwnerLoop)++m_stats.loop.samples;
         bool stopping;
         {
+            OwnerCpuScope ingress(m_sampleOwnerLoop,m_stats.loop.ingress);
+            uint64_t value;
+            while(read(m_wake,&value,sizeof(value))>0) {}
             std::lock_guard<std::mutex> lock(m_mutex);
-            while(!m_incoming.empty()) {m_waiting.push_back(m_incoming.front());m_incoming.pop_front();}
+            while(!m_incoming.empty()) {
+                auto request=m_incoming.front();
+                if(request->timing) {
+                    const auto taken=RequestTimingNow();
+                    const auto cpu=OwnerCpuNow();
+                    if(!m_trackFullWindow) {
+                        m_trackFullWindow=true;
+                        if(m_outstanding==WindowSize) {
+                            m_fullWindowStart=taken;
+                            m_fullWindowCpuStart=cpu;
+                        }
+                    }
+                    request->timing->taken=taken;
+                    request->fullWindowAtTake=FullWindowDuration(taken);
+                    request->availableCpuAtTake=AvailableWindowCpu(cpu);
+                    request->availablePollAtTake=m_availablePollNs;
+                }
+                m_waiting.push_back(request);m_incoming.pop_front();
+            }
             stopping=m_stopping;
         }
         if(stopping) {Fail(m_stoppedError);break;}
@@ -193,8 +288,29 @@ void CRedisRateLimitStream::Run() noexcept {
             Parse();Pump();
             pollfd fds[2]={{m_wake,POLLIN,0},{m_context?m_context->fd:-1,
                 static_cast<short>(POLLIN|((m_connecting||m_writing)?POLLOUT:0)),0}};
-            const int result=poll(fds,2,PollTimeout());
-            if(result<0 && errno==EINTR)continue;
+            int timeout;
+            {
+                OwnerCpuScope deadlines(m_sampleOwnerLoop,m_stats.loop.pollDeadline);
+                timeout=PollTimeout();
+            }
+            const bool measurePoll=m_trackFullWindow && m_outstanding<WindowSize;
+            const auto wallBefore=measurePoll ? RequestTimingNow() : 0;
+            const auto cpuBefore=measurePoll ? OwnerCpuNow() : 0;
+            int result,pollError;
+            {
+                OwnerCpuScope pollTime(m_sampleOwnerLoop,m_stats.loop.poll);
+                result=poll(fds,2,timeout);
+                pollError=result<0 ? errno : 0;
+            }
+            if(measurePoll) {
+                const auto cpuAfter=OwnerCpuNow();
+                const auto wallAfter=RequestTimingNow();
+                if(wallBefore && wallAfter>=wallBefore && cpuBefore && cpuAfter>=cpuBefore) {
+                    const auto wall=wallAfter-wallBefore, cpu=cpuAfter-cpuBefore;
+                    if(wall>cpu)m_availablePollNs+=wall-cpu;
+                }
+            }
+            if(result<0 && pollError==EINTR)continue;
             if(result<0)throw sw::redis::Error("Redis stream poll failed");
             if(!m_context || !fds[1].revents)continue;
             if(m_connecting) {
@@ -204,11 +320,19 @@ void CRedisRateLimitStream::Run() noexcept {
                 m_connecting=false;
             } else {
                 if(fds[1].revents&POLLIN) {
+                    OwnerCpuScope readTime(m_sampleOwnerLoop,m_stats.loop.socketRead);
                     if(redisBufferRead(m_context)!=REDIS_OK)throw sw::redis::Error(m_context->errstr);
                 } else if(fds[1].revents&(POLLERR|POLLHUP|POLLNVAL))throw sw::redis::Error("Redis stream disconnected");
             }
-        } catch(...) {Fail(std::current_exception());}
+        } catch(...) {
+            if(m_context && m_replyBatchEnd)m_replyBatchEnd();
+            Fail(std::current_exception());
+        }
     }
-    timespec cpu{};clock_gettime(CLOCK_THREAD_CPUTIME_ID,&cpu);
-    m_stats.owner_cpu_ns=static_cast<uint64_t>(cpu.tv_sec)*1000000000ULL+cpu.tv_nsec;
+    m_stats.owner_cpu_ns=OwnerCpuNow();
+    rusage usage{};
+    if(getrusage(RUSAGE_THREAD,&usage)==0) {
+        m_stats.owner_voluntary_switches=usage.ru_nvcsw;
+        m_stats.owner_involuntary_switches=usage.ru_nivcsw;
+    }
 }

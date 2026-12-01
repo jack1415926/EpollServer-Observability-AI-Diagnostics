@@ -16,6 +16,8 @@ CRedisRateLimitStream每Worker固定一个I/O线程，独占hiredis非阻塞连�
 
 每Worker仍复用原有一个Redis I/O拥有者，不新增其他线程。I/O回调只记录跨阶段Redis耗时、保存结果并投递续处理；阈值判断、异常放行、黑名单及实际_HandlePing都在业务线程完成。Completed仅在最终handler返回后累计一次。
 
+默认关闭的 `RedisRateLimitPingBatchEnable=1` 可在异步 Ping 下启用批量入队。每个 I/O 迭代处理完当前已到达的成功回复后，一次加锁投递最多 32 条续处理。业务线程仍逐条取出并执行。队列只接收能放下的前缀，其余任务释放资源并计入续处理拒绝。测试结果见[批量入队对照](BALANCED_WORKER_BENCHMARK.md#redis-成功回复续处理批量入队)。
+
 <a id="submit-contract"></a>
 
 ## Count与Submit接口

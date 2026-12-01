@@ -284,6 +284,7 @@ def run_round(args, root, index, mode, environment, database, redis_enabled=True
     concurrency = getattr(args, 'load_concurrency', 200)
     client_processes = getattr(args, 'client_processes', 6)
     client_engine = getattr(args, 'client_engine', 'threads')
+    connection_ramp_ms = getattr(args, 'connection_ramp_ms', 0)
     server_cpus = getattr(args, 'server_cpus', '0-3')
     client_cpus = getattr(args, 'client_cpus', '4-11')
     server_ids, client_ids = cpu_range_ids(server_cpus), cpu_range_ids(client_cpus)
@@ -322,6 +323,7 @@ def run_round(args, root, index, mode, environment, database, redis_enabled=True
                     'workers': [{'pid': pid, 'start_ticks': identity(pid)} for pid in workers],
                     'server_cpus': server_cpus, 'client_cpus': client_cpus, 'monitor_cpus': server_cpus if has_monitor else None,
                     'load_concurrency': concurrency, 'client_processes': client_processes, 'client_engine': client_engine,
+                    'connection_ramp_ms': connection_ramp_ms,
                     'monitor_db_enabled': mode in ('events', 'full'), 'http_polling': mode == 'full',
                     'monitor_pid': None, 'commands': {}}
         observed_affinity = {str(pid): sorted(os.sched_getaffinity(pid)) for pid in workers}
@@ -387,6 +389,8 @@ def run_round(args, root, index, mode, environment, database, redis_enabled=True
                 load += ['--balance-context', str(directory / 'context.json'), '--warmup-per-client', '50' if args.smoke else '500']
                 load += ['--balance-tolerance-percent', str(args.balance_tolerance_percent)]
                 load += ['--client-engine', client_engine]
+                if connection_ramp_ms:
+                    load += ['--connection-ramp-ms', str(connection_ramp_ms)]
                 metadata['timing_basis'] = 'balanced_preconnected_barrier_v1'
             command = [sys.executable, str(ROOT / 'testscript/performance_sampler.py'), '--master-pid', str(tcp.pid),
                        '--label', f'{index}-{mode}-{phase}', '--interval', '0.5', '--log', str(directory / 'server.log'),

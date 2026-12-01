@@ -14,6 +14,17 @@ from event_ping_load import run_event_group
 
 
 class TcpStressTests(unittest.TestCase):
+    def test_ramp_starts_later_connection_after_earlier_timeout(self):
+        args = SimpleNamespace(timeout=0.025, validation_mode="strict", connection_ramp_ms=200)
+        with ExitStack() as cleanup:
+            pairs = [tuple(cleanup.enter_context(sock) for sock in socket.socketpair()) for _ in range(2)]
+            for client, _ in pairs:
+                client.setblocking(False)
+            first, second = run_event_group([{'socket': client} for client, _ in pairs], 1, args, "off")
+            self.assertGreaterEqual(second[0] - first[0], 0.08)
+            self.assertEqual(first[1], (1, 0, [], {"timeout": 1}))
+            self.assertEqual(second[1], first[1])
+
     def test_event_loop_advances_other_connections_and_waits_for_full_reply(self):
         args = SimpleNamespace(timeout=0.25, validation_mode="strict", latency_sample_every=2)
         with ExitStack() as cleanup:

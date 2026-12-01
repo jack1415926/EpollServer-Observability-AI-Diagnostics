@@ -58,6 +58,8 @@ def parse_args():
     parser.add_argument("--warmup-per-client", type=int, default=500, help="preconnected balanced-mode warmup")
     parser.add_argument("--client-engine", choices=("threads", "event-loop"), default="threads",
                         help="event-loop uses nonblocking I/O for preconnected balanced load")
+    parser.add_argument("--connection-ramp-ms", type=int, default=0,
+                        help="stagger event-loop first requests over this interval in each phase")
     args = parser.parse_args()
     require(args.concurrency > 0, "concurrency must be positive")
     require(args.requests_per_client > 0, "requests-per-client must be positive")
@@ -71,6 +73,9 @@ def parse_args():
     require(args.balance_context or args.balance_tolerance_percent == 0, 'balance tolerance requires --balance-context')
     require(args.client_engine == "threads" or (args.balance_context and args.receive_mode == "into"),
             "event-loop requires --balance-context and --receive-mode into")
+    require(0 <= args.connection_ramp_ms <= 10000 and
+            (not args.connection_ramp_ms or args.client_engine == "event-loop"),
+            "connection ramp must be 0–10000 ms and requires event-loop mode")
     if args.balance_context:
         from balanced_load import allocation_bounds
         require(args.server_workers is not None, 'balanced mode requires --server-workers')
@@ -354,6 +359,7 @@ def main():
                 "validation_mode": args.validation_mode,
                 "socket_mode": "nonblocking" if args.client_engine == "event-loop" else args.socket_mode,
                 "client_engine": args.client_engine,
+                "connection_ramp_ms": args.connection_ramp_ms,
                 "latency_mode": args.latency_mode,
                 "timeout_sec": args.timeout,
                 "latency_sample_every": (

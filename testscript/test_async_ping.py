@@ -54,9 +54,11 @@ class AsyncPingTests(unittest.TestCase):
                                 assert reader.read(2)==b'\r\n'
                             assert parts[0]==b'EVALSHA' and parts[3]==b'RateLimit:127.0.0.1',parts
                             commands.append(parts);first.set()
+                            if mode=='partial_delivery' and len(commands)<8:continue
                             if not release.wait(6):raise TimeoutError('test did not release replies')
                             if stop.is_set():break
-                            client.sendall(b'-ERR controlled backend error\r\n' if mode=='error' else b':1\r\n')
+                            client.sendall(b'-ERR controlled backend error\r\n' if mode=='error' else
+                                           b':1\r\n' * (8 if mode=='partial_delivery' else 1))
                 except OSError:pass
                 except Exception as error:failures.append(repr(error))
                 finally:client.close()
@@ -74,8 +76,9 @@ class AsyncPingTests(unittest.TestCase):
 
     def run_mode(self,mode):
         result=self.run_implementation(mode,'callback')
-        with self.subTest(implementation='event_callback'):
-            self.assertEqual(self.run_implementation(mode,'event_callback')['completed'],result['completed'])
+        for implementation in ('event_callback','event_batch'):
+            with self.subTest(implementation=implementation):
+                self.assertEqual(self.run_implementation(mode,implementation)['completed'],result['completed'])
         return result
 
     def run_implementation(self,mode,implementation):
@@ -87,7 +90,7 @@ class AsyncPingTests(unittest.TestCase):
                 self.assertEqual(process.stdout.readline().strip(),'submitted')
                 if mode!='race':self.assertTrue(first.wait(2),'Redis command missing')
                 process.stdin.write('go\n');process.stdin.flush()
-                if mode in ('budget','delivery_full','queued_cancel'):
+                if mode in ('budget','delivery_full','partial_delivery','queued_cancel'):
                     self.assertTrue(select.select([process.stdout],[],[],2)[0],'worker did not block')
                     self.assertEqual(process.stdout.readline().strip(),'blocked')
                 if mode not in ('cancel','deadline','race'):release.set()
@@ -113,8 +116,14 @@ class AsyncPingTests(unittest.TestCase):
         result=self.run_mode('budget')
         self.assertEqual(result['completed'],128);self.assertEqual(result['redis_commands'],128)
 
+    def test_redis_stream_rejection_is_counted_separately(self):
+        self.assertEqual(self.run_mode('stream_full')['completed'],8)
+
     def test_full_continuation_queue_drops_and_releases_without_business(self):
         self.assertEqual(self.run_mode('delivery_full')['completed'],0)
+
+    def test_partial_continuation_batch_keeps_only_the_jobs_that_fit(self):
+        self.assertEqual(self.run_mode('partial_delivery')['completed'],3)
 
     def test_disconnect_blocks_recycle_until_cancel_and_reused_connection_works(self):
         self.assertEqual(self.run_mode('reuse')['completed'],1)

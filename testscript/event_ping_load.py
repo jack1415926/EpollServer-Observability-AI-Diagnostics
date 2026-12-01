@@ -1,6 +1,6 @@
 """Closed-loop Ping exchanges over preconnected nonblocking sockets."""
 
-from collections import Counter, OrderedDict
+from collections import Counter, OrderedDict, deque
 from dataclasses import dataclass, field
 from selectors import DefaultSelector, EVENT_READ, EVENT_WRITE
 import time
@@ -26,6 +26,8 @@ def run_event_group(items, request_count, args, latency_mode):
     states = [Connection(item['socket']) for item in items]
     request = memoryview(PING_PACKET)
     deadlines = OrderedDict()
+    pending = deque()
+    ramp_ms = getattr(args, 'connection_ramp_ms', 0)
 
     with DefaultSelector() as selector:
         def finish(state, error=None):
@@ -56,14 +58,27 @@ def run_event_group(items, request_count, args, latency_mode):
             deadlines[state] = now + args.timeout
             deadlines.move_to_end(state)
 
-        if request_count:
-            for state in states:
-                selector.register(state.socket, EVENT_WRITE, state)
-                begin(state, time.perf_counter())
+        def activate(state, now):
+            selector.register(state.socket, EVENT_WRITE, state)
+            begin(state, now)
 
-        while deadlines:
-            deadline = next(iter(deadlines.values()))
-            ready = selector.select(max(0, deadline - time.perf_counter()))
+        if request_count and ramp_ms and states:
+            group_start = time.perf_counter()
+            step = ramp_ms / (1000 * len(states))
+            pending.extend((group_start + index * step, state) for index, state in enumerate(states))
+        elif request_count:
+            for state in states:
+                activate(state, time.perf_counter())
+
+        while deadlines or pending:
+            now = time.perf_counter()
+            while pending and pending[0][0] <= now:
+                _, state = pending.popleft()
+                activate(state, now)
+            wake = next(iter(deadlines.values()), float('inf'))
+            if pending:
+                wake = min(wake, pending[0][0])
+            ready = selector.select(max(0, wake - now))
             for key, _ in ready:
                 state = key.data
                 now = time.perf_counter()

@@ -186,6 +186,8 @@ bool CLogicSocket::InitializeRedis()
         if (p_config->GetIntDefault("RedisRateLimitStreamEnable", 0) != 0) {
             try {
                 m_redisStream.reset(new CRedisRateLimitStream(kRateLimitScript, m_redisRateLimitSha, m_redisRateLimitWindowArg));
+                if (p_config->GetIntDefault("RedisRateLimitOwnerProfileEnable", 0) != 0)
+                    m_redisStream->EnableOwnerLoopProfile();
             } catch (const std::exception &e) {
                 ngx_log_stderr(0,"Redis I/O线程初始化失败： %s", e.what());
                 return false;
@@ -196,6 +198,7 @@ bool CLogicSocket::InitializeRedis()
 
     m_asyncPingEnabled = m_redisRateLimitEnabled && p_config->GetIntDefault("RedisRateLimitAsyncEnable", 0) != 0;
     m_pingEventSubmitEnabled = p_config->GetIntDefault("RedisRateLimitEventSubmitEnable", 0) != 0;
+    m_asyncPingProfileEnabled = m_asyncPingEnabled && p_config->GetIntDefault("RedisRateLimitPingProfileEnable", 0) != 0;
     if (m_pingEventSubmitEnabled && !m_asyncPingEnabled) {
         ngx_log_stderr(0,"Redis Ping事件循环提交需要开启Redis异步Ping");
         return false;
@@ -204,6 +207,10 @@ bool CLogicSocket::InitializeRedis()
         ngx_log_stderr(0,"Redis异步Ping需要RedisRateLimitStreamEnable=1");
         return false;
     }
+    m_asyncPingBatchEnabled = m_asyncPingEnabled &&
+        p_config->GetIntDefault("RedisRateLimitPingBatchEnable", 0) != 0;
+    if (m_asyncPingBatchEnabled)
+        m_redisStream->SetReplyBatchEnd([this]() noexcept { FlushAsyncPingBatch(); });
     if (m_asyncPingEnabled)
         ngx_log_error_core(NGX_LOG_NOTICE,0,"Worker %P Redis异步Ping启用，上限128（含续处理）", ngx_pid);
     if (m_pingEventSubmitEnabled)
@@ -248,11 +255,31 @@ void CLogicSocket::Shutdown_subproc()
              << ",\"batches\":" << stats.batches << ",\"max_in_flight\":" << stats.max_in_flight
              << ",\"completions\":" << stats.completions << ",\"notifications\":" << stats.notifications
              << ",\"callbacks\":" << stats.callbacks << ",\"callback_errors\":" << stats.callback_errors
+             << ",\"async_ping_budget_rejected\":" << m_asyncPingBudgetRejected
+             << ",\"async_ping_stream_rejected\":" << m_asyncPingStreamRejected
+             << ",\"async_ping_batch_calls\":" << m_asyncPingBatchCalls
+             << ",\"async_ping_batched_jobs\":" << m_asyncPingBatchedJobs
+             << ",\"async_ping_continuation_rejected\":" << m_asyncPingContinuationRejected
              << ",\"wakeups\":" << stats.wakeups << ",\"owner_cpu_ns\":" << stats.owner_cpu_ns
+             << ",\"owner_voluntary_switches\":" << stats.owner_voluntary_switches
+             << ",\"owner_involuntary_switches\":" << stats.owner_involuntary_switches
              << ",\"batch_sizes\":[";
         for (std::size_t i=0;i<stats.batch_sizes.size();++i) line << (i ? "," : "") << stats.batch_sizes[i];
         line << "]}";
         ngx_log_error_core(NGX_LOG_NOTICE,0,"RedisStreamStats %s", line.str().c_str());
+        if (stats.loop.samples) {
+            const auto &loop=stats.loop;
+            std::ostringstream profile;
+            profile << "{\"pid\":" << ngx_pid << ",\"samples\":" << loop.samples
+                    << ",\"ingress_ns\":" << loop.ingress << ",\"parse_ns\":" << loop.parse
+                    << ",\"pump_ns\":" << loop.pump << ",\"poll_deadline_ns\":" << loop.pollDeadline
+                    << ",\"poll_ns\":" << loop.poll << ",\"socket_read_ns\":" << loop.socketRead
+                    << ",\"parse_deadline_ns\":" << loop.parseDeadline << ",\"pump_deadline_ns\":" << loop.pumpDeadline
+                    << ",\"socket_write_ns\":" << loop.socketWrite
+                    << ",\"reply_delivery_ns\":" << loop.replyDelivery << "}";
+            ngx_log_error_core(NGX_LOG_NOTICE,0,"RedisOwnerLoopProfile %s",profile.str().c_str());
+        }
+        if (m_asyncPingProfileEnabled) LogAsyncPingProfile();
         m_redisStream.reset();
     }
     delete m_pRedis;
@@ -266,18 +293,78 @@ struct CLogicSocket::AsyncPing {
     uint64_t sequence;
     std::string ip;
     uint64_t started;
+    bool sampled;
+    CRedisRateLimitStream::QueueTiming queueTiming;
+    uint64_t replied=0, resumed=0;
+    bool completed=false;
     long long count=0;
     std::exception_ptr error;
-    AsyncPing(CLogicSocket &owner,char *buffer,lpngx_connection_t conn,std::string ip)
+    AsyncPing(CLogicSocket &owner,char *buffer,lpngx_connection_t conn,std::string ip,bool sampled)
         :owner(owner),buffer(buffer),conn(conn),sequence(conn->iCurrsequence),ip(std::move(ip)),
-         started(owner.m_redisRateLimitTimingEnabled ? RequestTimingNow() : 0) {
+         started(owner.m_redisRateLimitTimingEnabled || sampled ? RequestTimingNow() : 0),sampled(sampled) {
         ++conn->activeJobs;++owner.m_asyncPingPending;
     }
     ~AsyncPing() {
         CMemory::GetInstance()->FreeMemory(buffer);
+        if (sampled && completed && !error) owner.RecordAsyncPingProfile(*this, RequestTimingNow());
         --conn->activeJobs;--owner.m_asyncPingPending;
     }
 };
+
+void CLogicSocket::RecordAsyncPingProfile(const AsyncPing &request, uint64_t finished)
+{
+    const auto &queue=request.queueTiming;
+    const uint64_t boundaries[]{request.started,queue.appended,request.replied,request.resumed,finished};
+    for (std::size_t i=0;i<m_asyncPingProfile.size();++i)
+        m_asyncPingProfile[i].Observe(boundaries[i],boundaries[i+1]);
+
+    if (!request.started || queue.enqueued<request.started || queue.taken<queue.enqueued ||
+        queue.appended<queue.taken || queue.fullWindowNs>queue.appended-queue.taken) {
+        for (auto &stage : m_asyncPingQueueProfile) stage.Observe(0,0);
+        return;
+    }
+    m_asyncPingQueueProfile[0].Observe(request.started,queue.enqueued);
+    m_asyncPingQueueProfile[1].Observe(queue.enqueued,queue.taken);
+    // Use artificial adjacent intervals to accumulate the two disjoint waiting durations.
+    const auto split=queue.taken+queue.fullWindowNs;
+    m_asyncPingQueueProfile[2].Observe(queue.taken,split);
+    m_asyncPingQueueProfile[3].Observe(split,queue.appended);
+    const auto available=queue.appended-split;
+    const auto cpu=std::min(available,queue.availableCpuNs);
+    const auto poll=std::min(available-cpu,queue.availablePollNs);
+    m_asyncPingOwnerCpuNs.fetch_add(cpu,std::memory_order_relaxed);
+    m_asyncPingOwnerPollNs.fetch_add(poll,std::memory_order_relaxed);
+    // Wall and CPU clocks are read separately. Track any boundary overlap.
+    m_asyncPingOwnerClippedNs.fetch_add(queue.availableCpuNs-cpu+queue.availablePollNs-poll,
+                                       std::memory_order_relaxed);
+}
+
+void CLogicSocket::LogAsyncPingProfile() const
+{
+    const char *names[]{"before_append","append_to_reply","reply_to_resume","resume_to_release"};
+    const char *queueNames[]{"before_enqueue","enqueue_to_owner","owner_window_full","owner_window_available"};
+    std::ostringstream line;
+    auto appendStages=[&](const auto &profile,const auto &labels) {
+        for (std::size_t i=0;i<profile.size();++i) {
+            const auto &stage=profile[i];
+            const auto histogram=stage.histogram.Read();
+            line << (i ? "," : "") << '"' << labels[i] << "\":{\"total_ns\":" << stage.totalNs.load()
+                 << ",\"invalid\":" << histogram.invalid << ",\"buckets\":[";
+            for (std::size_t j=0;j<histogram.buckets.size();++j) line << (j ? "," : "") << histogram.buckets[j];
+            line << "]}";
+        }
+    };
+    line << "{\"pid\":" << ngx_pid << ",\"sample_every\":64,\"stages\":{";
+    appendStages(m_asyncPingProfile,names);
+    line << "},\"queue_breakdown\":{";
+    appendStages(m_asyncPingQueueProfile,queueNames);
+    const auto cpu=m_asyncPingOwnerCpuNs.load();
+    const auto poll=m_asyncPingOwnerPollNs.load();
+    line << "},\"owner_available_breakdown\":{\"cpu_ns\":" << cpu << ",\"poll_off_cpu_ns\":" << poll
+         << ",\"outside_poll_off_cpu_ns\":" << m_asyncPingQueueProfile[3].totalNs.load()-cpu-poll
+         << ",\"clock_clipped_ns\":" << m_asyncPingOwnerClippedNs.load() << "}}";
+    ngx_log_error_core(NGX_LOG_NOTICE,0,"AsyncPingProfile %s",line.str().c_str());
+}
 
 bool CLogicSocket::TryAsyncPing(char *buffer, bool fromEventLoop)
 {
@@ -288,7 +375,11 @@ bool CLogicSocket::TryAsyncPing(char *buffer, bool fromEventLoop)
         return false;
     // Each mode has one submission route. The event route already holds the connection I/O lock.
     std::lock_guard<std::mutex> gate(m_asyncSubmitMutex);
-    if (m_asyncPingStopping || m_asyncPingPending>=MaxAsyncPings) {
+    if (m_asyncPingStopping) {
+        CMemory::GetInstance()->FreeMemory(buffer);return true;
+    }
+    if (m_asyncPingPending>=MaxAsyncPings) {
+        ++m_asyncPingBudgetRejected;
         CMemory::GetInstance()->FreeMemory(buffer);return true;
     }
     auto header=reinterpret_cast<LPSTRUC_MSG_HEADER>(buffer);
@@ -300,27 +391,50 @@ bool CLogicSocket::TryAsyncPing(char *buffer, bool fromEventLoop)
             CMemory::GetInstance()->FreeMemory(buffer);return true;
         }
         u_char text[100]={0};ngx_sock_ntop(&conn->s_sockaddr,0,text,sizeof(text));
-        try { request=std::make_shared<AsyncPing>(*this,buffer,conn,reinterpret_cast<const char*>(text)); }
+        const bool sampled=m_asyncPingProfileEnabled && ++m_asyncPingProfileSequence%64==0;
+        try { request=std::make_shared<AsyncPing>(*this,buffer,conn,reinterpret_cast<const char*>(text),sampled); }
         catch (...) { CMemory::GetInstance()->FreeMemory(buffer);return true; }
     }
     try {
         m_redisStream->Submit("RateLimit:"+request->ip,[this,request](long long count,std::exception_ptr error) {
-            if (m_redisRateLimitTimingEnabled) m_redisRateLimitTiming.Observe(request->started,RequestTimingNow());
+            const auto replied=m_redisRateLimitTimingEnabled || request->sampled ? RequestTimingNow() : 0;
+            if (m_redisRateLimitTimingEnabled) m_redisRateLimitTiming.Observe(request->started,replied);
             if (m_asyncPingStopping) return; // shutdown cancels, never converts cancellation to fail-open
             request->count=count;request->error=error;
+            if (request->sampled) request->replied=replied;
             // Rejection/destruction of this closure releases the message, connection token and permit.
-            g_threadpool.inContinuationQueueAndSignal([this,request]{ResumeAsyncPing(request);});
-        });
+            auto resume=[this,request]{ResumeAsyncPing(request);};
+            if (m_asyncPingBatchEnabled && !error) {
+                if (m_asyncPingContinuationCount==m_asyncPingContinuations.size()) FlushAsyncPingBatch();
+                m_asyncPingContinuations[m_asyncPingContinuationCount]=std::move(resume);
+                ++m_asyncPingContinuationCount;
+            } else {
+                if (m_asyncPingBatchEnabled) FlushAsyncPingBatch();
+                if (!g_threadpool.inContinuationQueueAndSignal(std::move(resume))) ++m_asyncPingContinuationRejected;
+            }
+        },request->sampled ? &request->queueTiming : nullptr);
     } catch (const CRedisRateLimitStream::Overloaded &) {
         // Local rejection consumes the message without running business or failing open.
+        ++m_asyncPingStreamRejected;
     } catch (const std::exception &e) {
         ngx_log_stderr(0,"Redis异步Ping提交失败，丢弃请求：%s",e.what());
     }
     return true;
 }
 
+void CLogicSocket::FlushAsyncPingBatch() noexcept
+{
+    if (!m_asyncPingContinuationCount) return;
+    ++m_asyncPingBatchCalls;
+    const auto accepted=g_threadpool.EnqueueContinuations(m_asyncPingContinuations.data(),m_asyncPingContinuationCount);
+    m_asyncPingBatchedJobs+=accepted;
+    m_asyncPingContinuationRejected+=m_asyncPingContinuationCount-accepted;
+    while (m_asyncPingContinuationCount) m_asyncPingContinuations[--m_asyncPingContinuationCount]=nullptr;
+}
+
 void CLogicSocket::ResumeAsyncPing(const std::shared_ptr<AsyncPing> &request)
 {
+    if (request->sampled) request->resumed=RequestTimingNow();
     if (m_asyncPingStopping) return;
     {
         std::lock_guard<std::recursive_mutex> lock(request->conn->ioMutex);
@@ -336,6 +450,7 @@ void CLogicSocket::ResumeAsyncPing(const std::shared_ptr<AsyncPing> &request)
     }
     _HandlePing(request->conn,reinterpret_cast<LPSTRUC_MSG_HEADER>(request->buffer),nullptr,0);
     m_requestCounters.Completed();
+    if (request->sampled) request->completed=true;
 }
 
 void CLogicSocket::StopAsyncPing()

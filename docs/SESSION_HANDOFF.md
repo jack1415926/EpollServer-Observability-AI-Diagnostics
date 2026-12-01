@@ -6,7 +6,7 @@
 
 1. 根目录AGENTS.md、README、[开发流程](DEVELOPMENT_WORKFLOW.md)与[当前状态](CURRENT_STATUS.md)。
 2. [P3统一契约](REDIS_ASYNC_PING.md)：固定I/O、Count/Submit、消息/activeJobs、共同预算、续处理/停止及第一层历史证据。
-3. [当前容量和预热边界](BALANCED_WORKER_BENCHMARK.md#四档容量筛选与同批复核)、[提交路径与协程试验](PING_COROUTINE_TRIAL.md)、[性能路线](PERFORMANCE_ROADMAP.md)。
+3. [当前容量和预热边界](BALANCED_WORKER_BENCHMARK.md#四档容量筛选与同批复核)、[批量入队对照](BALANCED_WORKER_BENCHMARK.md#redis-成功回复续处理批量入队)、[性能路线](PERFORMANCE_ROADMAP.md)。
 4. 准备联调或处理故障时读[问题记录](DEVELOPMENT_ISSUES.md)；合并前旧文件名查[文档映射](DOCUMENTATION_GUIDE.md)。
 
 ## 当前必须知道的状态
@@ -16,13 +16,14 @@
 - 两个试验开关都启用时，只有合法无包体Ping提交后返回，结果交回原业务线程池。128许可覆盖至最终处理/取消，StopAsyncPing必须早于StopAll；不要重新引入栈/裸消息回调或二次准入。
 - 自适应队列锁候选已撤回，当前线程池仍普通锁；直接发送、旧协作流水线同样已撤回，不重复试验或自动调参数。
 - 事件循环提交加回调作为默认关闭的选项保留，Ping 协程原型撤回，TCP 仍用 C++17。均衡压测以 `--client-engine event-loop` 启用非阻塞客户端，旧线程模式保留。
-- 当前容量以同批正式复核为准。12 CPU 同机共享时，开启 Redis 的 400 并发为 181,122 QPS，关闭 Redis 的 800 并发为 253,160 QPS。Redis 开启的 600 和 800 并发预热超时，额度满导致拒绝仍待专门计数验证。
+- 四档容量复核报告 Redis 开启 400 并发为 181,122 QPS，Redis 关闭 800 并发为 253,160 QPS。独立的批量入队同构建对照中，400 并发从 181,926 提高到 193,902 QPS，P99 从 4.234 降到 4.097 ms。启用键为 `RedisRateLimitPingBatchEnable=1`，默认关闭。
+- 两类拒绝计数已确认 600 并发预热超时触发的是每 Worker 128 个异步 Ping 共同额度。250 ms 错开首发和批量入队都已验证该边界。决定扩大高并发范围时，先明确零失败、P99 和容量门槛。
 
 ## 证据与复用
 
 当前功能、历史第一层/Submit、短对照、锁试验和容量结果均有独立evaluation摘要，入口见对应文档。已有通过结果按版本复用，不因换会话重跑压测、浏览器或模型。
 
-本次原始记录在 `artifacts/event-client-capacity-grid/`、`artifacts/event-load-engine/`、`artifacts/event-load-followup/` 和 `artifacts/ping-event-final/`。私有源配置已清理，重跑使用新目录和权限 600 的私有配置，先确认资源生命周期与真实样例。
+最新原始记录在 `artifacts/redis-ping-ramp/`、`artifacts/redis-ping-delivery/`、`artifacts/redis-ping-batch/` 和 `artifacts/event-client-capacity-grid/`。私有源配置已清理，重跑使用新目录和权限 600 的私有配置，先确认资源生命周期与真实样例。
 
 ## 工作树与交付
 

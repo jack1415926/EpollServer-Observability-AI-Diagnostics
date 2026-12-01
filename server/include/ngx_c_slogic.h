@@ -4,6 +4,7 @@
 
 #include <sw/redis++/redis++.h>
 #include <stdint.h>
+#include <functional>
 #include <mutex>
 #include <memory>
 #include <sys/socket.h>
@@ -44,13 +45,36 @@ public:
 
 private:
     struct AsyncPing;
+    void RecordAsyncPingProfile(const AsyncPing &request, uint64_t finished);
+    void LogAsyncPingProfile() const;
+    void FlushAsyncPingBatch() noexcept; // Redis I/O owner only
     void ResumeAsyncPing(const std::shared_ptr<AsyncPing> &request);
     bool m_asyncPingEnabled = false;
     bool m_pingEventSubmitEnabled = false;
+    bool m_asyncPingBatchEnabled = false;
     std::atomic<bool> m_asyncPingStopping{false};
     std::mutex m_asyncSubmitMutex;
     std::atomic<unsigned> m_asyncPingPending{0};
     static constexpr unsigned MaxAsyncPings = 128;
+    uint64_t m_asyncPingBudgetRejected = 0; // submit gate, read after workers join
+    uint64_t m_asyncPingStreamRejected = 0;
+    static constexpr std::size_t MaxPingContinuationBatch = 32;
+    std::array<std::function<void()>, MaxPingContinuationBatch> m_asyncPingContinuations;
+    std::size_t m_asyncPingContinuationCount = 0;
+    uint64_t m_asyncPingBatchCalls = 0, m_asyncPingBatchedJobs = 0, m_asyncPingContinuationRejected = 0;
+    bool m_asyncPingProfileEnabled = false;
+    unsigned m_asyncPingProfileSequence = 0; // submit gate
+    struct AsyncPingProfileStage {
+        CTimingHistogram histogram;
+        std::atomic<uint64_t> totalNs{0};
+        void Observe(uint64_t begin, uint64_t end) {
+            histogram.Observe(begin,end);
+            if (begin && end>=begin) totalNs.fetch_add(end-begin,std::memory_order_relaxed);
+        }
+    };
+    std::array<AsyncPingProfileStage, 4> m_asyncPingProfile;
+    std::array<AsyncPingProfileStage, 4> m_asyncPingQueueProfile;
+    std::atomic<uint64_t> m_asyncPingOwnerCpuNs{0}, m_asyncPingOwnerPollNs{0}, m_asyncPingOwnerClippedNs{0};
 	void LoadRedisRateLimitScript();
 	long long RedisRateLimitCount(const std::string &key);
 	void SendGetUserInfoResponse(LPSTRUC_MSG_HEADER header, int result, int64_t userId, const char *username);
