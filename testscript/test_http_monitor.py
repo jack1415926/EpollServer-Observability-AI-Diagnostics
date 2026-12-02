@@ -143,8 +143,8 @@ int openat(int fd, const char *path, int flags, ...) {
         temporary.chmod(0o600)
         temporary.replace(path)
 
-    def test_four_endpoints_and_real_totals(self):
-        for endpoint in ("health", "overview", "workers", "metrics"):
+    def test_collection_endpoints_and_real_totals(self):
+        for endpoint in ("health", "overview", "workers", "metrics", "snapshot"):
             status, result, headers = request(self.port, endpoint)
             self.assertEqual(status, 200)
             self.assertTrue(result["data_valid"])
@@ -152,13 +152,19 @@ int openat(int fd, const char *path, int flags, ...) {
             self.assertIsInstance(result["timestamp_unix_ms"], int)
             self.assertEqual(headers["cache-control"], "no-store")
             self.assertEqual(result["data"]["tcp_health"], "not_probed")
-            if endpoint in ("overview", "metrics"):
+            if endpoint in ("overview", "metrics", "snapshot"):
                 self.assertEqual(result["data"]["totals"]["connections_current"], 3)
                 self.assertNotIn("cpu_memory", result["data"]["unsupported_metrics"])
-            if endpoint == "workers":
+            if endpoint in ("workers", "snapshot"):
                 self.assertEqual(len(result["data"]["workers"]), 2)
                 self.assertGreater(result['data']['workers'][0]['resources']['rss_bytes'], 0)
                 self.assertIn(result['data']['workers'][0]['resources']['status'], ('partial', 'available'))
+            if endpoint != "health":
+                self.assertEqual("workers" in result["data"], endpoint in ("workers", "snapshot"))
+                self.assertEqual("totals" in result["data"], endpoint != "workers")
+                self.assertEqual("master" in result["data"], endpoint != "metrics")
+            if endpoint == "snapshot":
+                self.assertEqual(result["data"]["valid_workers"], len(result["data"]["workers"]))
         self.assertNotIn(str(self.root), json.dumps(result))
 
     def test_worker_resources_cpu_load_pause_resume_and_exit(self):
@@ -222,6 +228,10 @@ int openat(int fd, const char *path, int flags, ...) {
             ("overview", TOKEN, "POST", None, 405),
             ("overview?manifest=elsewhere", TOKEN, "GET", None, 400),
             ("overview", TOKEN, "GET", "{}", 400),
+            ("snapshot", None, "GET", None, 401),
+            ("snapshot", TOKEN, "POST", None, 405),
+            ("snapshot?manifest=elsewhere", TOKEN, "GET", None, 400),
+            ("snapshot", TOKEN, "GET", "{}", 400),
         ]:
             with self.subTest(endpoint=endpoint, expected=expected):
                 status, value, _ = request(self.port, endpoint, token, method, body)
@@ -234,14 +244,16 @@ int openat(int fd, const char *path, int flags, ...) {
 
     def test_partial_corrupt_and_recovery(self):
         self.files[0].write_text("{")
-        wait_for(lambda: request(self.port)[1]["validity"] == "partial")
-        status, result, _ = request(self.port)
+        wait_for(lambda: request(self.port, "snapshot")[1]["validity"] == "partial")
+        status, result, _ = request(self.port, "snapshot")
         self.assertEqual(status, 200)
         self.assertFalse(result["data_valid"])
         self.assertIsNone(result["data"]["totals"]["connections_current"])
         self.assertEqual(result["data"]["partial_sums"]["connections_current"], 2)
+        self.assertEqual(result["data"]["valid_workers"], 1)
+        self.assertEqual([row["status"] for row in result["data"]["workers"]], ["invalid_json", "fresh"])
         self.write(self.files[0], self.samples[0])
-        wait_for(lambda: request(self.port)[1]["validity"] == "complete")
+        wait_for(lambda: request(self.port, "snapshot")[1]["validity"] == "complete")
 
     def test_stale_and_unavailable_health_stays_alive(self):
         for path, sample in zip(self.files, self.samples):
@@ -270,6 +282,14 @@ int openat(int fd, const char *path, int flags, ...) {
         (self.root / "block").touch()
         wait_for(lambda: (self.root / "entered").exists())
         wait_for(lambda: request(self.port)[1]["code"] == "collection_timeout", timeout=4)
+        status, snapshot, _ = request(self.port, "snapshot")
+        self.assertEqual(status, 503)
+        self.assertEqual(snapshot["code"], "collection_timeout")
+        self.assertFalse(snapshot["data_valid"])
+        self.assertIsNone(snapshot["data"]["collected_at_unix_ms"])
+        self.assertIsNone(snapshot["data"]["totals"]["connections_current"])
+        self.assertIsNone(snapshot["data"]["partial_sums"]["connections_current"])
+        self.assertEqual(snapshot["data"]["workers"], [])
         started = time.monotonic()
         status, value, _ = request(self.port, "health")
         self.assertLess(time.monotonic() - started, 1)

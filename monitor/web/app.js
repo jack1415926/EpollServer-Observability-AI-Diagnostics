@@ -89,7 +89,7 @@ function notice(message, error = false) { $("notice").textContent = message; $("
 async function api(path, options = {}) {
   const response = await fetch(`/api/v1/${path}`, {...options, headers: {Authorization: `Bearer ${token}`, ...(options.body ? {"Content-Type": "application/json"} : {})}, signal: AbortSignal.timeout(5000), cache: "no-store"});
   const result = await response.json();
-  if (!response.ok && !(response.status === 503 && ["overview", "workers", "health"].includes(path) && result.data)) {
+  if (!response.ok && !(response.status === 503 && path === "snapshot" && result.data)) {
     const err = new Error(response.status === 401 ? "令牌无效，请重新连接。" : `${result.code || "http_error"}（HTTP ${response.status}）`); err.status = response.status; throw err;
   }
   return result;
@@ -101,18 +101,18 @@ function clearLive() {
   $("updated").textContent = "尚未采集"; $("partial-note").textContent = "缺失指标显示「—」，不会补零。部分数据不作为实例完整总量。";
   $("tcp-probe").replaceChildren();
 }
-function renderLive(overview, workers) {
-  const data = overview.data, totals = data.totals || {};
+function renderLive({data, validity}) {
+  const totals = data.totals || {};
   $("connections").textContent = fmt(totals.connections_current); $("receive-queue").textContent = fmt(totals.receive_queue_messages); $("send-queue").textContent = fmt(totals.send_queue_messages);
   $("valid-workers").textContent = fmt(data.valid_workers); $("expected-workers").textContent = `预期 ${fmt(data.expected_workers)} 个 Worker`;
-  const entries = [["采集状态", labels[overview.validity] || overview.validity], ["Master PID", data.master?.master_pid ?? "—"], ["实例启动刻度", data.master?.master_start_ticks ?? "—"], ["名单状态", data.master?.state ?? "—"], ["数据年龄上限", `${data.max_age_ms} ms`], ["采集原因", data.reason]];
+  const entries = [["采集状态", labels[validity] || validity], ["Master PID", data.master?.master_pid ?? "—"], ["实例启动刻度", data.master?.master_start_ticks ?? "—"], ["名单状态", data.master?.state ?? "—"], ["数据年龄上限", `${data.max_age_ms} ms`], ["采集原因", data.reason]];
   $("instance").replaceChildren(...entries.map(([key, value]) => { const row = document.createElement("div"); row.append(text("dt", key), text("dd", value)); return row; }));
   const probe = data.tcp_probe || {}, probeLabels = {reachable: "响应正常", unreachable: "响应失败", unknown: "待确认", not_probed: "未启用"};
   const reasons = {ping_ok: "Ping 成功", disabled: "未配置探测端口", initializing: "等待首次探测", identity_changed: "实例变化，等待重新探测", identity_unavailable: "实例身份暂不可用", target_mismatch: "端口属于其他实例", not_listening: "目标端口未监听", timeout: "请求超时", protocol_error: "响应协议错误", connection_closed: "连接提前关闭", connect_failed: "连接失败", socket_error: "连接读写失败", target_unavailable: "目标信息不可读取", stale: "探测结果已过期", collection_error: "等待实例采集"};
   const probeEntries = [["监控服务", "可达"], ["TCP 响应", probeLabels[data.tcp_health] || "待确认"], ["往返耗时", probe.rtt_ms == null ? "—" : `${fmt(probe.rtt_ms, 2)} ms`], ["最近探测", probe.checked_at_unix_ms == null ? "—" : new Date(probe.checked_at_unix_ms).toLocaleTimeString("zh-CN")], ["探测结果", reasons[probe.reason] || probe.reason || "等待采样"]];
   $("tcp-probe").replaceChildren(...probeEntries.map(([key, value]) => { const row = document.createElement("div"); row.append(text("dt", key), text("dd", value)); return row; }));
-  $("connection").replaceWith(Object.assign(badge(overview.validity), {id: "connection"}));
-  const rows = workers.data.workers || [];
+  $("connection").replaceWith(Object.assign(badge(validity), {id: "connection"}));
+  const rows = data.workers || [];
   $("worker-count").textContent = `${rows.length} 个 Worker`;
   $("worker-empty").hidden = rows.length > 0;
   $("worker-rows").replaceChildren(...rows.map(worker => {
@@ -139,17 +139,17 @@ function renderLive(overview, workers) {
     cells(row, [name, badge(worker.status), fmt(worker.metrics?.connections_current), fmt(worker.metrics?.receive_queue_messages), fmt(worker.metrics?.send_queue_messages), worker.age_ms == null ? "—" : `${fmt(worker.age_ms)} ms`, cpu, resource.rss_bytes == null ? "—" : `${fmt(resource.rss_bytes / 1048576, 1)} MiB`, resourceState, process.leader_state || "—", fmt(process.threads), fmt(requests.received_total), fmt(requests.completed_total), fmt(requests.protocol_errors_total), fmt(requests.completed_per_second, 1), requestState, timingCell("queue_wait"), timingCell("processing"), timingCell("redis_rate_limit")]);
     return row;
   }));
-  if (overview.validity !== "complete") $("partial-note").textContent = `完整总量不可用。有效部分：连接 ${fmt(data.partial_sums?.connections_current)}，接收队列 ${fmt(data.partial_sums?.receive_queue_messages)}，发送队列 ${fmt(data.partial_sums?.send_queue_messages)}；仅代表已采集 Worker。`;
+  if (validity !== "complete") $("partial-note").textContent = `完整总量不可用。有效部分：连接 ${fmt(data.partial_sums?.connections_current)}，接收队列 ${fmt(data.partial_sums?.receive_queue_messages)}，发送队列 ${fmt(data.partial_sums?.send_queue_messages)}；仅代表已采集 Worker。`;
   else $("partial-note").textContent = "当前连接与队列快照完整；CPU/RSS 按各 Worker 的资源采集状态判断。逐字段采样，不是同一瞬间的事务快照。";
   $("updated").textContent = data.collected_at_unix_ms ? `采集于 ${new Date(data.collected_at_unix_ms).toLocaleTimeString("zh-CN")} · 每 2 秒刷新` : "当前无有效采集时间";
-  notice(`监控已连接 · ${labels[overview.validity] || overview.validity} · TCP ${probeLabels[data.tcp_health] || "待确认"} · 每 2 秒刷新`, overview.validity !== "complete" || data.tcp_health === "unreachable");
+  notice(`监控已连接 · ${labels[validity] || validity} · TCP ${probeLabels[data.tcp_health] || "待确认"} · 每 2 秒刷新`, validity !== "complete" || data.tcp_health === "unreachable");
 }
 async function refreshLive() {
   if (!token || refreshing) return;
   refreshing = true; const current = generation;
   try {
-    const [overview, workers] = await Promise.all([api("overview"), api("workers")]);
-    if (current === generation) renderLive(overview, workers);
+    const snapshot = await api("snapshot");
+    if (current === generation) renderLive(snapshot);
   } catch (error) {
     if (current !== generation) return;
     clearLive(); $("connection").textContent = "连接失败"; $("connection").className = "badge bad";

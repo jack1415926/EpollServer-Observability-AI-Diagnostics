@@ -10,6 +10,7 @@
 
 | 事项 | 当前准确状态 | 详细记录 |
 |---|---|---|
+| HTTP 监控页面 | 每 2 秒通过 `/api/v1/snapshot` 一次读取总览和 Worker 明细。原采集接口保持兼容。15 项 HTTP/主动探测回归、前端渲染和 Chrome 冒烟通过，覆盖完整采集、缓存过期和恢复。本批未重测性能开销 | [接口契约](STAGE_2_HTTP_MONITOR.md#接口契约)、[验收记录](DEVELOPMENT_ISSUES.md#2026-12-03web-实时监控混用两轮采集结果) |
 | 最近本机 Ping 容量 | 非阻塞客户端、12 CPU 同机共享。Redis 开启，批量入队、两道额度均为 192 时，600 并发同步起跑三轮中位 198,122 QPS。Redis 关闭的四档复核中，800 并发三轮中位 253,160 QPS | [开启复测](BALANCED_WORKER_BENCHMARK.md#redis-待处理上限提高到-192-后的并发复测)、[四档复核](BALANCED_WORKER_BENCHMARK.md#四档容量筛选与同批复核) |
 | P3异步 | 固定 I/O、Submit、已准入续处理和停机取消已覆盖合法 Ping。200 并发同条件对照中，事件循环提交加回调的 QPS 中位数比业务线程提交加回调高 35.44%。事件循环提交默认关闭，协程原型已撤回 | [P3 契约](REDIS_ASYNC_PING.md)、[提交位置对照](PING_COROUTINE_TRIAL.md#补充对照事件循环提交加回调) |
 | Redis 续处理优化 | 400 并发同构建三轮中位 QPS 由 181,926 提高到 193,902，P99 由 4.234 降到 4.097 ms。启用异步 Ping 后默认批量入队，开关设为 0 可回退 | [正式对照](BALANCED_WORKER_BENCHMARK.md#redis-成功回复续处理批量入队) |

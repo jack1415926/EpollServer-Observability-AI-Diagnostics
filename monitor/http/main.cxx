@@ -217,7 +217,8 @@ int main(int argc, char **argv)
             return nullptr;
         }
         if (path != "/api/v1/health" && path != "/api/v1/overview" &&
-            path != "/api/v1/workers" && path != "/api/v1/metrics" && path != "/api/v1/events")
+            path != "/api/v1/workers" && path != "/api/v1/metrics" &&
+            path != "/api/v1/snapshot" && path != "/api/v1/events")
             return Response(404, "not_found", nullptr);
         if (request->method() != drogon::Get)
             return Response(405, "method_not_allowed", nullptr);
@@ -243,7 +244,7 @@ int main(int argc, char **argv)
                 callback(Response(status, code, data, status < 300 ? "stored" : "unavailable", status < 300));
             });
         });
-    for (const std::string endpoint : {"health", "overview", "workers", "metrics"}) {
+    for (const std::string endpoint : {"health", "overview", "workers", "metrics", "snapshot"}) {
         app.registerHandler("/api/v1/" + endpoint,
             [&, endpoint](const drogon::HttpRequestPtr &, std::function<void(const drogon::HttpResponsePtr &)> &&callback) {
                 MonitorJson value = sampler.Read();
@@ -253,18 +254,17 @@ int main(int argc, char **argv)
                 const auto status = value["status"].get<std::string>();
                 const bool valid = status == "complete";
                 const bool unavailable = status == "unavailable" || status == "instance_changed";
-                MonitorJson data;
+                const auto reason = value["reason"].get<std::string>();
                 if (endpoint == "health") {
-                    data = {{"monitor", "ok"}, {"tcp_health", probe["status"]}, {"tcp_probe", probe},
-                            {"collection_status", status}, {"reason", value["reason"]}};
+                    value = {{"monitor", "ok"}, {"tcp_health", probe["status"]}, {"tcp_probe", probe},
+                             {"collection_status", status}, {"reason", reason}};
                 } else {
-                    data = value;
-                    if (endpoint == "overview") data.erase("workers");
-                    if (endpoint == "workers") { data.erase("totals"); data.erase("partial_sums"); }
-                    if (endpoint == "metrics") { data.erase("master"); data.erase("workers"); }
+                    if (endpoint == "overview" || endpoint == "metrics") value.erase("workers");
+                    if (endpoint == "workers") { value.erase("totals"); value.erase("partial_sums"); }
+                    if (endpoint == "metrics") value.erase("master");
                 }
                 callback(Response(endpoint != "health" && unavailable ? 503 : 200,
-                                  valid ? "ok" : value["reason"].get<std::string>(), data, status, valid));
+                                  valid ? "ok" : reason, value, status, valid));
             }, {drogon::Get});
     }
     // Parser-level failures can close the connection before this handler runs.

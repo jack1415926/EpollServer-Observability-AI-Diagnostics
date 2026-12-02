@@ -56,72 +56,98 @@ console.log("PASS: support provenance, exclusions and failed-run record renderin
       return elements.get(id);
     }};
   Element.prototype.replaceWith = function () {};
-  const context = vm.createContext({document, Node: Element});
-  vm.runInContext(source.slice(0, source.indexOf("async function refreshLive")) + "\nglobalThis.renderLiveTest=renderLive;", context);
+  const paths = [];
+  let response;
+  const context = vm.createContext({document, Node: Element, AbortSignal, fetch: async path => {
+    paths.push(path);
+    return response;
+  }});
+  vm.runInContext(source.slice(0, source.indexOf("function disconnect(")) + "\nglobalThis.renderLiveTest=renderLive;", context);
   const worker = {worker_index: 0, pid: 12, process_start_ticks: 34, status: "stale", metrics: {}, age_ms: 5000,
     resources: {status:"available", cpu_percent:12.5, rss_bytes:1572864, interval_ms:500, sampled_at_unix_ms:1793000000000},
     process_resources: {identity_verified:true,leader_state:"T",threads:4,cpu_user_ticks:12,cpu_system_ticks:3,clock_ticks_per_second:100}};
-  const overview = {validity:"partial", data:{totals:{},partial_sums:{},master:{},valid_workers:0,expected_workers:1}};
-  context.renderLiveTest(overview, {data:{workers:[worker]}});
+  const snapshot = {validity:"partial", data:{totals:{},partial_sums:{},master:{},valid_workers:0,expected_workers:1,workers:[worker]}};
+  context.renderLiveTest(snapshot);
   let values = texts(elements.get("worker-rows"));
   assert(values.includes("12.5%")); assert(values.includes("1.5 MiB")); assert(values.includes("已过期"));
   assert(values.includes("T")); assert(values.includes("4"));
   assert(values.some(v => v.includes("累计 user/system 12/3 tick")));
   assert(values.some(v => v.includes("CPU 窗口 500 ms")));
   worker.resources.cpu_percent = null; worker.resources.status="partial"; worker.resources.reason="cpu_warming_up";
-  context.renderLiveTest(overview, {data:{workers:[worker]}});
+  context.renderLiveTest(snapshot);
   values = texts(elements.get("worker-rows"));
   assert(!values.includes("0%")); assert(values.includes("CPU 等待第二次采样"));
   worker.resources.cpu_percent = 0;
-  context.renderLiveTest(overview, {data:{workers:[worker]}});
+  context.renderLiveTest(snapshot);
   assert(texts(elements.get("worker-rows")).includes("0%"));
   delete worker.resources;
-  context.renderLiveTest(overview, {data:{workers:[worker]}});
+  context.renderLiveTest(snapshot);
   assert(texts(elements.get("worker-rows")).includes("未采集"));
   worker.requests = {status:"available",reason:"ok",received_total:120,completed_total:110,
     protocol_errors_total:0,completed_per_second:12.5,interval_ms:1000};
-  context.renderLiveTest(overview, {data:{workers:[worker]}});
+  context.renderLiveTest(snapshot);
   values = texts(elements.get("worker-rows"));
   assert(values.includes("120")); assert(values.includes("110")); assert(values.includes("12.5"));
   assert(values.includes("窗口 1,000 ms"));
   worker.requests.completed_per_second = null; worker.requests.reason = "warming_up";
-  context.renderLiveTest(overview, {data:{workers:[worker]}});
+  context.renderLiveTest(snapshot);
   assert(texts(elements.get("worker-rows")).includes("等待第二份快照"));
   worker.requests = {status:"unavailable",reason:"unsupported",received_total:null,completed_total:null};
-  context.renderLiveTest(overview, {data:{workers:[worker]}});
+  context.renderLiveTest(snapshot);
   assert(texts(elements.get("worker-rows")).includes("旧版本未提供"));
   assert(!texts(elements.get("worker-rows")).includes("120"));
   worker.timings = {status:"available",queue_wait:{p95_upper_bound_us:500,window_samples:100,interval_ms:1000},
     processing:{p95_upper_bound_us:null,p95_overflow:true,window_samples:10,interval_ms:1000}};
-  context.renderLiveTest(overview, {data:{workers:[worker]}});
+  context.renderLiveTest(snapshot);
   values = texts(elements.get("worker-rows"));
   assert(values.includes("≤ 0.5 ms"));assert(values.includes("> 1,000 ms"));
   assert(values.includes("n=100 · 1,000 ms"));
   worker.timings.processing = {p95_upper_bound_us:null,window_samples:0,interval_ms:1000};
-  context.renderLiveTest(overview, {data:{workers:[worker]}});
+  context.renderLiveTest(snapshot);
   assert(texts(elements.get("worker-rows")).includes("窗口无有效样本"));
   assert(!texts(elements.get("worker-rows")).includes("> 1,000 ms"));
   worker.timings.redis_rate_limit = {p95_upper_bound_us:10000,window_samples:50,interval_ms:1000};
-  context.renderLiveTest(overview, {data:{workers:[worker]}});
+  context.renderLiveTest(snapshot);
   assert(texts(elements.get("worker-rows")).includes("≤ 10 ms"));
   assert(texts(elements.get("worker-rows")).includes("n=50 · 1,000 ms"));
   for (const [reason,label] of [["disabled","未启用"],["unsupported","旧版本未提供"],["invalid_timings","数据无效"]]) {
     worker.timings.redis_rate_limit = {reason,p95_upper_bound_us:null};
-    context.renderLiveTest(overview, {data:{workers:[worker]}});
+    context.renderLiveTest(snapshot);
     assert(texts(elements.get("worker-rows")).includes(label));
     assert(!texts(elements.get("worker-rows")).includes("≤ 10 ms"));
   }
-  overview.data.tcp_health = "reachable";
-  overview.data.tcp_probe = {rtt_ms: 1.25, reason: "ping_ok", checked_at_unix_ms: 1793000000000};
-  context.renderLiveTest(overview, {data:{workers:[worker]}});
+  snapshot.data.tcp_health = "reachable";
+  snapshot.data.tcp_probe = {rtt_ms: 1.25, reason: "ping_ok", checked_at_unix_ms: 1793000000000};
+  context.renderLiveTest(snapshot);
   assert(texts(elements.get("tcp-probe")).includes("响应正常"));
   assert(texts(elements.get("tcp-probe")).includes("1.25 ms"));
-  overview.data.tcp_health = "unreachable";
-  overview.data.tcp_probe = {rtt_ms: null, reason: "timeout"};
-  context.renderLiveTest(overview, {data:{workers:[worker]}});
+  snapshot.data.tcp_health = "unreachable";
+  snapshot.data.tcp_probe = {rtt_ms: null, reason: "timeout"};
+  context.renderLiveTest(snapshot);
   assert(texts(elements.get("tcp-probe")).includes("请求超时"));
   assert(!texts(elements.get("tcp-probe")).includes("1.25 ms"));
   vm.runInContext("clearLive()", context);
   assert.equal(elements.get("tcp-probe").childElementCount, 0);
+  console.log("PASS: Worker CPU/RSS, warmup null, zero, stale business and legacy rendering");
+
+  (async () => {
+    response = {ok: true, status: 200, json: async () => ({
+      validity: "complete", data: {totals: {connections_current: 2}, valid_workers: 1, workers: [worker]}
+    })};
+    await vm.runInContext('token = "fixture"; refreshLive();', context);
+    assert.deepEqual(paths, ["/api/v1/snapshot"]);
+    assert.equal(elements.get("connections").textContent, "2");
+    assert.equal(elements.get("worker-count").textContent, "1 个 Worker");
+
+    response = {ok: false, status: 503, json: async () => ({
+      validity: "unavailable", code: "collection_timeout",
+      data: {totals: {connections_current: null}, valid_workers: 0, workers: []}
+    })};
+    await vm.runInContext("refreshLive()", context);
+    assert.deepEqual(paths, ["/api/v1/snapshot", "/api/v1/snapshot"]);
+    assert.equal(elements.get("connections").textContent, "—");
+    assert.equal(elements.get("worker-count").textContent, "0 个 Worker");
+    assert.match(elements.get("notice").textContent, /监控已连接 · 指标不可用/);
+    console.log("PASS: one snapshot per refresh, including cache expiry");
+  })().catch(error => { console.error(error); process.exitCode = 1; });
 }
-console.log("PASS: Worker CPU/RSS, warmup null, zero, stale business and legacy rendering");

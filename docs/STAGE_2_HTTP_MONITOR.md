@@ -62,7 +62,7 @@ curl -sS -H "Authorization: Bearer ${EPOLL_MONITOR_TOKEN}" \
 
 ## 接口契约
 
-这四个采集接口使用 JSON，包含 `schema_version=1`、`timestamp_unix_ms`、`code`、`validity`、`data_valid` 和 `data`，带 `Cache-Control: no-store`。在这四个接口中，`data_valid=true` 表示基础指标采集完整。监控进程是否存活看 health 的 `data.monitor`。事件、实验和诊断各自的持久化状态见 [事件](STAGE_4_EVENTS.md#api-与页面)、[实验](STAGE_3_WEB_EXPERIMENTS.md#api-与对比语义)和[诊断](STAGE_5_DIAGNOSIS.md#接口与网页)。
+采集接口使用 JSON，包含 `schema_version=1`、`timestamp_unix_ms`、`code`、`validity`、`data_valid` 和 `data`，带 `Cache-Control: no-store`。`data_valid=true` 表示基础指标采集完整。监控进程是否存活看 health 的 `data.monitor`。事件、实验和诊断各自的持久化状态见 [事件](STAGE_4_EVENTS.md#api-与页面)、[实验](STAGE_3_WEB_EXPERIMENTS.md#api-与对比语义)和[诊断](STAGE_5_DIAGNOSIS.md#接口与网页)。
 
 | GET 路径 | data |
 |---|---|
@@ -70,6 +70,7 @@ curl -sS -H "Authorization: Bearer ${EPOLL_MONITOR_TOKEN}" \
 | `/api/v1/overview` | 读取结果去掉 Worker 明细，保留 Master 名单、有效数量、完整总量与部分和 |
 | `/api/v1/workers` | 读取结果去掉 totals/partial_sums，保留Worker身份、状态与基础指标，并返回resources/process_resources、requests和timings增量 |
 | `/api/v1/metrics` | 读取结果去掉 master/workers，保留有效数量、完整总量、部分和及 unsupported_metrics |
+| `/api/v1/snapshot` | 同一次缓存读取的采集结果，含总览、Worker 明细和主动探测状态。Web 每 2 秒调用一次 |
 
 `connections_current`是当前TCP连接数。阶段2首批提供连接、收发队列；后续已扩展CPU/RSS、请求累计数/速率及分阶段耗时。各增量按对应status、reason和窗口解释；独立业务结果及MySQL/Redis内部等待仍使用各自证据，具体字段见T7交付文档。
 
@@ -77,11 +78,11 @@ curl -sS -H "Authorization: Bearer ${EPOLL_MONITOR_TOKEN}" \
 |---|---|
 | complete | 200；code=ok；data_valid=true |
 | partial / stopping | 200；data_valid=false；完整总量各字段为 null，有效部分和明确标为 partial_sums |
-| unavailable / instance_changed / 缓存超时 | overview/workers/metrics 为 503；health 为 200，collection_status 和 reason 明示失败 |
+| unavailable / instance_changed / 缓存超时 | overview/workers/metrics/snapshot 为 503；health 为 200，collection_status 和 reason 明示失败 |
 | 无令牌或令牌错误 | 401；WWW-Authenticate: Bearer |
 | 认证后的未知路径 | 404 |
-| 四个采集接口使用非 GET 方法 | 405 |
-| 四个采集接口的 GET 含 query 或请求体 | 400 |
+| 采集接口使用非 GET 方法 | 405 |
+| 采集接口的 GET 含 query 或请求体 | 400 |
 | 全局限流 | 429；Retry-After: 1 |
 
 限流令牌桶为每秒 100 次、初始/最大突发 100 次，认证失败也消耗额度；全局固定大小状态，不按 IP 无界建表。Drogon 限制总连接和单 IP 连接均为 64，使用两个 I/O 线程。请求体的框架上限为 128 KiB，应用还按路由限制为实验 64 KiB、诊断 4 KiB、其他 API 1 KiB。空闲超时 5 秒，每连接最多 100 个请求，流水线最多 4 个请求。连接上限可能直接断开连接。
