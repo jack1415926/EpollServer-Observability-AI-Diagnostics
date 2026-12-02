@@ -36,7 +36,7 @@ public:
         LoopProfile loop;
     };
     CRedisRateLimitStream(std::string script, std::string sha, std::string window,
-        int port=6379, std::size_t capacity=128,
+        int port=6379, std::size_t capacity=192,
         std::chrono::milliseconds timeout=std::chrono::milliseconds(5000));
     ~CRedisRateLimitStream();
     long long Count(const std::string &key);

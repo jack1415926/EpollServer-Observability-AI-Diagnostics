@@ -36,7 +36,7 @@
 | 业务线程 | [120 与 8 线程对照](THREAD_COUNT_COMPARISON.md)、[公共配置筛选](THREAD_COMMON_CONFIGURATION.md)、[自适应队列锁试验](ADAPTIVE_MUTEX_TRIAL.md) |
 | Redis 同步准入 | [限流开关对照](REDIS_RATE_LIMIT_COMPARISON.md)、[脚本缓存与独立重测](REDIS_SCRIPT_CACHE_OPTIMIZATION.md)、[连接池大小对照](REDIS_POOL_COMPARISON.md)及其[临时采样源码](../evaluation/redis_pool_20261102/diagnostic_source/README.md) |
 | Redis 异步准入 | [固定 I/O、Submit、回调、批量入队和停止契约](REDIS_ASYNC_PING.md)、[三模式短对照](REDIS_ASYNC_QPS_SHORT.md)、[旧协作流水线](REDIS_PIPELINE_TRIAL.md)及其[试验计划和补丁索引](../evaluation/redis_pipeline_trial_20261102/README.md)、[协程与事件循环提交对照](PING_COROUTINE_TRIAL.md) |
-| 本机容量 | [早期 4/8/12 CPU 容量](PEAK_QPS_CAPACITY.md)、[非阻塞客户端四档同批复核](BALANCED_WORKER_BENCHMARK.md#四档容量筛选与同批复核)、[600 并发起跑方式](BALANCED_WORKER_BENCHMARK.md#600-并发起跑方式对照)、[400 并发纯 Ping 批量入队对照](BALANCED_WORKER_BENCHMARK.md#redis-成功回复续处理批量入队)、[混合负载与默认值](BALANCED_WORKER_BENCHMARK.md#批量入队默认值的混合负载验收) |
+| 本机容量 | [两道额度提高到 192 的复测](BALANCED_WORKER_BENCHMARK.md#redis-待处理上限提高到-192-后的并发复测)、[非阻塞客户端四档同批复核](BALANCED_WORKER_BENCHMARK.md#四档容量筛选与同批复核)、[早期 4/8/12 CPU 容量](PEAK_QPS_CAPACITY.md)、[600 并发起跑方式](BALANCED_WORKER_BENCHMARK.md#600-并发起跑方式对照)、[400 并发纯 Ping 批量入队对照](BALANCED_WORKER_BENCHMARK.md#redis-成功回复续处理批量入队)、[混合负载与默认值](BALANCED_WORKER_BENCHMARK.md#批量入队默认值的混合负载验收) |
 
 各报告链接到对应 [evaluation 历史摘要](../evaluation/)。12 月容量、热点和批量入队的仓库内证据见均衡压测报告，逐轮原始结果在该报告列出的本机 `artifacts/`。比较时核对构建、Redis 模式、负载、CPU 共享、监控、计时窗口和样本口径。已提交的验收摘要保留测量时的路径、哈希、结果与资源身份。
 

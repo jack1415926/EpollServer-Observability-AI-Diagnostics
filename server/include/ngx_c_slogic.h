@@ -55,7 +55,7 @@ private:
     std::atomic<bool> m_asyncPingStopping{false};
     std::mutex m_asyncSubmitMutex;
     std::atomic<unsigned> m_asyncPingPending{0};
-    static constexpr unsigned MaxAsyncPings = 128;
+    static constexpr unsigned MaxAsyncPings = 192;
     uint64_t m_asyncPingBudgetRejected = 0; // submit gate, read after workers join
     uint64_t m_asyncPingStreamRejected = 0;
     static constexpr std::size_t MaxPingContinuationBatch = 32;

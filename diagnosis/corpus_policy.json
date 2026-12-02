@@ -1,6 +1,6 @@
 {
-  "version": "docs-consolidation-20261202",
-  "reviewed_on": "2026-12-02",
+  "version": "ping-capacity-20261203",
+  "reviewed_on": "2026-12-03",
   "sources": {
     "README.md": {
       "layer": "current_contract",
@@ -10,7 +10,7 @@
         "project"
       ],
       "source_quality": "project_maintained_contract",
-      "reviewed_sha256": "dff38635abdd37805ecd4c895f262cca5954b6188e5e8329fec97606826773c6",
+      "reviewed_sha256": "8106c21fe627306fec46bbddc605ae9a6b86d1c3113aca66c675a9a8945dab9d",
       "sections": {
         "从哪里开始": {
           "layer": "planning_progress",
@@ -30,7 +30,7 @@
         "project"
       ],
       "source_quality": "project_progress_or_proposal",
-      "reviewed_sha256": "6d05fd1b5a458de849a2b01445b3843d8715b0c7add5dc2b9db3f7bd068adc47",
+      "reviewed_sha256": "8fab90c263fe682300618dca6385331b05839b9fb47936e602647f4c9f6063ab",
       "sections": {
         "阶段 5 确认范围（2026-10-25）": {
           "layer": "current_contract",

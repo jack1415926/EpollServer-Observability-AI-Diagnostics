@@ -66,7 +66,8 @@ static uint64_t samples(const STimingHistogram &histogram) {
 }
 int main(int argc,char **argv) {
     assert(argc==4);alarm(15);g_stopEvent=0;
-    const std::string mode=argv[2];const int n=(mode=="budget" || mode=="race") ? 128 : 8;
+    const std::string mode=argv[2];
+    const int n=mode=="budget" ? 192 : (mode=="race" ? 128 : 8);
     auto &socket=g_socket;
     socket.m_asyncPingEnabled=true;socket.m_redisRateLimitTimingEnabled=true;
     socket.m_asyncPingProfileEnabled=true;socket.m_asyncPingProfileSequence=63;
@@ -81,8 +82,10 @@ int main(int argc,char **argv) {
     assert(pthread_mutex_init(&socket.m_connectionMutex,nullptr)==0);
     assert(pthread_mutex_init(&socket.m_recyconnqueueMutex,nullptr)==0);
     assert(sem_init(&socket.m_semEventSendQueue,0,0)==0);
+    // Let the controlled peer hold every budget-test request before releasing the replies.
+    const int redisPendingLimit=(mode=="budget" || mode=="stream_full") ? n : 128;
     socket.m_redisStream=std::make_unique<CRedisRateLimitStream>("return 1",std::string(40,'a'),"60",
-        std::stoi(argv[1]),mode=="stream_full" ? n : 128,std::chrono::milliseconds(mode=="deadline" ? 300 : 5000));
+        std::stoi(argv[1]),redisPendingLimit,std::chrono::milliseconds(mode=="deadline" ? 300 : 5000));
     socket.m_redisStream->EnableOwnerLoopProfile(1);
     if (socket.m_asyncPingBatchEnabled)
         socket.m_redisStream->SetReplyBatchEnd([&socket]() noexcept { socket.FlushAsyncPingBatch(); });
@@ -142,7 +145,7 @@ int main(int argc,char **argv) {
             else {
             if (socket.m_pingEventSubmitEnabled) submit();
             else assert(socket.TryAsyncPing(message(conn))); // Continuations still hold the permits.
-            assert(socket.m_asyncPingPending==128);
+            assert(socket.m_asyncPingPending==static_cast<unsigned>(n));
             }
         } else until([&]{return socket.m_asyncPingPending==(mode=="partial_delivery" ? 3 : 0);});
         {std::lock_guard<std::mutex> lock(blockerMutex);release=true;}
@@ -184,7 +187,7 @@ int main(int argc,char **argv) {
     assert(socket.GetSendQueueCount()==expected);
     auto redisTiming=socket.GetRedisRateLimitTiming();
     assert(samples(redisTiming.histogram)==stats.callbacks && redisTiming.histogram.invalid==0);
-    const unsigned profiled=mode=="budget" ? 2 : (mode=="normal" || mode=="stream_full" || mode=="partial_delivery") ? 1 : 0;
+    const unsigned profiled=mode=="budget" ? (n+63)/64 : (mode=="normal" || mode=="stream_full" || mode=="partial_delivery") ? 1 : 0;
     for (const auto &stage : socket.m_asyncPingProfile) {
         const auto histogram=stage.histogram.Read();
         assert(samples(histogram)==profiled && histogram.invalid==0);

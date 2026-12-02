@@ -8,7 +8,7 @@
 
 同时设置 `RedisRateLimitEnable=1`、`RedisRateLimitStreamEnable=1` 和 `RedisRateLimitAsyncEnable=1` 启用异步 Ping。Stream 和 Async 默认均为 0。开启限流且设置 Async 时，缺少 Stream 会使初始化失败。关闭限流时 Async 配置不起效，也不会为 Ping 创建 Redis I/O 线程。
 
-CRedisRateLimitStream每Worker固定一个I/O线程，独占hiredis非阻塞连接，以poll/eventfd推进持续窗口；收到一条回复即可完成一条并补发新命令，不等整批尾项。窗口最多32，Redis待处理（排队＋在途）最多128，单请求预算5秒，不等凑批。提交队列空转非空时通知eventfd；Count调用者有独立条件变量，只notify_one。NOSCRIPT只重试一次，其他不确定I/O结果不重放，部分成功保留。
+CRedisRateLimitStream每Worker固定一个I/O线程，独占hiredis非阻塞连接，以poll/eventfd推进持续窗口；收到一条回复即可完成一条并补发新命令，不等整批尾项。窗口最多32，Redis待处理（排队＋在途）最多192，单请求预算5秒，不等凑批。提交队列空转非空时通知eventfd；Count调用者有独立条件变量，只notify_one。NOSCRIPT只重试一次，其他不确定I/O结果不重放，部分成功保留。
 
 只启用Stream时，业务线程调用Count同步等待。额外启用Async后才使用Submit归还业务线程。两种模式都只新增原有一个I/O线程：默认120业务线程时，每Worker总线程125→126，CPU配额不由产品改变。
 
@@ -22,7 +22,7 @@ CRedisRateLimitStream每Worker固定一个I/O线程，独占hiredis非阻塞连�
 
 ## Count与Submit接口
 
-CRedisRateLimitStream新增Submit(string key, Completion completion)。与Count共用原固定I/O拥有者、128待处理上限、32在途窗口及5秒预算，不增加线程或修改Redis语义。
+CRedisRateLimitStream新增Submit(string key, Completion completion)。与Count共用固定I/O拥有者、192待处理上限、32在途窗口及5秒预算，不增加线程或修改Redis语义。
 
 - Submit只入队，不等Redis结果；请求自持有key及回调。调用方局部string销毁/修改后仍可正确发命令。回调捕获的对象也存活到完成或取消后的回调返回。
 - 空回调抛invalid_argument；容量满或停止后抛Overloaded，不调用该回调，销毁本次传入的捕获。提交成功才承诺恰好一次完成；参数传入及分配失败也不算接受。
@@ -38,8 +38,8 @@ Stats补callbacks/callback_errors；notifications仍仅表示同步notify_one次
 ## 生命周期、背压与退出
 
 - AsyncPing共同持有原消息、连接及代际、IP、结果和计时时点。在连接ioMutex下核验fd/代际并取得activeJobs；最终RAII析构释放消息、activeJobs与容量许可。Submit可能提前回调，初始调用自身也持有shared_ptr，避免返回前提前析构。
-- 每Worker最多128个异步任务，许可跨越提交、Redis排队/在途、待续处理和执行，直到最终析构才归还。Redis模块仍有独立128待处理/32在途限制；不能在Redis完成时提前归还业务许可。未接管的TCP接收队列继续使用原4096条/64MiB预算。
-- 续处理复用原业务队列，受相同消息数上限约束；续处理条目不重复计算消息字节，其持有的固定长度Ping已受128许可约束。投递失败或本地容量拒绝直接丢弃并释放，不按后端故障放行，不保留无界备用队列。入队分配失败也释放队列锁并拒绝。
+- 每Worker最多192个异步任务，许可跨越提交、Redis排队/在途、待续处理和执行，直到最终析构才归还。Redis模块的192待处理与32在途限制独立计数；不能在Redis完成时提前归还业务许可。未接管的TCP接收队列继续使用原4096条/64MiB预算。
+- 续处理复用原业务队列，受相同消息数上限约束；续处理条目不重复计算消息字节，其持有的固定长度Ping已受共同额度约束。投递失败或本地容量拒绝直接丢弃并释放，不按后端故障放行，不保留无界备用队列。入队分配失败也释放队列锁并拒绝。
 - 续处理前再次核验fd/代际；activeJobs阻止对象过早复用。handler与发送机制保持原保护；不新增严格同连接线序FIFO承诺，原线程池本来也不保证该顺序。
 - Worker停收、停止快照后，先StopAsyncPing关闭提交门并取消/join Redis拥有者，再StopAll排空原业务队列，最后处理发送排空及连接/后端销毁。提交门与Submit受同一锁保护，不能在Stop之后再接受新的异步任务。
 - 停止时在途和待续处理任务取消，不把停止取消当成Redis错误放行；已经进入handler的任务可完成。非停止的Redis异常/超时沿用原异常放行语义；NOSCRIPT重试和不确定断线不重放仍由stream负责。
@@ -48,7 +48,7 @@ Stats补callbacks/callback_errors；notifications仍仅表示同步notify_one次
 
 ## 2026-11-03 异步闭环验收
 
-先验证停止取消，再展开受控闭环。新增10项测试链接真实O2逻辑、线程池、连接池回收及hiredis，仅Redis对端受控；以单业务线程和扣住回复证明提交后能继续处理其他任务。覆盖：
+本批历史验收使用 128 个共同许可。先验证停止取消，再展开受控闭环。新增10项测试链接真实O2逻辑、线程池、连接池回收及hiredis，仅Redis对端受控；以单业务线程和扣住回复证明提交后能继续处理其他任务。覆盖：
 
 - 正常准入及命令/Completed不重复；后端错误、超时放行；阈值拒绝。
 - Redis已完成、128个续处理仍排队时，第129个任务仍被本地拒绝。
@@ -69,7 +69,9 @@ Stats补callbacks/callback_errors；notifications仍仅表示同步notify_one次
 - [4CPU三模式短对照](REDIS_ASYNC_QPS_SHORT.md)：同一O2下同步69,783、固定I/O等待68,318、异步73,752 QPS；异步相对同步+5.69%、P95 -9.38%。各模式仅一轮，不是稳定收益确认。
 - [本机容量筛选与复核](PEAK_QPS_CAPACITY.md)：基础Ping在8CPU/200并发三轮中位196,622 QPS，Redis异步在12CPU共享/400并发为130,609。CPU和负载口径不同，不归因于代码优化或认为已测得绝对上限。
 - [事件循环提交加回调同条件对照](PING_COROUTINE_TRIAL.md#补充对照事件循环提交加回调)：200 并发下 QPS 中位数提高 35.44%，P95 下降 20.92%。
-- [批量入队同条件对照](BALANCED_WORKER_BENCHMARK.md#redis-成功回复续处理批量入队)：400 并发下 QPS 中位数提高 6.58%，P99 下降 3.24%。600 并发补测在预热触发共同额度拒绝。
+- [批量入队同条件对照](BALANCED_WORKER_BENCHMARK.md#redis-成功回复续处理批量入队)：400 并发下 QPS 中位数提高 6.58%，P99 下降 3.24%。当时使用 128 个共同许可，600 并发补测在预热触发共同额度拒绝。
+- [单独提高共同额度的复测](BALANCED_WORKER_BENCHMARK.md#共同额度提高到-192-后的并发复测)：当时 Redis 待处理上限为每 Worker 128，两档预热仍失败。
+- [两道上限均为 192 的复测](BALANCED_WORKER_BENCHMARK.md#redis-待处理上限提高到-192-后的并发复测)：600 并发通过正式测量，800 并发的结果按起跑方式记录。
 - [自适应锁试验](ADAPTIVE_MUTEX_TRIAL.md)：只改线程池队列锁后QPS回退2.37%，候选已撤回，当前仍是普通队列互斥锁。
 
 

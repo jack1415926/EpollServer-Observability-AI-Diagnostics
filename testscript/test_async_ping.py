@@ -114,7 +114,7 @@ class AsyncPingTests(unittest.TestCase):
 
     def test_continuation_waiting_keeps_shared_capacity_permits(self):
         result=self.run_mode('budget')
-        self.assertEqual(result['completed'],128);self.assertEqual(result['redis_commands'],128)
+        self.assertEqual(result['completed'],192);self.assertEqual(result['redis_commands'],192)
 
     def test_redis_stream_rejection_is_counted_separately(self):
         self.assertEqual(self.run_mode('stream_full')['completed'],8)

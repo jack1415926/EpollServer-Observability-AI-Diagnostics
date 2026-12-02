@@ -212,7 +212,7 @@ bool CLogicSocket::InitializeRedis()
     if (m_asyncPingBatchEnabled)
         m_redisStream->SetReplyBatchEnd([this]() noexcept { FlushAsyncPingBatch(); });
     if (m_asyncPingEnabled)
-        ngx_log_error_core(NGX_LOG_NOTICE,0,"Worker %P Redis异步Ping启用，上限128（含续处理）", ngx_pid);
+        ngx_log_error_core(NGX_LOG_NOTICE,0,"Worker %P Redis异步Ping启用，上限%ud（含续处理）", ngx_pid, MaxAsyncPings);
     if (m_pingEventSubmitEnabled)
         ngx_log_error_core(NGX_LOG_NOTICE,0,"Worker %P RedisPingEventCallback", ngx_pid);
 
