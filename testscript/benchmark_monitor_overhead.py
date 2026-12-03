@@ -35,6 +35,11 @@ REDIS_ORDER = (False, True, True, False, False, True)
 OPTIMIZATION_ORDER = ((0,False),(2,False),(0,True),(2,True),
                       (2,True),(0,True),(2,False),(0,False),
                       (0,False),(2,False),(0,True),(2,True))
+HTTP_POLL_PROFILES = {
+    'dashboard': ('snapshot',),
+    'dashboard-events': ('snapshot', 'events'),
+    'legacy': ('overview', 'workers', 'events'),
+}
 
 
 def write(path, value):
@@ -138,6 +143,30 @@ def measurement_requests_per_client(args):
             return explicit
     screen = getattr(args, 'thread_screen', False) or getattr(args, 'pool_screen', False)
     return 100 if args.smoke else 5000 if screen else 10000
+
+
+def run_conditions(args, config_hash):
+    return {
+        'local_config_sha256': config_hash,
+        'affinity': sorted(os.sched_getaffinity(0)),
+        'worker_threads': args.worker_threads,
+        'redis_pool_size': args.redis_pool_size,
+        'client_engine': args.client_engine,
+        'http_poll_profile': args.http_poll_profile,
+        'measured_requests_per_round': 200 * measurement_requests_per_client(args),
+        'balanced': args.balanced,
+        'allocation_bounds': allocation_bounds(200, 4, args.balance_tolerance_percent) if args.balanced else None,
+    }
+
+
+def validate_resume_conditions(previous, current, binaries):
+    defaults = {'worker_threads': 120, 'redis_pool_size': 10, 'client_engine': 'threads',
+                'http_poll_profile': 'legacy', 'measured_requests_per_round': 2000000}
+    for key, value in current.items():
+        require(previous.get(key, defaults.get(key)) == value, f'resume condition changed: {key}')
+    for path in binaries:
+        name = str(path.relative_to(ROOT)) if path.is_relative_to(ROOT) else str(path)
+        require(previous['hashes'].get(name) == sha(path), f'resume executable or input changed: {name}')
 
 
 def cpu_range_ids(value):
@@ -250,7 +279,8 @@ def validate_allocation(allocation, metadata, count, warmup, tolerance):
                 'per-Worker balanced requests incomplete')
 
 
-def poll_monitor(port, process, database, client_cpus, stopped, records, errors, state, mode='full'):
+def poll_monitor(port, process, database, client_cpus, stopped, records, errors, state, mode='full',
+                 profile='dashboard'):
     # Match the load generator; expanded-CPU tests may deliberately overlap TCP CPUs.
     os.sched_setaffinity(0, client_cpus)
     previous, before = {}, time.monotonic()
@@ -265,10 +295,10 @@ def poll_monitor(port, process, database, client_cpus, stopped, records, errors,
             before = now
             cycle = {'phase': state['phase'], 'boottime_sec': time.clock_gettime(time.CLOCK_BOOTTIME),
                      'processes': resources, 'responses': {}}
-            for endpoint in ('overview', 'workers', 'events') if mode == 'full' else ():
+            for endpoint in HTTP_POLL_PROFILES[profile] if mode == 'full' else ():
                 code, value, _ = request(port, endpoint)
                 require(code == 200, f'{endpoint} HTTP {code}')
-                if endpoint in ('overview', 'workers'):
+                if endpoint != 'events':
                     require(value['validity'] == 'complete', f'{endpoint} incomplete')
                 else:
                     require(value['data']['detection']['status'] == 'running', 'event detector not running')
@@ -284,10 +314,14 @@ def run_round(args, root, index, mode, environment, database, redis_enabled=True
     concurrency = getattr(args, 'load_concurrency', 200)
     client_processes = getattr(args, 'client_processes', 6)
     client_engine = getattr(args, 'client_engine', 'threads')
+    poll_profile = getattr(args, 'http_poll_profile', 'dashboard')
     connection_ramp_ms = getattr(args, 'connection_ramp_ms', 0)
     server_cpus = getattr(args, 'server_cpus', '0-3')
     client_cpus = getattr(args, 'client_cpus', '4-11')
     server_ids, client_ids = cpu_range_ids(server_cpus), cpu_range_ids(client_cpus)
+    source = args.binary.with_name('nginx.conf').read_bytes()
+    if getattr(args, 'local_config_sha256', None) is not None:
+        require(hashlib.sha256(source).hexdigest() == args.local_config_sha256, 'TCP source configuration changed')
     require(0 < concurrency <= 2000 and 0 < client_processes <= concurrency, 'invalid load dimensions')
     require((server_ids | client_ids) <= os.sched_getaffinity(0), 'requested CPUs are not available')
     allocation_bounds(concurrency, 4, args.balance_tolerance_percent)
@@ -301,7 +335,7 @@ def run_round(args, root, index, mode, environment, database, redis_enabled=True
     config = directory / 'nginx.conf'
     worker_threads = getattr(args, 'worker_threads', 120)
     pool_size = getattr(args, 'redis_pool_size', 10)
-    config.write_text(configure(args.binary.with_name('nginx.conf').read_text(), port, mode, redis_enabled, worker_threads, pool_size))
+    config.write_text(configure(source.decode(), port, mode, redis_enabled, worker_threads, pool_size))
     config.chmod(0o600)
     write(directory/'startup.json', {'tcp_port':port, 'http_port':http_port, 'binary_sha256':sha(args.binary)})
     records, errors, results, state = [], [], {}, {'phase': 'startup'}
@@ -325,6 +359,7 @@ def run_round(args, root, index, mode, environment, database, redis_enabled=True
                     'load_concurrency': concurrency, 'client_processes': client_processes, 'client_engine': client_engine,
                     'connection_ramp_ms': connection_ramp_ms,
                     'monitor_db_enabled': mode in ('events', 'full'), 'http_polling': mode == 'full',
+                    'http_poll_endpoints': HTTP_POLL_PROFILES[poll_profile] if mode == 'full' else (),
                     'monitor_pid': None, 'commands': {}}
         observed_affinity = {str(pid): sorted(os.sched_getaffinity(pid)) for pid in workers}
         require(all(set(ids) == server_ids for ids in observed_affinity.values()), 'actual Worker CPU set mismatch')
@@ -364,7 +399,8 @@ def run_round(args, root, index, mode, environment, database, redis_enabled=True
                 write(directory / 'import-readback.json', stored)
         if mode == 'full' or args.explore or args.balanced:
             stopped = threading.Event()
-            thread = threading.Thread(target=poll_monitor, args=(http_port, monitor, database, client_ids, stopped, records, errors, state, mode))
+            thread = threading.Thread(target=poll_monitor, args=(
+                http_port, monitor, database, client_ids, stopped, records, errors, state, mode, poll_profile))
             def stop_polling():
                 stopped.set()
                 thread.join(timeout=12)
@@ -431,8 +467,9 @@ def run_round(args, root, index, mode, environment, database, redis_enabled=True
             else:
                 write(directory / 'monitor-after.json', observe_monitor(http_port, mode))
         if mode == 'full':
+            worker_endpoint = 'workers' if poll_profile == 'legacy' else 'snapshot'
             require(records and all(w['resources']['cpu_percent'] is not None
-                    for w in records[-1]['responses']['workers']['data']['workers']), 'no usable CPU/RSS monitoring sample')
+                    for w in records[-1]['responses'][worker_endpoint]['data']['workers']), 'no usable CPU/RSS monitoring sample')
         if getattr(args, 'pool_sizes', None):
             text = (directory/'server.log').read_text(errors='replace')
             require(re.findall(r'Redis池大小=(\d+)', text) == [str(pool_size)] * 4, 'configured Redis pool size not observed in Workers')
@@ -473,6 +510,8 @@ def main():
     parser.add_argument('--balanced', action='store_true', help='verified per-Worker connections, embedded warmup and barrier timing')
     parser.add_argument('--client-engine', choices=('threads', 'event-loop'), default='threads',
                         help='client I/O engine for balanced runs')
+    parser.add_argument('--http-poll-profile', choices=HTTP_POLL_PROFILES,
+                        help='full-mode polling (default: dashboard for new runs, original profile for resumes)')
     parser.add_argument('--balance-tolerance-percent', type=float, default=0,
                         help='per-Worker tolerance in percent; 0 preserves the exact-quota baseline')
     parser.add_argument('--redis-limit-comparison', action='store_true', help='six frozen Redis off/on rounds; full monitoring in both conditions')
@@ -535,18 +574,22 @@ def main():
     require(set(range(12)).issubset(os.sched_getaffinity(0)), 'requires CPUs 0-11, matching baseline placement')
     require(closed(6379), '6379 already occupied; do not touch existing Redis')
     args.output.mkdir(parents=True, exist_ok=True)
+    local_config_hash = sha(args.binary.with_name('nginx.conf'))
+    args.local_config_sha256 = local_config_hash
     prior_runs = []
     if args.resume:
         require(not args.smoke, 'cannot resume a smoke comparison')
         root = args.resume.resolve(strict=True)
         previous = json.loads((root/'manifest.json').read_text())
-        require(previous.get('client_engine', 'threads') == args.client_engine, 'resume client engine changed')
+        args.http_poll_profile = args.http_poll_profile or previous.get('http_poll_profile', 'legacy')
+        require(args.http_poll_profile in HTTP_POLL_PROFILES, 'invalid original HTTP polling profile')
+        inputs = [args.binary, args.monitor, args.report]
+        if args.o2_binary:
+            inputs.append(args.o2_binary)
+        conditions = run_conditions(args, local_config_hash)
+        validate_resume_conditions(previous, conditions, inputs)
         require(previous['scope'] == scope and (previous.get('pool_order' if args.pool_sizes else 'thread_order') == [list(x) for x in configuration_order] if configuration_order else
                 previous['optimization_order'] == [list(x) for x in OPTIMIZATION_ORDER]), 'resume order/scope mismatch')
-        if args.pool_sizes:
-            require(previous['worker_threads'] == args.worker_threads and
-                    previous['local_config_sha256'] == sha(args.binary.with_name('nginx.conf')),
-                    'pool resume fixed threads/config changed')
         for name, expected in previous['hashes'].items():
             if name == str(Path(__file__).resolve().relative_to(ROOT)): continue
             require(sha(ROOT/name) == expected, 'resume frozen input changed: '+name)
@@ -557,8 +600,13 @@ def main():
             level, flag = configuration_order[index] if configuration_order else OPTIMIZATION_ORDER[index]
             label = f'{count_prefix}_{level}' if configuration_order else args.comparison_labels[1 if level==2 else 0]
             require(run['optimization'] == label and run['redis_rate_limit_enabled'] == flag and
-                    run['successful'] == 2000000 and run['failed'] == run['not_attempted'] == 0,
+                    run['successful'] == conditions['measured_requests_per_round'] and
+                    run['failed'] == run['not_attempted'] == 0,
                     'invalid completed resume round')
+            if args.o2_binary:
+                expected_binary = args.o2_binary if level == 2 else args.binary
+                context = json.loads((root / run['directory'] / 'context.json').read_text())
+                require(context.get('binary_sha256') == sha(expected_binary), f'resume binary role changed: {label}')
             if args.pool_sizes:
                 require(run['redis_pool_size'] == level and run['worker_threads'] == args.worker_threads,
                         'completed pool round configuration mismatch')
@@ -571,9 +619,10 @@ def main():
             require(not (failed/'measured.json').exists(), 'failed round has workload output; inspect before resuming')
             failed.rename(failed.with_name(failed.name+'-startup-failed'))
     else:
+        args.http_poll_profile = args.http_poll_profile or 'dashboard'
+        conditions = run_conditions(args, local_config_hash)
         root = Path(tempfile.mkdtemp(prefix=f'monitor-overhead-{scope}-', dir=args.output.resolve()))
     root.chmod(0o700)
-    local_config_hash = sha(args.binary.with_name('nginx.conf'))
     files = [args.binary, args.monitor, args.report, Path(__file__).resolve(),
              ROOT / 'testscript/tcp_stress_test.py', ROOT / 'testscript/performance_sampler.py',
              ROOT / 'testscript/benchmark_worker_snapshot.py', ROOT / 'testscript/process_group.py',
@@ -588,14 +637,9 @@ def main():
           'git_commit': subprocess.check_output(['git', 'rev-parse', 'HEAD'], cwd=ROOT, text=True).strip(),
           'system': platform.platform(), 'python': platform.python_version(),
           'hashes': {str(p.relative_to(ROOT)) if p.is_relative_to(ROOT) else str(p): sha(p) for p in files},
-          'local_config_sha256': local_config_hash, 'affinity': sorted(os.sched_getaffinity(0)),
-          'worker_threads': args.worker_threads, 'thread_counts': args.thread_counts, 'client_engine': args.client_engine,
-          'redis_pool_size': args.redis_pool_size, 'pool_sizes': args.pool_sizes,
+          **conditions, 'thread_counts': args.thread_counts, 'pool_sizes': args.pool_sizes,
           'thread_order': configuration_order if args.thread_counts else None,
           'pool_order': configuration_order if args.pool_sizes else None, 'screen_only': screen_only,
-          'measured_requests_per_round': 200 * measurement_requests_per_client(args),
-          'balanced': args.balanced,
-          'allocation_bounds': allocation_bounds(200, 4, args.balance_tolerance_percent) if args.balanced else None,
           'meminfo_before': Path('/proc/meminfo').read_text(), 'order': list(order),
           'redis_rate_limit_order': [flag for _,flag in configuration_order] if configuration_order else [flag for _,flag in OPTIMIZATION_ORDER[:len(order)]] if args.o2_binary else list(REDIS_ORDER[:len(order)]) if args.redis_limit_comparison else None,
           'optimization_order': list(OPTIMIZATION_ORDER[:len(order)]) if args.o2_binary else None,
@@ -603,10 +647,12 @@ def main():
           'targets': None if args.explore or args.redis_limit_comparison else {'qps_drop_percent_max': 5, 'sampled_p95_increase_percent_max': 10, 'request_failures': 0},
           'mode_features': {mode: {'monitor': mode in ('collector', 'events', 'full'),
                                   'monitor_db_enabled': mode in ('events', 'full'),
-                                  'http_polling': mode == 'full'} for mode in order},
+                                  'http_polling': mode == 'full',
+                                  'http_poll_endpoints': HTTP_POLL_PROFILES[args.http_poll_profile] if mode == 'full' else ()}
+                            for mode in order},
           'limitations': ['same-host Debug Ping, no production capacity claim', 'no AI requests or fault-injection load',
                          'Redis/monitoring MySQL inherit runner affinity; TCP/monitor share CPUs 0-3',
-                         'three polling endpoints every two seconds, no interactive browser',
+                         'recorded HTTP endpoints polled every two seconds, no interactive browser',
                          'historical baseline is context only, not the comparison denominator']})
     print(f'Evidence: {root}', flush=True)
     runs = list(prior_runs)

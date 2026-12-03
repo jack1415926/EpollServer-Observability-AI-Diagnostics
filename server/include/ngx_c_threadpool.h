@@ -64,7 +64,7 @@ private:
 
     //int                        m_iRunningThreadNum; //线程数, 运行中的线程数	
     std::atomic<int>           m_iRunningThreadNum; //线程数, 运行中的线程数，原子操作
-    time_t                     m_iLastEmgTime;      //上次发生线程不够用【紧急事件】的时间,防止日志报的太频繁
+    std::atomic<time_t>         m_iLastEmgTime;      // Shared by TCP and Redis continuation producers.
     //time_t                     m_iPrintInfoTime;    //打印信息的一个间隔时间，我准备10秒打印出一些信息供参考和调试
     //time_t                     m_iCurrTime;         //当前时间
 

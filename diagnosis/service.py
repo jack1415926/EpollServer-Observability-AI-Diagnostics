@@ -53,6 +53,15 @@ def create_app(store=None, runner=None):
             except Exception:
                 await asyncio.sleep(2)
 
+    async def update_task(*args):
+        write = asyncio.create_task(asyncio.to_thread(store.update, *args))
+        try:
+            await asyncio.shield(write)
+        except asyncio.CancelledError:
+            # The SQL thread can still commit after cancellation. Join it before the next write.
+            await asyncio.gather(write, return_exceptions=True)
+            raise
+
     async def worker(client, retriever):
         while True:
             key, question, enqueued = await queue.get()
@@ -60,7 +69,7 @@ def create_app(store=None, runner=None):
             status, error, report = 'failed', None, None
             provider = tools = None
             try:
-                await asyncio.to_thread(store.update, key, 'running')
+                await update_task(key, 'running')
                 if time.monotonic() - enqueued > 30:
                     status, error = 'timed_out', 'queue_timeout'
                 else:
@@ -80,7 +89,7 @@ def create_app(store=None, runner=None):
             except asyncio.CancelledError:
                 try:
                     interrupted = json.loads(redact(failure_report(question, 'service_stopped', provider, tools))) if provider else None
-                    await asyncio.to_thread(store.update, key, 'interrupted', 'service_stopped', interrupted)
+                    await update_task(key, 'interrupted', 'service_stopped', interrupted)
                 finally:
                     state['running'] -= 1
                     state['outstanding'] -= 1
@@ -104,7 +113,7 @@ def create_app(store=None, runner=None):
                 # Retain a slot until the terminal result is durable; do not silently lose it on SQL failure.
                 while True:
                     try:
-                        await asyncio.to_thread(store.update, key, status, error, report)
+                        await update_task(key, status, error, report)
                         break
                     except Exception:
                         await asyncio.sleep(2)

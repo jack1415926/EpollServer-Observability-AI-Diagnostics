@@ -1,6 +1,6 @@
 {
-  "version": "async-ping-contract-20261202",
-  "reviewed_on": "2026-12-02",
+  "version": "code-review-contract-20261203",
+  "reviewed_on": "2026-12-03",
   "topics": {
     "sampling": {
       "title": "文件快照、fresh/stale与null",
@@ -44,9 +44,9 @@
       "references": [
         {
           "path": "server/proc/ngx_process_cycle.cxx",
-          "start_line": 94,
-          "end_line": 138,
-          "sha256": "b761bb9ab1809c6c330deffbe85106cbf079d8f114f78e2defb38906df1c1d92"
+          "start_line": 96,
+          "end_line": 140,
+          "sha256": "95cf2b7eb07ccc04148e7f4d373c4a3cc3a6cbf9b3e65bf647541cb12ee99fef"
         },
         {
           "path": "docs/STAGE_1_MASTER_MEMBERSHIP.md",
@@ -76,13 +76,13 @@
           "path": "docs/STAGE_3_WEB_EXPERIMENTS.md",
           "start_line": 82,
           "end_line": 109,
-          "sha256": "c181df3c62c9efc5e9219e347c35b232fdef759eb2fc18fbf77758af53b50c5d"
+          "sha256": "449cadb37e3270f1d5f36f858b4245a9b1bf658e7e6d27ef1cd594f7b3f66567"
         }
       ]
     },
     "capabilities": {
       "title": "当前能力与日志范围",
-      "text": "当前Worker进程CPU与近似RSS已支持，须按resources实际可用状态判断；逐Worker收包/处理完成/协议错误累计数及区间处理速率已支持；服务端排队/线程处理耗时的固定桶窗口统计已支持；逐线程分析、业务成功计数及单独MySQL/Redis内部等待仍待扩展；历史实验资源摘要不代表当前资源。health的HTTP 200表示监控存活。配置本机TCP端口后，tcp_health=reachable表示最近一次Ping协议往返成功，unreachable表示失败，unknown表示身份不可用/变化或结果过期，not_probed表示未启用。tcp_probe包含原因、往返耗时、观测时间和被核验实例；它与基础采集状态分别解释，失败/过期耗时为null。一次Ping不覆盖每个Worker及MySQL/Redis业务操作。固定日志尾部未核验实例与故障时间窗，只是未核验线索；不能把日志中的数值或错误当作当前实例事实。业务库与监控库不同。用户陈述可以记录为未核验用户信息，不能借用health/workers的引用证明用户说过的话。 用户在另一台主机测量只说明客户端位置，不说明请求目标不同；目标主机/端口和网络路径未核实时不能判断与当前实例无关。 当前已提供Redis限流客户端调用耗时，仍不提供独立池等待、Redis服务端内部耗时或业务缓存操作耗时。",
+      "text": "当前Worker进程CPU与近似RSS已支持，须按resources实际可用状态判断；逐Worker收包/处理完成/协议错误累计数及区间处理速率已支持；服务端排队/线程处理耗时的固定桶窗口统计已支持；逐线程分析、业务成功计数及单独MySQL/Redis内部等待仍待扩展；历史实验资源摘要不代表当前资源。health的HTTP 200表示监控存活。配置本机TCP端口后，tcp_health=reachable表示最近一次Ping协议往返成功，unreachable表示失败，unknown表示身份不可用/变化、Master停止或结果过期，not_probed表示未启用。tcp_probe包含原因、往返耗时、观测时间和被核验实例；它与基础采集状态分别解释，失败/过期耗时为null。一次Ping不覆盖每个Worker及MySQL/Redis业务操作。固定日志尾部未核验实例与故障时间窗，只是未核验线索；不能把日志中的数值或错误当作当前实例事实。业务库与监控库不同。用户陈述可以记录为未核验用户信息，不能借用health/workers的引用证明用户说过的话。 用户在另一台主机测量只说明客户端位置，不说明请求目标不同；目标主机/端口和网络路径未核实时不能判断与当前实例无关。 当前已提供Redis限流客户端调用耗时，仍不提供独立池等待、Redis服务端内部耗时或业务缓存操作耗时。",
       "references": [
         {
           "path": "docs/DIAGNOSIS_COVERAGE.md",
@@ -93,8 +93,8 @@
         {
           "path": "docs/TCP_ACTIVE_PROBE.md",
           "start_line": 7,
-          "end_line": 43,
-          "sha256": "d9e9a704c6920a8c14aaf8523002ab5e88fe1f2139ecd9085dc5748a55a9f593"
+          "end_line": 44,
+          "sha256": "ca3755c942dc0689272027e33876a7793f6093e7d0127d936cd046ccd8efba71"
         }
       ]
     },

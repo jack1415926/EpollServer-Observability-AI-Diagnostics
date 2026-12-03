@@ -21,11 +21,12 @@ class TcpProbe {
     bool stop_ = false;
     nlohmann::json value_;
     uint64_t completed_ = 0;
+    uint64_t generation_ = 0;
     std::thread thread_;
 public:
     TcpProbe(TcpProbeConfig config, std::function<nlohmann::json()> sample);
     ~TcpProbe();
-    nlohmann::json Read(const nlohmann::json &master);
+    nlohmann::json Read(const nlohmann::json &sample);
 };
 }
 #endif

@@ -2,7 +2,6 @@
 
 from __future__ import annotations
 
-from collections import deque
 from pathlib import Path
 import re
 import socket
@@ -18,6 +17,7 @@ if str(PROJECT_ROOT) not in sys.path:
     sys.path.insert(0, str(PROJECT_ROOT))
 
 from testscript.protocol import recv_pkg, send_pkg
+from diagnosis.log_tail import LOG_TAIL_BYTES, read_log_tail
 
 
 LOG_PATH = PROJECT_ROOT / "server" / "error.log"
@@ -67,6 +67,8 @@ class LogResult(TypedDict):
     status: str
     path: str
     total_matching: int
+    scan_limit_bytes: int
+    window_limited: bool
     count: int
     lines: list[str]
     message: str
@@ -237,43 +239,40 @@ def epoll_tail_log(
     lines: Annotated[int, Field(ge=1, le=500)] = 100,
     contains: LogFilter | None = None,
 ) -> LogResult:
-    """Read the tail of the fixed server/error.log file with optional literal filtering."""
-    if not LOG_PATH.exists():
+    """Filter the last 64 KiB of the fixed server/error.log file."""
+    scope = {"scan_limit_bytes": LOG_TAIL_BYTES, "window_limited": False}
+    try:
+        window, _, scope["window_limited"] = read_log_tail(LOG_PATH)
+    except FileNotFoundError:
         return {
             "status": "missing",
             "path": LOG_DISPLAY_PATH,
             "total_matching": 0,
+            **scope,
             "count": 0,
             "lines": [],
             "message": "Log file does not exist; start EpollServer or check its Log setting.",
         }
 
-    needle = contains.casefold() if contains else None
-    tail: deque[str] = deque(maxlen=lines)
-    total = 0
-    try:
-        with LOG_PATH.open("r", encoding="utf-8", errors="replace") as log_file:
-            for raw_line in log_file:
-                line = raw_line.rstrip("\r\n")
-                if needle is not None and needle not in line.casefold():
-                    continue
-                total += 1
-                tail.append(line)
     except OSError:
         return {
             "status": "unreadable",
             "path": LOG_DISPLAY_PATH,
             "total_matching": 0,
+            **scope,
             "count": 0,
             "lines": [],
             "message": "Log file could not be read; check local file permissions.",
         }
 
-    result_lines = list(tail)
+    needle = contains.casefold() if contains else None
+    matches = [line for line in window if needle is None or needle in line.casefold()]
+    result_lines = matches[-lines:]
     return {
         "status": "ok" if result_lines else "no_matches",
         "path": LOG_DISPLAY_PATH,
-        "total_matching": total,
+        "total_matching": len(matches),
+        **scope,
         "count": len(result_lines),
         "lines": result_lines,
         "message": "Log tail returned." if result_lines else "No log lines matched the filter.",

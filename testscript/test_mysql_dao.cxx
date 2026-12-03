@@ -3,12 +3,20 @@
 #include "ngx_c_mysql_connpool.h"
 #include <cassert>
 #include <cstring>
+#include <string_view>
 
 void ngx_log_stderr(int, const char *, ...) {}
 int prepareError = 0, executeError = 0, fetchResult = MYSQL_NO_DATA;
 MYSQL_BIND *bindings = nullptr;
+bool binaryPasswordPredicate = false;
 extern "C" MYSQL_STMT *__wrap_mysql_stmt_init(MYSQL *) { return reinterpret_cast<MYSQL_STMT *>(1); }
-extern "C" int __wrap_mysql_stmt_prepare(MYSQL_STMT *, const char *, unsigned long) { return prepareError; }
+extern "C" int __wrap_mysql_stmt_prepare(MYSQL_STMT *, const char *sql, unsigned long size)
+{
+    const std::string_view query(sql, size);
+    if (query.find("WHERE username") != std::string_view::npos)
+        binaryPasswordPredicate = query.find("CAST(password AS BINARY) = CAST(? AS BINARY)") != std::string_view::npos;
+    return prepareError;
+}
 extern "C" bool __wrap_mysql_stmt_close(MYSQL_STMT *) { return false; }
 extern "C" bool __wrap_mysql_stmt_bind_param(MYSQL_STMT *, MYSQL_BIND *) { return false; }
 extern "C" int __wrap_mysql_stmt_execute(MYSQL_STMT *) { return executeError; }
@@ -38,4 +46,7 @@ int main()
     fetchResult = 0;
     assert(CMysqlDao::GetUserById(connection, 42, out) == NGX_DB_OK);
     assert(out.id == 42 && strcmp(out.username, "alice") == 0);
+    fetchResult = MYSQL_NO_DATA;
+    assert(CMysqlDao::VerifyLogin(connection, "alice", "test") == NGX_DB_ERR_FAILED);
+    assert(binaryPasswordPredicate);
 }

@@ -125,13 +125,15 @@ class TcpProbeHttpTests(unittest.TestCase):
         with patch.dict(os.environ, {'EPOLL_MONITOR_PORT':str(self.http_port), 'EPOLL_MONITOR_TOKEN':TOKEN}):
             asyncio.run(read())
 
-    def test_instance_change_invalidates_cached_success(self):
+    def test_stopping_invalidates_cached_success(self):
         self.master['state'] = 'stopping'
         temporary = self.manifest.with_suffix('.tmp')
         temporary.write_text(json.dumps(self.master)); temporary.chmod(0o600); temporary.replace(self.manifest)
         value = wait_for(lambda: self.health_matches('identity_unavailable'))
+        self.assertEqual(value['data']['collection_status'], 'stopping')
         self.assertEqual(value['data']['tcp_health'], 'unknown')
         self.assertIsNone(value['data']['tcp_probe']['rtt_ms'])
+        self.assertIsNone(value['data']['tcp_probe']['instance'])
 
 
 if __name__ == '__main__':

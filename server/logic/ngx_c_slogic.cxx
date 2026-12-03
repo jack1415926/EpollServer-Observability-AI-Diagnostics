@@ -764,17 +764,11 @@ bool CLogicSocket::_HandleGetUserInfo(lpngx_connection_t pConn, LPSTRUC_MSG_HEAD
     }
 
     UserInfoDto cached{};
-    bool isNullCached = false;
     if (m_pRedis != nullptr &&
-        CUserCacheService::TryGetFromCache(m_pRedis, userId, cached, &isNullCached)) {
+        CUserCacheService::TryGetFromCache(m_pRedis, userId, cached)) {
         SendGetUserInfoResponse(pMsgHeader, NGX_USER_OK, cached.id, cached.username);
         return true;
     }
-    if (isNullCached) {
-        SendGetUserInfoResponse(pMsgHeader, NGX_USER_NOT_FOUND, userId, nullptr);
-        return false;
-    }
-
     std::shared_ptr<MYSQL> mysql_conn = CMysqlConnPool::GetInstance()->GetConnection();
     if (!mysql_conn) {
         ngx_log_stderr(0, "_HandleGetUserInfo: 获取 MySQL 连接失败");
@@ -793,8 +787,6 @@ bool CLogicSocket::_HandleGetUserInfo(lpngx_connection_t pConn, LPSTRUC_MSG_HEAD
     }
 
     if (dbResult == NGX_DB_NOT_FOUND) {
-        if (m_pRedis != nullptr)
-            CUserCacheService::SetNullUserCache(m_pRedis, userId, 0);
         SendGetUserInfoResponse(pMsgHeader, NGX_USER_NOT_FOUND, userId, nullptr);
     } else {
         SendGetUserInfoResponse(pMsgHeader, NGX_USER_ERR_BACKEND, userId, nullptr);

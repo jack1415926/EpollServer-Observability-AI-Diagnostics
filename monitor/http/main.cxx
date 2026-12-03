@@ -248,7 +248,7 @@ int main(int argc, char **argv)
         app.registerHandler("/api/v1/" + endpoint,
             [&, endpoint](const drogon::HttpRequestPtr &, std::function<void(const drogon::HttpResponsePtr &)> &&callback) {
                 MonitorJson value = sampler.Read();
-                const auto probe = tcpProbe->Read(value["master"]);
+                const auto probe = tcpProbe->Read(value);
                 value["tcp_probe"] = probe;
                 value["tcp_health"] = probe["status"];
                 const auto status = value["status"].get<std::string>();

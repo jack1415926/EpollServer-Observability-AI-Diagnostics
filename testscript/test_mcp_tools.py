@@ -134,6 +134,15 @@ class McpToolTests(unittest.TestCase):
                 self.assertEqual(result["status"], "missing")
                 self.assertEqual(result["lines"], [])
 
+            log_path.write_bytes(b"Redis outside the window\n" + b"x" * 65536 +
+                                 b"Redis partial line\nRedis in the window\n")
+            with mock.patch("epoll_mcp.server.LOG_PATH", log_path):
+                result = epoll_tail_log(contains="Redis")
+                self.assertTrue(result["window_limited"])
+                self.assertEqual(result["scan_limit_bytes"], 65536)
+                self.assertEqual(result["total_matching"], 1)
+                self.assertEqual(result["lines"], ["Redis in the window"])
+
 
 if __name__ == "__main__":
     unittest.main()

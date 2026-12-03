@@ -10,7 +10,7 @@
 | snapshot | 开启，约1秒一次 | 不启动 | 无 |
 | full | 开启，约1秒一次 | 约500ms采集，默认事件窗口/阈值，私有MySQL持久化 | 每2秒读取overview、workers、events各一次 |
 
-full对应正常实时监控及事件页轮询。AI模型请求、诊断任务、实验导入/比较、持续事件写入和故障注入不作为负载；已有真实报告仅在首个full轮正式负载前做一次写入/读回预检。该范围不能称为所有产品操作同时运行的最坏开销。
+以上 full 对应历史三接口轮询，复现用 `--http-poll-profile legacy`。新批次默认 `dashboard`，每两秒请求一次 `snapshot`。若模拟页面停留在事件页，使用 `dashboard-events`，同一周期另请求一次 `events`。清单记录所用接口，续跑沿用原口径。AI模型请求、诊断任务、实验导入/比较、持续事件写入和故障注入不作为负载；已有真实报告仅在首个full轮正式负载前做一次写入/读回预检。该范围不能称为所有产品操作同时运行的最坏开销。
 
 同一TCP二进制及本机配置派生的临时配置，4 Worker × 120业务线程、每Worker MySQL池16、连接上限10000。仅改变快照开关及是否启动监控/轮询；保留本机数据库凭据，不输出配置正文。Make DEBUG=true，沿用现有Debug构建。
 
@@ -40,10 +40,10 @@ python3 testscript/test_stage3_live.py --database-only
 
 ```bash
 # 短负载仅验证链路，每条件正式2万次、预热1万次，不计算正式达标结果
-python3 testscript/benchmark_monitor_overhead.py --smoke \
+python3 testscript/benchmark_monitor_overhead.py --smoke --http-poll-profile legacy \
   --report /absolute/path/to/round-1-experiment.json
 # 正式九轮：1800万次，另预热90万次，原始产物保存到唯一的新目录
-python3 testscript/benchmark_monitor_overhead.py \
+python3 testscript/benchmark_monitor_overhead.py --http-poll-profile legacy \
   --report /absolute/path/to/round-1-experiment.json
 ```
 

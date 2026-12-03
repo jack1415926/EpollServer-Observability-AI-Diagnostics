@@ -65,7 +65,8 @@ class TcpProbeTests(unittest.TestCase):
             thread = threading.Thread(target=serve)
             thread.start()
             try:
-                result = self.probe(listener.getsockname()[1], mode=mode)
+                settings = {'EPOLL_MONITOR_TCP_INTERVAL_MS': '2000'} if mode == 'recovering' else {}
+                result = self.probe(listener.getsockname()[1], mode=mode, **settings)
             finally:
                 thread.join(timeout=4)
                 self.assertFalse(thread.is_alive())
@@ -121,6 +122,21 @@ class TcpProbeTests(unittest.TestCase):
         result = self.exchange(mode='changed')
         self.assertEqual((result['status'], result['reason']), ('unknown', 'identity_changed'))
         self.assertIsNone(result['rtt_ms'])
+
+    def test_invalid_snapshot_suppresses_cached_success_with_same_pid(self):
+        for mode, reason in [('rejected', 'identity_changed'), ('stopping', 'identity_unavailable')]:
+            with self.subTest(mode=mode):
+                result = self.exchange(mode=mode)
+                self.assertEqual((result['status'], result['reason']), ('unknown', reason))
+                self.assertIsNone(result['rtt_ms'])
+                self.assertIsNone(result['instance'])
+
+    def test_recovery_with_same_pid_waits_for_new_probe(self):
+        for mode in ('recovering', 'in-flight'):
+            with self.subTest(mode=mode):
+                result = self.exchange(mode=mode)
+                self.assertEqual((result['status'], result['reason']), ('unknown', 'identity_changed'))
+                self.assertIsNone(result['rtt_ms'])
 
     def test_foreign_listener_is_not_probed(self):
         child = subprocess.Popen(['python3', '-u', '-c',

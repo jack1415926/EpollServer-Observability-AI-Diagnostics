@@ -13,6 +13,7 @@ import httpx
 from pydantic import BaseModel, ConfigDict, Field, ValidationError
 
 from .config import ROOT, redact
+from .log_tail import read_log_tail
 from .providers import ProviderError
 from .routing import POLICIES, SOURCES, route_question
 from .evidence import BASIS, Support, ReportSupportError, evidence_basis, validate_report, support_locators
@@ -143,16 +144,9 @@ class Tools:
             path = Path(os.getenv('EPOLL_DIAG_LOG_PATH', str(ROOT / 'server/error.log')))
             try:
                 # Only the operator's fixed file; the model cannot choose a path or command.
-                fd = os.open(path, os.O_RDONLY | os.O_NOFOLLOW | os.O_NONBLOCK)
-                with os.fdopen(fd, 'rb') as stream:
-                    import stat
-                    info = os.fstat(stream.fileno())
-                    if not stat.S_ISREG(info.st_mode):
-                        raise OSError()
-                    stream.seek(max(0, info.st_size - 65536))
-                    data = stream.read(65536)
-                value = {'lines': data.decode('utf-8', errors='replace').splitlines()[-100:],
-                         'file_modified_at_unix_ms': int(info.st_mtime*1000),
+                lines, modified, window_limited = read_log_tail(path)
+                value = {'window_limited': window_limited, 'lines': lines[-100:],
+                         'file_modified_at_unix_ms': int(modified*1000),
                          'instance_verified': False, 'bounded_tail': True}
             except OSError:
                 value = {'available': False, 'error': 'log_missing_or_unreadable'}
@@ -293,7 +287,7 @@ SYSTEM += '''
 
 PROMPT_VERSION = 'evidence-supported-v2'
 CODE_HASHES = {name: hashlib.sha256((ROOT/'diagnosis'/name).read_bytes()).hexdigest() for name in
-              ('agent.py', 'routing.py', 'providers.py', 'retrieval.py', 'evidence.py', 'selection.py', 'config.py', 'catalog.py')}
+              ('agent.py', 'routing.py', 'providers.py', 'retrieval.py', 'evidence.py', 'selection.py', 'config.py', 'catalog.py', 'log_tail.py')}
 DEPENDENCIES = {name: version(name) for name in ('pydantic', 'httpx', 'numpy', 'rank-bm25')}
 
 

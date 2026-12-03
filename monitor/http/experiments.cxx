@@ -51,6 +51,13 @@ bool Id(const std::string &id)
 {
     return id.size() == 36 && id.find_first_not_of("0123456789abcdef-") == std::string::npos;
 }
+J ComparableLoad(J load)
+{
+    // Older importable reports predate the explicit threaded-client metadata.
+    if (!load.contains("client_engine")) load["client_engine"] = "threads";
+    if (!load.contains("connection_ramp_ms")) load["connection_ramp_ms"] = 0;
+    return load;
+}
 std::string Env(const char *name, const char *fallback = "")
 {
     const auto value = std::getenv(name);
@@ -106,7 +113,7 @@ nlohmann::json ValidateExperiment(const J &report)
     Require(server["rate_limit_mode"] == "enabled" || server["rate_limit_mode"] == "disabled" || server["rate_limit_mode"] == "unknown");
     for (const char *key : {"workers", "worker_threads"}) Require(Count(server.at(key)) > 0);
     const auto &load = b.at("load");
-    Keys(load, {"concurrency", "requests_per_client", "requested", "processes", "receive_mode", "validation_mode", "socket_mode", "latency_mode", "latency_sample_every", "timeout_sec"});
+    Keys(load, {"concurrency", "requests_per_client", "requested", "processes", "receive_mode", "validation_mode", "socket_mode", "latency_mode", "latency_sample_every", "timeout_sec", "client_engine", "connection_ramp_ms"});
     for (const char *key : {"concurrency", "requests_per_client", "requested", "processes"}) Require(Count(load.at(key)) > 0);
     Require(Count(load["concurrency"]) <= 2000 && Count(load["processes"]) <= Count(load["concurrency"]));
     Require(Count(load["requested"]) == Count(load["concurrency"]) * Count(load["requests_per_client"]));
@@ -114,6 +121,8 @@ nlohmann::json ValidateExperiment(const J &report)
     Require(load["receive_mode"] == "into" || load["receive_mode"] == "exact" || load["receive_mode"] == "single");
     Require(load["validation_mode"] == "strict" || load["validation_mode"] == "length-only");
     Require(load["socket_mode"] == "timeout" || load["socket_mode"] == "kernel-timeout" || load["socket_mode"] == "blocking");
+    if (load.contains("client_engine")) Require(load["client_engine"] == "threads");
+    if (load.contains("connection_ramp_ms")) Require(Count(load["connection_ramp_ms"]) == 0);
     Require(load["latency_mode"] == "all" || load["latency_mode"] == "sampled" || load["latency_mode"] == "off");
     if (load["latency_mode"] == "sampled") Require(Count(load.at("latency_sample_every")) > 0);
     else Require(load.at("latency_sample_every").is_null());
@@ -191,11 +200,13 @@ nlohmann::json CompareExperiments(const J &left, const J &right)
 {
     J differences = J::array();
     for (const char *path : {"/benchmark/system", "/benchmark/python", "/benchmark/cpu_count", "/benchmark/memory_total_mib",
-                            "/benchmark/git_commit", "/benchmark/git_dirty", "/benchmark/server", "/benchmark/load", "/benchmark/target/host",
+                            "/benchmark/git_commit", "/benchmark/git_dirty", "/benchmark/server", "/benchmark/target/host",
                             "/context/environment_id", "/context/binary_sha256", "/context/client_sha256",
                             "/context/server_cpus", "/context/client_cpus", "/context/snapshot_enabled",
                             "/context/redis_window_sec", "/context/redis_max_requests"})
         if (left.at(J::json_pointer(path)) != right.at(J::json_pointer(path))) differences.push_back(path);
+    if (ComparableLoad(left.at("benchmark").at("load")) != ComparableLoad(right.at("benchmark").at("load")))
+        differences.push_back("/benchmark/load");
     J metrics = J::object();
     const auto values = [](const J &r) {
         const auto &v = r["benchmark"]["result"];

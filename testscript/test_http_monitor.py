@@ -376,7 +376,13 @@ int openat(int fd, const char *path, int flags, ...) {
         self.assertEqual(request(self.port, "experiments", method="POST", body=json.dumps(fixture))[1]["code"], "experiment_store_disabled")
         fixture["benchmark"]["git_commit"] = "f03f3f3"
         self.assertEqual(request(self.port, "experiments", method="POST", body=json.dumps(fixture))[1]["code"], "experiment_store_disabled")
+        fixture["benchmark"]["load"].update(client_engine="threads", connection_ramp_ms=0)
+        self.assertEqual(request(self.port, "experiments", method="POST", body=json.dumps(fixture))[1]["code"], "experiment_store_disabled")
         cases = ["{", '{"name":"a","name":"b"}', '[' * 25 + '0' + ']' * 25]
+        for key, value in [("client_engine", "event-loop"), ("connection_ramp_ms", 1), ("connection_ramp_ms", False)]:
+            invalid = copy.deepcopy(fixture)
+            invalid["benchmark"]["load"][key] = value
+            cases.append(json.dumps(invalid))
         for path, value in [("name", "x" * 129), ("unexpected_config", {"password": "do-not-store"})]:
             invalid = copy.deepcopy(fixture)
             invalid[path] = value

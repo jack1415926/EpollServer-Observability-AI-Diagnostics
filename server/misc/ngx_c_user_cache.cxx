@@ -10,21 +10,9 @@
 #include <cstring>
 #include <string>
 
-static const char *kNullUserSentinel = "NULL_USER";
-
-const char *CUserCacheService::NullUserSentinel()
-{
-    return kNullUserSentinel;
-}
-
 int CUserCacheService::GetUserInfoCacheTtlSec()
 {
     return CConfig::GetInstance()->GetIntDefault("UserInfoCacheTtlSec", 3600);
-}
-
-int CUserCacheService::GetNullUserCacheTtlSec()
-{
-    return CConfig::GetInstance()->GetIntDefault("NullUserCacheTtlSec", 60);
 }
 
 static std::string BuildCacheKey(int64_t userId)
@@ -65,11 +53,8 @@ static bool DecodeUserCache(const std::string &encoded, UserInfoDto &out)
 }
 
 bool CUserCacheService::TryGetFromCache(sw::redis::Redis *redis, int64_t userId,
-                                        UserInfoDto &out, bool *isNullCached)
+                                        UserInfoDto &out)
 {
-    if (isNullCached) {
-        *isNullCached = false;
-    }
     if (redis == nullptr || userId <= 0) {
         return false;
     }
@@ -81,12 +66,8 @@ bool CUserCacheService::TryGetFromCache(sw::redis::Redis *redis, int64_t userId,
             return false;
         }
 
-        if (*val == kNullUserSentinel) {
-            if (isNullCached) {
-                *isNullCached = true;
-            }
-            return false;
-        }
+        // An older miss may now refer to an ID allocated by a committed registration.
+        if (*val == "NULL_USER") return false;
 
         if (!DecodeUserCache(*val, out) || out.id != userId) {
             ngx_log_stderr(0, "TryGetFromCache: 缓存编码无效 key=%s", key.c_str());
@@ -119,23 +100,5 @@ void CUserCacheService::SetUserCache(sw::redis::Redis *redis, int64_t userId,
         redis->set(key, encoded, std::chrono::seconds(ttlSec));
     } catch (const sw::redis::Error &e) {
         ngx_log_stderr(0, "SetUserCache Redis 异常: %s", e.what());
-    }
-}
-
-void CUserCacheService::SetNullUserCache(sw::redis::Redis *redis, int64_t userId,
-                                         int ttlSec)
-{
-    if (redis == nullptr || userId <= 0) {
-        return;
-    }
-    if (ttlSec <= 0) {
-        ttlSec = GetNullUserCacheTtlSec();
-    }
-
-    try {
-        const std::string key = BuildCacheKey(userId);
-        redis->set(key, kNullUserSentinel, std::chrono::seconds(ttlSec));
-    } catch (const sw::redis::Error &e) {
-        ngx_log_stderr(0, "SetNullUserCache Redis 异常: %s", e.what());
     }
 }

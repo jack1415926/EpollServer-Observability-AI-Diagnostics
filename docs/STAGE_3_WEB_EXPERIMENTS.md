@@ -89,7 +89,7 @@ python3 testscript/import_experiment.py --name '并发 10，第一轮' \
 
 构建模式通过 `--build-mode debug|release|unknown` 显式记录，默认 `unknown`；`test_stage3_live.py` 生成新负载时也支持该参数，不从任意二进制猜测 Debug。
 
-兼容原脚本 7～40 位十六进制提交号，旧结果没有均值时保留缺失，不从 P50/P95 推算。mean 是**已采集延迟样本均值**，全量模式才覆盖所有成功请求。每次导入新增 UUID，重复导入会产生副本；SQL 超时不保证取消已执行的写入，重试前先查询记录。
+兼容原脚本 7～40 位十六进制提交号，旧结果没有均值时保留缺失，不从 P50/P95 推算。mean 是**已采集延迟样本均值**，全量模式才覆盖所有成功请求。支持现版非均衡线程报告的 `client_engine=threads` 和 `connection_ramp_ms=0`，旧报告比较时按相同默认值解释；带 `allocation` 的均衡报告仍作为独立证据保存。每次导入新增 UUID，重复导入会产生副本；SQL 超时不保证取消已执行的写入，重试前先查询记录。
 
 ## API 与对比语义
 

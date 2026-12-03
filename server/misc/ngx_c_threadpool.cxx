@@ -53,6 +53,10 @@ void CThreadPool::clearMsgRecvQueue()
 //返回值：所有线程都创建成功则返回true，出现错误则返回false
 bool CThreadPool::Create(int threadNum)
 {    
+    if (threadNum <= 0) {
+        ngx_log_stderr(0, "CThreadPool::Create() thread count must be positive");
+        return false;
+    }
     ThreadItem *pNew;
     int err;
 
@@ -282,9 +286,10 @@ void CThreadPool::Call(std::size_t count)
     {        
      
         time_t currtime = time(NULL);
-        if(currtime - m_iLastEmgTime > 10) //最少间隔10秒钟才报一次线程池中线程不够用的问题；
+        auto last = m_iLastEmgTime.load(std::memory_order_relaxed);
+        if (currtime - last > 10 &&
+            m_iLastEmgTime.compare_exchange_strong(last, currtime, std::memory_order_relaxed))
         {
-            m_iLastEmgTime = currtime;  //更新时间
             ngx_log_stderr(0,"CThreadPool::Call()中发现线程池中当前空闲线程数量为0，要考虑扩容线程池了!");
         }
     } //end if 

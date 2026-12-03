@@ -1,6 +1,8 @@
 ﻿
 #include <stdio.h>
 #include <algorithm>
+#include <cctype>
+#include <charconv>
 #include <vector>
 #include <sys/wait.h>
 #include "ngx_global.h"
@@ -229,6 +231,18 @@ static void ngx_worker_process_cycle(int inum,const char *pprocname)
 static void ngx_worker_process_init(int inum)
 {
     CConfig *p_config = CConfig::GetInstance();
+    int threadCount = 5;
+    if (const char *value = p_config->GetString("ProcMsgRecvWorkThreadCount")) {
+        const char *end = value + strlen(value);
+        while (value != end && std::isspace(static_cast<unsigned char>(*value))) ++value;
+        while (end != value && std::isspace(static_cast<unsigned char>(end[-1]))) --end;
+        if (value != end && *value == '+') ++value;
+        const auto parsed = std::from_chars(value, end, threadCount);
+        if (parsed.ec != std::errc{} || parsed.ptr != end || threadCount <= 0) {
+            ngx_log_stderr(0, "ProcMsgRecvWorkThreadCount must be a positive integer");
+            _exit(2);
+        }
+    }
     // Keep inherited signal mask while creating threads. Only the event thread unblocks.
 
     // Redis 连接池必须由各 Worker 独立创建，且先于使用它的线程启动。
@@ -261,9 +275,8 @@ static void ngx_worker_process_init(int inum)
     }
     
     // Backends are ready; create business threads before network helper threads.
-    int tmpthreadnums = p_config->GetIntDefault("ProcMsgRecvWorkThreadCount",5); //处理接收到的消息的线程池中线程数量
     g_threadpool.EnableTimings(p_config->GetIntDefault("WorkerSnapshotEnable", 0) == 1);
-    if(g_threadpool.Create(tmpthreadnums) == false)  //创建线程池中线程
+    if(g_threadpool.Create(threadCount) == false)  //创建线程池中线程
     {
         //内存没释放，但是简单粗暴退出；
         _exit(2); // initialization failure: OS reclaims partial resources

@@ -1,5 +1,5 @@
 {
-  "version": "ping-capacity-20261203",
+  "version": "code-review-fixes-20261203",
   "reviewed_on": "2026-12-03",
   "sources": {
     "README.md": {
@@ -10,7 +10,7 @@
         "project"
       ],
       "source_quality": "project_maintained_contract",
-      "reviewed_sha256": "8106c21fe627306fec46bbddc605ae9a6b86d1c3113aca66c675a9a8945dab9d",
+      "reviewed_sha256": "92c2e8c444b90d17063590c457bb0469b32de66cb3fe0ea702be8b551fd07b2e",
       "sections": {
         "从哪里开始": {
           "layer": "planning_progress",
@@ -138,7 +138,7 @@
         "project"
       ],
       "source_quality": "project_case_record",
-      "reviewed_sha256": "10f7de396ad93fe587d825ef20e16ecb71df5c86626f6a7473bc0d8176ea2970",
+      "reviewed_sha256": "99d34e9bdc5e8f661872045e7f289d4b722e35f2b465114e506b22902c7f5126",
       "sections": {
         "2026-10-26：诊断格式契约与Recall审计": {
           "layer": "historical_case",
@@ -489,7 +489,7 @@
         "monitor"
       ],
       "source_quality": "project_progress_or_proposal",
-      "reviewed_sha256": "26a3a8d170237162e503c7f96b85b7d74827fde2e80c6b206424d0e5f57a11f2",
+      "reviewed_sha256": "20f033bd30ed555bd48e8a452678b6c9a0fa9637496cdd010c20971dc452aae4",
       "sections": {
         "结构与采样语义": {
           "layer": "current_contract",
@@ -528,7 +528,7 @@
         "monitor"
       ],
       "source_quality": "project_progress_or_proposal",
-      "reviewed_sha256": "c181df3c62c9efc5e9219e347c35b232fdef759eb2fc18fbf77758af53b50c5d",
+      "reviewed_sha256": "449cadb37e3270f1d5f36f858b4245a9b1bf658e7e6d27ef1cd594f7b3f66567",
       "sections": {
         "页面与服务": {
           "layer": "current_contract",
@@ -1005,7 +1005,7 @@
         "diagnosis"
       ],
       "source_quality": "project_maintained_contract",
-      "reviewed_sha256": "d9e9a704c6920a8c14aaf8523002ab5e88fe1f2139ecd9085dc5748a55a9f593",
+      "reviewed_sha256": "ca3755c942dc0689272027e33876a7793f6093e7d0127d936cd046ccd8efba71",
       "sections": {
         "验证入口": {
           "layer": "planning_progress",

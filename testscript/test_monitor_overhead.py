@@ -2,6 +2,7 @@
 from pathlib import Path
 import copy
 import socket
+import sys
 import tempfile
 import threading
 import unittest
@@ -218,6 +219,79 @@ class MonitorOverheadTests(unittest.TestCase):
                 self.assertEqual(len(records), 1)
                 self.assertEqual(records[0]['responses'], {})
                 self.assertEqual(errors, [])
+
+    def test_polling_profiles_use_the_recorded_endpoint_set(self):
+        replies = {'snapshot': {'validity': 'complete'}, 'overview': {'validity': 'complete'},
+                   'workers': {'validity': 'complete'},
+                   'events': {'data': {'detection': {'status': 'running'}}}}
+        for profile, expected in [('dashboard', ['snapshot']),
+                                  ('dashboard-events', ['snapshot', 'events']),
+                                  ('legacy', ['overview', 'workers', 'events'])]:
+            stopped = threading.Event()
+            records, errors = [], []
+            with self.subTest(profile=profile), patch.object(benchmark.os, 'sched_setaffinity'), \
+                 patch.object(benchmark, 'sample_processes', return_value=([], {})), \
+                 patch.object(benchmark, 'request', side_effect=lambda _, endpoint: (200, replies[endpoint], {})) as request, \
+                 patch.object(stopped, 'wait', side_effect=lambda _: stopped.set()):
+                benchmark.poll_monitor(12345, Mock(pid=1), Mock(), range(4, 12), stopped,
+                                       records, errors, {'phase': 'measured'}, profile=profile)
+                self.assertEqual([call.args[1] for call in request.call_args_list], expected)
+                self.assertEqual(list(records[0]['responses']), expected)
+                self.assertEqual(errors, [])
+
+    def test_resume_rejects_changed_conditions_and_inputs(self):
+        args = Namespace(worker_threads=120, redis_pool_size=10, client_engine='threads',
+                         http_poll_profile='legacy', balanced=True, balance_tolerance_percent=0, smoke=False)
+        conditions = benchmark.run_conditions(args, 'config-hash')
+        with tempfile.TemporaryDirectory() as directory:
+            binary = Path(directory) / 'binary'
+            binary.write_bytes(b'frozen')
+            previous = {**conditions, 'hashes': {str(binary): benchmark.sha(binary)}}
+            for key in ('worker_threads', 'redis_pool_size', 'client_engine', 'http_poll_profile',
+                        'measured_requests_per_round'):
+                del previous[key]  # Historical manifests used the original defaults.
+            benchmark.validate_resume_conditions(previous, conditions, [binary])
+            for key, change in [('local_config_sha256', 'other'), ('worker_threads', 8),
+                                ('redis_pool_size', 20), ('http_poll_profile', 'dashboard'),
+                                ('allocation_bounds', benchmark.allocation_bounds(200, 4, 2))]:
+                with self.subTest(key=key), self.assertRaisesRegex(ValueError, key):
+                    benchmark.validate_resume_conditions(previous, {**conditions, key: change}, [binary])
+            binary.write_bytes(b'changed')
+            with self.assertRaisesRegex(ValueError, 'input changed'):
+                benchmark.validate_resume_conditions(previous, conditions, [binary])
+
+    def test_binary_resume_rejects_swapping_the_recorded_roles(self):
+        with tempfile.TemporaryDirectory() as directory:
+            root = Path(directory)
+            baseline, candidate, monitor, report = [root / name for name in
+                                                     ('nginx', 'nginx-o2', 'monitor', 'report.json')]
+            for path in (baseline, candidate, monitor):
+                path.write_text(path.name)
+            benchmark.write(report, {'benchmark': {'result': {}}, 'context': {}})
+            config = root / 'nginx.conf'
+            config.write_text('worker_connections = 64\n')
+            args = Namespace(worker_threads=120, redis_pool_size=10, client_engine='threads',
+                             http_poll_profile='legacy', balanced=True, balance_tolerance_percent=0, smoke=False)
+            run = {'directory': '01-O0-redis_off', 'optimization': 'O0', 'redis_rate_limit_enabled': False,
+                   'successful': 2000000, 'failed': 0, 'not_attempted': 0}
+            completed = root / run['directory']
+            completed.mkdir()
+            benchmark.write(completed / 'context.json', {'binary_sha256': benchmark.sha(baseline)})
+            benchmark.write(completed / 'cleanup.json', {'confirmed': True})
+            benchmark.write(root / 'runs.json', [run])
+            argv = [str(benchmark.__file__), '--resume', str(root), '--output', str(root),
+                    '--binary', str(candidate), '--o2-binary', str(baseline), '--monitor', str(monitor),
+                    '--report', str(report), '--balanced', '--redis-limit-comparison']
+            with patch.object(benchmark.os, 'sched_getaffinity', return_value=set(range(12))), \
+                 patch.object(sys, 'argv', argv), patch.object(benchmark, 'closed', return_value=True), \
+                 patch.object(benchmark, 'start_process_group', side_effect=AssertionError('started benchmark services')):
+                benchmark.write(root / 'manifest.json', {
+                    **benchmark.run_conditions(args, benchmark.sha(config)),
+                    'scope': 'optimization_comparison_formal', 'optimization_order': benchmark.OPTIMIZATION_ORDER,
+                    'hashes': {str(p): benchmark.sha(p) for p in (baseline, candidate, monitor, report)},
+                })
+                with self.assertRaisesRegex(ValueError, 'resume binary role changed'):
+                    benchmark.main()
 
     def test_exploration_is_not_formal_acceptance(self):
         result = benchmark.exploration_summary(self.runs())

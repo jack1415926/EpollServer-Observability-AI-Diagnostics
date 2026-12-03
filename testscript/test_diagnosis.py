@@ -5,6 +5,7 @@ import json
 import os
 from pathlib import Path
 import tempfile
+import threading
 import unittest
 from unittest.mock import patch
 
@@ -139,6 +140,46 @@ class ServiceTests(unittest.IsolatedAsyncioTestCase):
         self.assertEqual(self.store.rows['old']['status'], 'interrupted')
         self.assertEqual(self.store.rows['done']['report'], {'ok': True})
 
+    async def test_shutdown_waits_for_running_write_before_persisting_interruption(self):
+        entered, release = threading.Event(), threading.Event()
+        update = self.store.update
+
+        def blocking_update(key, status, *args):
+            if status == 'running':
+                entered.set()
+                if not release.wait(5):
+                    raise RuntimeError('test write was not released')
+            update(key, status, *args)
+
+        async def run(_):
+            self.fail('cancelled task should not call the model')
+
+        with patch.object(self.store, 'update', blocking_update):
+            app = create_app(self.store, run)
+            life = app.router.lifespan_context(app)
+            await life.__aenter__()
+            async with httpx.AsyncClient(transport=httpx.ASGITransport(app=app), base_url='http://test',
+                    headers={'Authorization': 'Bearer ' + TOKEN}) as client:
+                async def ready():
+                    while not (await client.get('/internal/health')).json()['data']['ready']:
+                        await asyncio.sleep(.01)
+
+                shutdown = None
+                try:
+                    await asyncio.wait_for(ready(), 3)
+                    response = await client.post('/internal/diagnoses', json={'question': 'stop during SQL'})
+                    self.assertEqual(response.status_code, 202)
+                    key = response.json()['data']['id']
+                    self.assertTrue(await asyncio.to_thread(entered.wait, 3))
+                    shutdown = asyncio.create_task(life.__aexit__(None, None, None))
+                    done, _ = await asyncio.wait({shutdown}, timeout=.2)
+                    self.assertFalse(done)
+                    self.assertEqual(self.store.rows[key]['status'], 'queued')
+                finally:
+                    release.set()
+                    await asyncio.wait_for(shutdown or life.__aexit__(None, None, None), 3)
+                self.assertEqual(self.store.rows[key]['status'], 'interrupted')
+
 
 class ProviderTests(unittest.IsolatedAsyncioTestCase):
     async def test_embedding_restores_order_and_normalizes(self):
@@ -216,6 +257,15 @@ def runtime_route(sources=None):
 
 
 class AgentTests(unittest.IsolatedAsyncioTestCase):
+    async def test_long_latest_log_line_remains_visible_as_a_bounded_excerpt(self):
+        with tempfile.TemporaryDirectory() as directory:
+            path = Path(directory) / 'service.log'
+            path.write_bytes(b'x' * 10000 + b'latest diagnostic message' + b'y' * 60000 + b'\n')
+            with patch.dict(os.environ, {'EPOLL_DIAG_LOG_PATH': str(path)}):
+                evidence = await Tools(None, None).call('read_server_logs', {})
+            self.assertIn('latest diagnostic message', evidence['excerpt'])
+            self.assertTrue(evidence['truncated'])
+
     async def test_more_than_four_requested_tools_receive_bounded_errors_then_valid_report(self):
         class Retriever:
             async def search(self, query): raise ProviderError('knowledge_index_missing')

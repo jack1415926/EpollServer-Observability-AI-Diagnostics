@@ -81,16 +81,16 @@ mysql -h 127.0.0.1 -u epoll_user -p -e "SELECT id,username,created_at FROM epoll
 | 值 | 含义 |
 |----|------|
 | 0 | 成功 |
-| 1 | 用户不存在（含空值缓存命中） |
+| 1 | 用户不存在 |
 | 2 | 参数非法 |
 | 3 | Redis/MySQL 不可用或连接池超时 |
 
 **Redis 键**（与 L2 限流 `RateLimit:{ip}` 隔离）：
 
 - 正常：`user:info:{userId}` → `USER_V1:1001:alice`，末尾用户名原样保存（包括引号、冒号等），TTL 默认 3600s（`[Cache] UserInfoCacheTtlSec`）。旧 JSON 视为未命中，回源后刷新，无需批量删除缓存。
-- 穿透保护：值 `NULL_USER`，TTL 默认 60s（`NullUserCacheTtlSec`）
+- 缺失 ID 以 MySQL 查询为准。旧版 `NULL_USER` 按未命中处理，成功回源后覆写为正常缓存；不再写入空值，`NullUserCacheTtlSec` 不再生效。
 
-SQL 错误返回后端故障，不写 `NULL_USER`；只有成功执行查询且确实无记录才缓存空值。MySQL 池失效槽位在后续借用时按需补建；排队等待最多 5 秒，新建连接另受 MySQL 连接超时限制。停机须在业务线程结束后执行 `Destroy()`，该函数等待已借出及在途连接完成，随后才关闭 MySQL 库。
+SQL 错误返回后端故障。MySQL 池失效槽位在后续借用时按需补建；排队等待最多 5 秒，新建连接另受 MySQL 连接超时限制。停机须在业务线程结束后执行 `Destroy()`，该函数等待已借出及在途连接完成，随后才关闭 MySQL 库。
 
 ```bash
 # 在仓库根目录执行；先确保 users 表有数据
@@ -98,7 +98,7 @@ python3 testscript/test_register_login.py
 python3 testscript/test_get_user_info.py --exist-id 1 --missing-id 99999
 
 redis-cli GET user:info:1
-redis-cli TTL user:info:99999
+redis-cli TTL user:info:1
 ```
 
 ## 9. 面试要点
@@ -107,7 +107,7 @@ redis-cli TTL user:info:99999
 - `std::unique_lock` + `condition_variable::wait_for`：空闲连接等待与超时
 - 预处理语句 `MYSQL_STMT`：防 SQL 注入
 - fork 后 per-worker 独立连接池
-- Cache-Aside：先 `GET user:info:{id}`，未命中查库后 `SET`；无用户写 `NULL_USER` 短 TTL 防穿透
+- Cache-Aside：先 `GET user:info:{id}`；有效缓存未命中时查库，只缓存成功查到的用户。
 
 ## 10. 独立监控实验表（阶段 3）
 

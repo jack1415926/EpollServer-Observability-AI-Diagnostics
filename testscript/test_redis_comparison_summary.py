@@ -20,7 +20,8 @@ class RedisSummaryTests(unittest.TestCase):
         allocation={'measurement_started_boottime_sec':2,'measurement_finished_boottime_sec':4,'workers':{'3':{}}}
         before=copy.deepcopy(sample);before['responses']['workers']['data']['workers'][0]['sampled_at_boottime_ms']=2500
         after=copy.deepcopy(sample);after['responses']['workers']['data']['workers'][0]['sampled_at_boottime_ms']=4500
-        result=timing_windows([before,sample,sample,after],allocation)
+        snapshot={'responses':{'snapshot':{'data':data}}}
+        result=timing_windows([before,snapshot,sample,after],allocation)
         self.assertEqual(result['processing']['samples'],3)
         self.assertEqual(result['processing']['worker_windows'],1)
         self.assertEqual(result['processing']['p95_upper_bound_us'],1)

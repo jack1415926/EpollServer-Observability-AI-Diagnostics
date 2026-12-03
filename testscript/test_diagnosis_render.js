@@ -4,6 +4,7 @@ class Element {
   constructor(tag) { this.tag = tag; this.children = []; this.textContent = ""; this.hidden = true; this.dataset = {}; }
   append(...items) { this.children.push(...items); }
   replaceChildren(...items) { this.children = items; }
+  addEventListener() {}
   get childElementCount() { return this.children.length; }
 }
 const source = fs.readFileSync("monitor/web/app.js", "utf8");
@@ -149,5 +150,33 @@ console.log("PASS: support provenance, exclusions and failed-run record renderin
     assert.equal(elements.get("worker-count").textContent, "0 个 Worker");
     assert.match(elements.get("notice").textContent, /监控已连接 · 指标不可用/);
     console.log("PASS: one snapshot per refresh, including cache expiry");
+
+    const diagnosisRequests = [];
+    context.fetch = async path => {
+      diagnosisRequests.push(path);
+      if (path.endsWith("/expired"))
+        return {ok: false, status: 404, json: async () => ({code: "diagnosis_not_found"})};
+      return {ok: true, status: 200, json: async () => ({data: {tasks: [
+        {id: "new", question: "有效任务", status: "queued", created_at_unix_ms: 1}
+      ]}})};
+    };
+    await vm.runInContext('selectedDiagnosis = "expired"; refreshDiagnoses()', context);
+    assert.equal(elements.get("diagnosis-rows").childElementCount, 1);
+    assert.equal(vm.runInContext("selectedDiagnosis", context), null);
+    assert.match(elements.get("diagnosis-notice").textContent, /已过期/);
+    await vm.runInContext("refreshDiagnoses()", context);
+    assert.deepEqual(diagnosisRequests, ["/api/v1/diagnoses", "/api/v1/diagnoses/expired", "/api/v1/diagnoses"]);
+
+    let replyToOlderRequest;
+    context.fetch = () => new Promise(resolve => { replyToOlderRequest = resolve; });
+    const olderRequest = vm.runInContext('selectedDiagnosis = "new"; refreshDiagnosisDetail("new", generation)', context);
+    context.fetch = async () => ({ok: true, status: 200, json: async () => ({
+      data: {id: "new", question: "最新任务详情", status: "succeeded", updated_at_unix_ms: 2}
+    })});
+    await vm.runInContext('refreshDiagnosisDetail("new", generation)', context);
+    replyToOlderRequest({ok: false, status: 503, json: async () => ({code: "diagnosis_service_unavailable"})});
+    await olderRequest;
+    assert.equal(elements.get("diagnosis-report").hidden, false);
+    assert(texts(elements.get("diagnosis-report")).includes("最新任务详情"));
   })().catch(error => { console.error(error); process.exitCode = 1; });
 }

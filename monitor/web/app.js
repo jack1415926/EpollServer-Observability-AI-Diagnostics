@@ -40,19 +40,15 @@ async function refreshDiagnoses() {
       const row = document.createElement("tr"), question = text("span", task.question);
       question.append(text("small", new Date(task.created_at_unix_ms).toLocaleString("zh-CN")));
       const button = text("button", "查看报告"); button.type = "button";
-      button.addEventListener("click", async () => {
-        const started = generation; selectedDiagnosis = task.id;
-        try { const detail = await api(`diagnoses/${task.id}`); if (started === generation && selectedDiagnosis === task.id) renderDiagnosis(detail.data); }
-        catch (error) { if (started === generation) $("diagnosis-notice").textContent = error.message; }
+      button.addEventListener("click", () => {
+        selectedDiagnosis = task.id;
+        refreshDiagnosisDetail(task.id, generation);
       });
       cells(row, [question, diagnosisStates[task.status] || task.status, button]); return row;
       }));
     }
     $("diagnosis-notice").textContent = `${value.data.tasks.length} 条任务 · 结果保留 7 天，建议需人工验证。`;
-    if (selectedDiagnosis) {
-      const selected = selectedDiagnosis, detail = await api(`diagnoses/${selected}`);
-      if (current === generation && selectedDiagnosis === selected) renderDiagnosis(detail.data);
-    }
+    if (selectedDiagnosis) await refreshDiagnosisDetail(selectedDiagnosis, current);
   } catch (error) {
     if (current === generation) {
       $("diagnosis-rows").replaceChildren(); $("diagnosis-report").replaceChildren(); $("diagnosis-report").hidden = true;
@@ -60,6 +56,22 @@ async function refreshDiagnoses() {
       if (error.status === 401) disconnect("令牌无效，请重新连接。");
     }
   } finally { diagnosesRefreshing = false; }
+}
+async function refreshDiagnosisDetail(id, current) {
+  const request = ++diagnosisDetailRequest;
+  const stillSelected = () => current === generation && selectedDiagnosis === id && request === diagnosisDetailRequest;
+  try {
+    const detail = await api(`diagnoses/${id}`);
+    if (stillSelected()) renderDiagnosis(detail.data);
+  } catch (error) {
+    if (!stillSelected()) return;
+    if (error.status === 401) { disconnect("令牌无效，请重新连接。"); return; }
+    $("diagnosis-report").replaceChildren(); $("diagnosis-report").hidden = true;
+    if (error.status === 404) {
+      selectedDiagnosis = null;
+      $("diagnosis-notice").textContent = "所选诊断已过期或不可用。";
+    } else $("diagnosis-notice").textContent = `报告暂不可读：${error.message}。`;
+  }
 }
 document.addEventListener("DOMContentLoaded", () => {
   $("diagnosis-form").addEventListener("submit", async event => {
@@ -79,6 +91,7 @@ document.addEventListener("DOMContentLoaded", () => {
 });
 const $ = id => document.getElementById(id);
 let token = "", generation = 0, timer = null, refreshing = false, experiments = [], eventsRefreshing = false, diagnosesRefreshing = false, selectedDiagnosis = null;
+let diagnosisDetailRequest = 0;
 const descriptions = {diagnoses: ["AI 诊断", "按问题查询技术资料、当前观测或历史实验，核对依据与未知。"], overview: ["运行总览", "观察当前实例的连接、队列与采集状态。"], workers: ["Worker 状态", "查看当前实例的进程身份、指标与数据有效性。"], experiments: ["性能实验", "保存运行证据，在明确条件下比较实验结果。"], events: ["异常事件", "查询确定性检测证据、触发时间与自动恢复记录。"]};
 const labels = {complete: "采集完整", partial: "部分数据", stopping: "实例停止中", unavailable: "指标不可用", instance_changed: "实例变化", fresh: "有效", stale: "已过期", dead: "进程已退出", missing: "快照缺失", invalid_json: "快照损坏", collection_failed: "采集失败", identity_mismatch: "进程身份不符", snapshot_identity_mismatch: "快照身份不符"};
 const fmt = (value, digits = 0) => value == null || !Number.isFinite(Number(value)) ? "—" : Number(value).toLocaleString("zh-CN", {maximumFractionDigits: digits});

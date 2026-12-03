@@ -28,7 +28,7 @@ def timing_windows(samples, allocation):
     result = {stage: {'buckets': [0]*16, 'samples': 0, 'invalid': 0, 'worker_windows': 0} for stage in STAGES}
     seen = set(); bounds = None
     for sample in samples:
-        response = sample['responses'].get('workers')
+        response = sample['responses'].get('snapshot') or sample['responses'].get('workers')
         if not response: continue
         data = response['data']; master = data['master']
         for worker in data['workers']:

@@ -40,10 +40,11 @@ health、overview、workers和metrics均提供`tcp_health`及`tcp_probe`。healt
 | 连接、协议或网络失败 | unreachable / connect_failed、timeout、protocol_error、connection_closed或socket_error |
 | 端口属于其他实例 | unknown / target_mismatch |
 | 实例身份不可用或变化 | unknown / identity_unavailable、identity_changed或target_unavailable |
+| 已观察到 Master 停止 | unknown / identity_unavailable；清空成功耗时 |
 | 缓存过期 | unknown / stale；清空成功耗时 |
 | 未配置端口 | not_probed / disabled |
 
-缓存有效期为`2×interval_ms+timeout_ms`，按BOOTTIME计算。基础采集切换或失去Master身份时立即停止展示旧实例成功结果。页面分别显示监控可达、TCP响应、往返耗时、最近探测及原因，断开时清空结果。
+缓存有效期为`2×interval_ms+timeout_ms`，按BOOTTIME计算。基础采集切换、最终核验返回 `instance_changed` 或观察到 Master 停止时，立即停止展示旧成功结果。Master 仍在运行且身份有效时，Worker 快照过期可与独立 Ping 结果同时报告。页面分别显示监控可达、TCP响应、往返耗时、最近探测及原因，断开时清空结果。
 
 Ping验证一次本机协议往返；逐Worker响应和MySQL/Redis业务操作使用各自证据。首批通过总览展示探测结果，事件规则沿用原三类。
 

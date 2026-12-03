@@ -37,6 +37,12 @@ Json Result(const TcpProbeConfig &config, const char *status, const char *reason
                 Json{{"boot_id", master.at("boot_id")}, {"master_pid", master.at("master_pid")},
                      {"master_start_ticks", master.at("master_start_ticks")}} : Json(nullptr)}};
 }
+const char *InvalidSample(const Json &sample, const Json &master)
+{
+    if (sample.value("status", "") == "instance_changed") return "identity_changed";
+    if (master.is_object() && master.value("state", "") == "stopping") return "identity_unavailable";
+    return nullptr;
+}
 bool Identity(const Json &master)
 {
     if (!master.is_object() || master.value("state", "") != "running") return false;
@@ -184,12 +190,24 @@ TcpProbe::TcpProbe(TcpProbeConfig config, std::function<Json()> sample)
 {
     if (!config_.port) return;
     thread_ = std::thread([this, sample] {
+        std::unique_lock<std::mutex> lock(mutex_);
         for (;;) {
+            const auto generation = generation_;
+            lock.unlock();
             Json result;
-            try { result = ProbeTcpOnce(config_, sample().value("master", Json(nullptr))); }
+            try {
+                const auto snapshot = sample();
+                const auto master = snapshot.value("master", Json(nullptr));
+                if (const auto reason = InvalidSample(snapshot, master))
+                    result = Result(config_, "unknown", reason, nullptr);
+                else result = ProbeTcpOnce(config_, master);
+            }
             catch (const std::exception &) { result = Result(config_, "unknown", "collection_error", nullptr); }
-            std::unique_lock<std::mutex> lock(mutex_);
-            value_ = std::move(result); completed_ = BootMs();
+            lock.lock();
+            if (generation == generation_) {
+                value_ = std::move(result);
+                completed_ = BootMs();
+            }
             if (wake_.wait_for(lock, std::chrono::milliseconds(config_.intervalMs), [this] { return stop_; })) return;
         }
     });
@@ -200,11 +218,20 @@ TcpProbe::~TcpProbe()
     wake_.notify_one();
     if (thread_.joinable()) thread_.join();
 }
-Json TcpProbe::Read(const Json &master)
+Json TcpProbe::Read(const Json &sample)
 {
     std::lock_guard<std::mutex> lock(mutex_);
+    if (!config_.port) return value_;
+    const auto master = sample.value("master", Json(nullptr));
+    const auto reason = InvalidSample(sample, master);
+    if (reason || !master.is_object()) {
+        // Recovery can keep the same PID. Discard cached and in-flight results from before this observation.
+        ++generation_;
+        completed_ = 0;
+        value_ = Result(config_, "unknown", reason ? reason : "identity_changed", nullptr);
+        return value_;
+    }
     Json result = value_;
-    if (!config_.port) return result;
     const Json selected = Result(config_, "unknown", "identity_changed", master)["instance"];
     if (selected.is_null() || selected != result["instance"])
         return Result(config_, "unknown", "identity_changed", master);

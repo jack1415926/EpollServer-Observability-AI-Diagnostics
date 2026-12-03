@@ -16,7 +16,7 @@ int main()
     }
     UserInfoDto output{};
     for (const auto &invalid : std::vector<std::string>{
-             "{\"id\":42,\"username\":\"alice\"admin\"}", "USER_V1:0:x", "USER_V1:-1:x",
+             "NULL_USER", "{\"id\":42,\"username\":\"alice\"admin\"}", "USER_V1:0:x", "USER_V1:-1:x",
              "USER_V1:42junk:x", "USER_V1::x", "USER_V1:9223372036854775808:x",
              "USER_V1:42:" + std::string(56, 'x'), std::string("USER_V1:42:x\0y", 14)})
         assert(!DecodeUserCache(invalid, output));

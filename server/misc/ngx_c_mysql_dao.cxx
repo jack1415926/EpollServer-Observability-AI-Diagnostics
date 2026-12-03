@@ -62,7 +62,7 @@ static int ExecRegisterStmt(MYSQL *conn, const char *username, const char *passw
 
 static int ExecLoginStmt(MYSQL *conn, const char *username, const char *password)
 {
-    const char *sql = "SELECT id FROM users WHERE username = ? AND password = ? LIMIT 1";
+    const char *sql = "SELECT id FROM users WHERE username = ? AND CAST(password AS BINARY) = CAST(? AS BINARY) LIMIT 1";
 
     MYSQL_STMT *stmt = mysql_stmt_init(conn);
     if (stmt == nullptr) {

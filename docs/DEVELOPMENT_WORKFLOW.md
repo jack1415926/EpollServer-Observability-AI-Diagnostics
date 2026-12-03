@@ -36,6 +36,7 @@
 - 修复 UI、导入器或数据库逻辑时，优先复用已有负载产物。现有入口为 `run_monitor_experiments.py` 生成数据，`test_stage3_live.py --reports /path/to/existing-experiments` 复用数据联调。
 - 阶段 3 生命周期预检已有独立入口：先运行 `PYTHONPATH=testscript python3 -m unittest test_stage3_lifecycle -v`，再运行 `python3 testscript/test_stage3_live.py --database-only`，通过后再复用报告联调。
 - 复用数据时保留其原始版本、配置、时间、采样方式和哈希，不改写为当前代码的新测量。服务端业务、客户端负载、采样逻辑或运行条件改变时，按受影响范围重新测量。
+- 修改受审阅语料时，核对来源章节与行段，更新语料清单及引用该来源的固定观测契约。交付前运行 `PYTHONPATH=.:testscript .venv/bin/python -m unittest test_corpus_layers test_diagnosis_evidence`。语料检查与模型索引重建独立执行。
 
 ## 4. 用最小失败定位问题，再选择回归范围
 
